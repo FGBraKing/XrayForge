@@ -1,7 +1,7 @@
 # 测试规范
 
 > **测试规范的唯一出处。** 上位文档：[architecture.md](./architecture.md)。需求：spec.md §6。
-> 工具：`go test`（标准库）+ `go-cmp`；界面测试用 `teatest`。
+> 工具：`go test`（标准库）+ `go-cmp`；界面测试工具待定（OQ-17）。
 > 布局：Go 惯用方式——测试与被测代码同目录（`*_test.go`），样本与 golden 放各自的 `testdata/`。
 
 ## 1. 分层
@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 单元 | 各包 `*_test.go` | 无 | 快，每次改动必跑 |
 | 集成 | `internal/storage`、`internal/xray`、`internal/serialization` | 临时目录、假 `xray` 脚本；真实二进制可选 | 中 |
-| 界面 | `internal/tui` | 无（`teatest` 不需要真实终端） | 中 |
+| 界面 | `internal/tui` | 无（不需要真实终端） | 中 |
 | 架构 | `internal/arch` | 无（需 `go list`） | 快 |
 
 ## 2. 各模块必须覆盖的行为

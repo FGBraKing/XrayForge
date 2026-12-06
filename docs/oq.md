@@ -33,6 +33,7 @@
 | OQ-14 | 诊断日志轮转参数（3 份 × 1 MB）是否合适 | 评估 | 低优先；M6 走查后确认 | [architecture.md](./architecture.md) §7.4 |
 | OQ-15 | 回收站保留策略（最近 50 份 / 90 天）是否合适 | 评估 | 低优先；M5 走查后确认 | [design/storage.md](./design/storage.md) §3.3 |
 | OQ-16 | 导出覆盖时 `.bak` 只保留一份是否够用 | 评估 | 低优先；M5 走查后确认 | [design/storage.md](./design/storage.md) §3.1 |
+| OQ-17 | 界面测试工具用什么 | 决策 | 触发条件：B2（M0.5）。已核实 `teatest` 在当前 Charm v2 生态中找不到（bubbletea v2 无该包；`charm.land/x` 指向的 `github.com/charmbracelet/x@v0.1.0` 是空壳模块，无 `exp/teatest`）。候选：① 直接驱动 `Update` / `View` + golden；② `tea.NewProgram` + `WithInput` / `WithOutput` 跑真实循环；③ 继续调研生态。选定后同步 [test.md](./test.md)、[architecture.md](./architecture.md) §1.1、[design/tui.md](./design/tui.md) §8 | [design/tui.md](./design/tui.md) §8 |
 
 ## 3. 维护规则
 

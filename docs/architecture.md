@@ -16,7 +16,7 @@
 | JSON | 自写 JSONC scanner + 有序值树 | `internal/jsonx`，**不用** `encoding/json` 解码到结构体（[ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)） |
 | 字段声明 | 声明表 `TypeSpec` / `FieldSpec` | 结构体不带 `json` tag（[ADR-0006](./adr/0006-field-spec-single-source.md)） |
 | 应用数据目录 | 标准库 | `os.UserConfigDir` / `XDG_DATA_HOME`，不引第三方 |
-| 测试 | `go test` + `go-cmp` | 界面测试用 `teatest` |
+| 测试 | `go test` + `go-cmp` | 界面测试工具待定（OQ-17） |
 | 静态检查 | `go vet` + `golangci-lint` | |
 | 分发 | 暂不分发 | 默认不分发，暂不排期（OQ-3） |
 
@@ -25,7 +25,7 @@
 | 类别 | 依赖 |
 |---|---|
 | 运行时 | `charm.land/bubbletea/v2`、`charm.land/bubbles/v2`、`charm.land/lipgloss/v2`、`charm.land/huh/v2`、`github.com/google/go-cmp` |
-| 开发 | `golangci-lint`、`charmbracelet/x/exp/teatest` |
+| 开发 | `golangci-lint`；界面测试工具待定（OQ-17） |
 | 可选（开发期） | `tools/specgen` 独立 module，依赖上游源码（[ADR-0007](./adr/0007-specgen-dev-tool.md)） |
 
 Charm 生态在 2026 年刚完成 v2 迁移，import path 改为 `charm.land/...`、`View()` 返回类型变化。**所有依赖必须精确锁版本**（OQ-7），并按 v2 文档实现，不参考 v1 时代的示例代码。
