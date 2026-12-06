@@ -18,13 +18,13 @@
 | OQ-4 | 最低 Go 版本 | 决策 | `go 1.27`（本机 go1.27.4） | [architecture.md](./architecture.md) §1.1 |
 | OQ-5 | `vmess` / `shadowsocks` 是否降为 P1 | 决策 | 保留 P0，实现顺序排在最后 | [roadmap.md](./roadmap.md) §5 |
 | OQ-6 | 是否需要记录 `reference/` 的上游提交号 | 决策 | 不需要核实 git 历史；改为记录版本与获取日期 | [reference.md](./reference.md) §1.1 |
+| OQ-7 | Charm 系依赖的具体版本 | 评估 | 2026-12-07 已在 `go.mod` 精确锁定：bubbletea/v2 v2.2.0、bubbles/v2 v2.2.2、lipgloss/v2 v2.1.1、huh/v2 v2.0.3、go-cmp v0.7.0；间接依赖由 `go.sum` 锁定。已按 v2 API 验证 `View() tea.View`、`KeyPressMsg`、`tea.Quit` | [architecture.md](./architecture.md) §1.1 |
 | OQ-13 | 是否支持 Windows | 决策 | 首版不支持（目标平台 macOS / Linux；假 `xray` 测试脚本为 shell） | [design/xray-integration.md](./design/xray-integration.md) §7 |
 
 ## 2. 开放
 
 | ID | 问题 | 类型 | 下一步 / 触发条件 | 详细出处 |
 |---|---|---|---|---|
-| OQ-7 | Charm 系依赖的具体版本 | 评估 | `go mod` 落地时确定并**精确锁定**；v2 迁移后 API 与既有资料不一致，不锁版本会漂移 | [architecture.md](./architecture.md) §1.1 |
 | OQ-8 | 注释保留成本过高时是否降级 | 评估 | 触发条件：M2 评估。若降级必须先提 ADR 修订 [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)，不得在实现中静默降级 | [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md) |
 | OQ-9 | `certificateFile` 是否在 Build 阶段读取 | 实测 | M4 开始前实测；若确实读取，`xray.env_missing` 的关键词表要补上证书相关项 | [design/xray-integration.md](./design/xray-integration.md) §5 |
 | OQ-10 | 是否实施 `tools/specgen` | 评估 | M1 评估后决定；不实施不影响其他设计 | [ADR-0007](./adr/0007-specgen-dev-tool.md) |

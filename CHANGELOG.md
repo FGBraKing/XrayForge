@@ -8,6 +8,14 @@
 
 ## 未发布
 
+### 工程基线
+
+- 初始化 Go module（`XrayForge`，Go 1.27.4），精确锁定 Bubble Tea v2 / Bubbles v2 / Lip Gloss v2 / huh v2 / go-cmp 版本。
+- 建立 `internal/{jsonx,domain,serialization,validation,xray,storage,app,tui}` 分层骨架与 `cmd/xrayforge` 入口。
+- 新增架构测试：包级依赖矩阵、禁止模块级可变状态，并用内联违规样本自检检测能力。
+- 新增 `.golangci.yml`（govet、staticcheck、errcheck、ineffassign、unused、gofmt、goimports）与 Go 产物忽略规则。
+- 空 TUI 可显示占位界面，Ctrl+Q 退出。
+
 ### 文档体系
 
 - 建立文档基线：`intent`、`spec`、`architecture`、`reference`、`version-compatibility`、`roadmap`、`oq`、`test`、`development/*`、`adr/*`、`design/*`。

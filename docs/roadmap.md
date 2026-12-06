@@ -18,15 +18,15 @@
 
 ## 2. 当前状态
 
-M0 ~ M7 均未开始，项目尚无代码。技术栈已定为 Go + Bubble Tea（[ADR-0001](./adr/0001-go-bubbletea-stack.md)）。
+M0 已完成（2026-12-07）：模块与目录骨架、架构约束测试、空 TUI、lint 就位；`go build ./...`、`go vet ./...`、`golangci-lint run`、`go test -race ./...` 全绿，伪终端实测 `go run ./cmd/xrayforge` 显示界面且 Ctrl+Q 退出码 0。M0.5 进行中，其余里程碑未开始。技术栈见 [ADR-0001](./adr/0001-go-bubbletea-stack.md)。
 
 ## 3. 前置条件
 
 - [x] 技术栈与关键决策定稿（[ADR-0001](./adr/0001-go-bubbletea-stack.md)、[ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)、[ADR-0006](./adr/0006-field-spec-single-source.md)、[ADR-0007](./adr/0007-specgen-dev-tool.md)）
 - [x] 依赖批准（OQ-1）
-- [ ] `go mod init`（module path `XrayForge`，OQ-2），并精确锁定依赖版本（OQ-7）
-- [ ] `golangci-lint` 配置就位
-- [ ] 记录 `reference/` 的版本与获取日期到 [reference.md](./reference.md)
+- [x] `go mod init`（module path `XrayForge`，OQ-2），并精确锁定依赖版本（OQ-7）
+- [x] `golangci-lint` 配置就位（本机 v2.15.0）
+- [x] 记录 `reference/` 的版本与获取日期到 [reference.md](./reference.md)
 
 ## 4. 里程碑
 
