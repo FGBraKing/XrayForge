@@ -100,11 +100,8 @@ func (r *Runner) Check(ctx context.Context, text []byte) Result {
 		return Result{OK: true, ExitCode: 0}
 	}
 	if exitCode == 23 && strings.Contains(output, "Failed to start:") {
-		code := "xray.config_rejected"
-		if looksLikeEnvMissing(output) {
-			code = "xray.env_missing"
-		}
-		return Result{Code: code, Message: cleanFailure(output), ExitCode: exitCode}
+		// 环境缺失由 validation 根据脱敏前文本分类；xray 层不生成 Issue 语义。
+		return Result{Code: "xray.config_rejected", Message: cleanFailure(output), ExitCode: exitCode}
 	}
 	return Result{
 		Code: "xray.unknown_result", Message: strings.TrimSpace(output), ExitCode: exitCode,
@@ -147,14 +144,4 @@ func cleanFailure(out string) string {
 		return strings.TrimSpace(out[idx:])
 	}
 	return strings.TrimSpace(out)
-}
-
-func looksLikeEnvMissing(out string) bool {
-	lower := strings.ToLower(out)
-	for _, keyword := range []string{"geoip.dat", "geosite.dat", "no such file", "certificate", "permission denied"} {
-		if strings.Contains(lower, keyword) {
-			return true
-		}
-	}
-	return false
 }

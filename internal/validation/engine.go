@@ -3,6 +3,7 @@ package validation
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -420,6 +421,12 @@ func nativeIssue(cfg *domain.Config, result NativeResult) []Issue {
 	severity := SeverityError
 	suggestion := "根据 Xray 输出修正配置"
 	switch code {
+	case "xray.config_rejected":
+		if looksLikeEnvMissing(result.Message) {
+			code = "xray.env_missing"
+			severity = SeverityWarning
+			suggestion = "这是本机缺少资产或证书文件，不是配置错误；可在设置中指定资产/证书目录，或补齐文件"
+		}
 	case "xray.env_missing":
 		severity = SeverityWarning
 		suggestion = "这是本机缺少资产或证书文件，不是配置错误；可在设置中指定资产目录"
@@ -435,9 +442,33 @@ func nativeIssue(cfg *domain.Config, result NativeResult) []Issue {
 		message = "原生校验未通过（退出码 " + strconv.Itoa(result.ExitCode) + "）"
 	}
 	return []Issue{{
-		Severity: severity, Code: code, Path: "$", Source: SourceXray,
+		Severity: severity, Code: code, Path: nativeIssuePath(message), Source: SourceXray,
 		Message: message, Suggestion: suggestion,
 	}}
+}
+
+func looksLikeEnvMissing(out string) bool {
+	lower := strings.ToLower(out)
+	for _, keyword := range []string{
+		"geoip.dat", "geosite.dat", "no such file", "certificate",
+		"permission denied", "failed to open file", "failed to parse certificate",
+	} {
+		if strings.Contains(lower, keyword) {
+			return true
+		}
+	}
+	return false
+}
+
+var nativePathPattern = regexp.MustCompile(`(?:inbounds|outbounds|routing|dns|policy|log|api)(?:\[[0-9]+\])(?:\.[A-Za-z0-9_]+|\[[0-9]+\])*`)
+
+// nativeIssuePath 只提取可靠的数组定位片段；无法定位时回到根路径。
+func nativeIssuePath(message string) string {
+	match := nativePathPattern.FindString(message)
+	if match == "" {
+		return "$"
+	}
+	return "$." + match
 }
 
 func applyDowngrade(issues []Issue, version string) {

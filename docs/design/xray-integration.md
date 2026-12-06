@@ -96,7 +96,7 @@ func (r *Runner) Check(ctx context.Context, text []byte) NativeResult
 |---|---|---|
 | 退出码 0 且输出含 `Configuration OK.` | 成功 | `NativeResult{OK: true}` |
 | 退出码 23 且输出含 `Failed to start:` | 配置被拒 | `xray.config_rejected`，`Message` 取 `Failed to start:` 之后的文本 |
-| 退出码 23 且输出命中环境缺失关键词 | 环境缺失 | `xray.env_missing`（判定在 `validation` 一侧，见 [validation.md](./validation.md) §5） |
+| 退出码 23 且输出命中环境缺失关键词 | 环境缺失 | Runner 先返回 `xray.config_rejected`；`validation` 根据文本改判 `xray.env_missing`（见 [validation.md](./validation.md) §5） |
 | 超时 | — | `xray.timeout` |
 | 无法启动 / 路径无效 | — | `xray.unavailable` |
 | 其他退出码 | — | `xray.unknown_result`，保留原始输出 |
@@ -114,7 +114,7 @@ func (r *Runner) Check(ctx context.Context, text []byte) NativeResult
 | X-3 | 资产/证书目录环境变量名 | `xray.location.asset` / `XRAY_LOCATION_ASSET`、`xray.location.cert` / `XRAY_LOCATION_CERT`（`common/platform/platform.go:13`、`:14`）；路径基准是这些目录或可执行文件所在目录，**不是配置文件所在目录** |
 | X-4 | 是否存在 0 / 23 之外的退出码 | 存在：255、1（见 §4.3） |
 
-**证书文件已实测（2026-12-07，OQ-9）**：`certificateFile` 会在 Build 阶段读取。真实 26.11.9 二进制对含不存在证书路径的配置输出 `failed to parse certificate … no such file or directory`，归类为 `xray.env_missing`；M4 补自动化回归用例。
+**证书文件已实测并自动化（2026-12-07，OQ-9 已关闭）**：`certificateFile` 会在 Build 阶段读取。真实 26.11.9 二进制对含不存在证书路径的配置输出 `failed to parse certificate … no such file or directory`，由 validation 归类为 `xray.env_missing` warning。`TestRealBinaryIntegration` 在设置 `XRAYFORGE_TEST_XRAY` 时覆盖成功、routing 拒绝与证书缺失三条真实路径。
 
 ## 6. 与校验层的接口
 

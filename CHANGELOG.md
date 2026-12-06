@@ -8,6 +8,13 @@
 
 ## 未发布
 
+### M4 Xray 集成（B7）
+
+- `xray.Runner` 只报告进程事实；`validation` 统一将 geo 资产/证书/权限类输出改判为 `xray.env_missing` warning，避免分类逻辑散落。
+- 原生校验输出支持提取 `inbounds[n]`、`outbounds[n]`、`routing...` 路径，无法定位时回退 `$`；完整输出继续脱敏。
+- 假二进制覆盖成功、配置拒绝、环境缺失、未知退出、无法识别结果、超时进程组清理与非 Xray 探测；真实 Xray 集成新增 routing 拒绝和 `certificateFile` 缺失回归。
+- 启动时探测 `XRAYFORGE_XRAY_BINARY` 并记录版本；资产/证书目录可由环境变量传入。设置页与 `settings.json` 持久化随 M5。
+
 ### M3 校验前四级（B6）
 
 - 声明表新增 `EnumFold/EnumFallback/RemovedEnum` 与 `Condition.UnlessPresent`；required/enum/range/pattern/condition 由声明驱动，只对 `Verified=true` 字段生效。

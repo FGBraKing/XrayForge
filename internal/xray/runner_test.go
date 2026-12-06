@@ -73,7 +73,10 @@ func TestCheckBranchesAndCleanup(t *testing.T) {
 	}{
 		{"ok", "", true},
 		{"rejected", "xray.config_rejected", false},
-		{"env_missing", "xray.env_missing", false},
+		// 环境分类在 validation；Runner 必须保留 config_rejected 与原始输出。
+		{"env_missing", "xray.config_rejected", false},
+		{"unknown_exit", "xray.unknown_result", false},
+		{"unrecognized_exit", "xray.unknown_result", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.mode, func(t *testing.T) {
@@ -90,6 +93,29 @@ func TestCheckBranchesAndCleanup(t *testing.T) {
 				t.Errorf("临时目录未清理: %v", entries)
 			}
 		})
+	}
+}
+
+func TestRejectedMessageRetainedForEnvClassification(t *testing.T) {
+	withMode(t, "env_missing")
+	res := NewRunner(fakeBinary(t)).Check(context.Background(), []byte(`{}`))
+	if res.Code != "xray.config_rejected" || !strings.Contains(res.Message, "geoip.dat") {
+		t.Fatalf("result = %#v", res)
+	}
+}
+
+func TestProbeRejectsNonXrayAndMissingBinary(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "not-xray")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho 'not xray'\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got := Probe(context.Background(), script); got.State != StateNotXray {
+		t.Fatalf("非 Xray 状态 = %#v", got)
+	}
+	r := NewRunner(filepath.Join(dir, "missing"))
+	if res := r.Check(context.Background(), []byte(`{}`)); res.Code != "xray.unavailable" {
+		t.Fatalf("缺失路径 result = %#v", res)
 	}
 }
 
@@ -144,6 +170,9 @@ func TestRealBinaryIntegration(t *testing.T) {
 	if bin == "" {
 		t.Skip("未设置 XRAYFORGE_TEST_XRAY，跳过真实二进制集成测试")
 	}
+	if got := Probe(context.Background(), bin); got.State != StateReady {
+		t.Fatalf("真实 xray 探测失败: %#v", got)
+	}
 	r := NewRunner(bin)
 	res := r.Check(context.Background(), []byte(`{
   "inbounds": [{"listen":"127.0.0.1","port":0,"protocol":"socks","settings":{}}],
@@ -152,4 +181,29 @@ func TestRealBinaryIntegration(t *testing.T) {
 	if !res.OK {
 		t.Fatalf("真实 xray 校验失败: %#v", res)
 	}
+
+	rejected := r.Check(context.Background(), []byte(`{"routing":{"rules":[{}]},"outbounds":[]}`))
+	if rejected.Code != "xray.config_rejected" || !strings.Contains(rejected.Message, "outboundTag") {
+		t.Fatalf("无效 routing 未被拒绝: %#v", rejected)
+	}
+
+	certConfig := []byte(`{
+	  "inbounds": [{
+	    "listen":"127.0.0.1","port":443,"protocol":"vless",
+	    "settings":{"decryption":"none","clients":[{"id":"00000000-0000-0000-0000-000000000000"}]},
+	    "streamSettings":{"network":"tcp","security":"tls","tlsSettings":{
+	      "certificates":[{"certificateFile":"/definitely/missing/xrayforge.pem","keyFile":"/definitely/missing/xrayforge.key"}]
+	    }}
+	  }],
+	  "outbounds": [{"protocol":"freedom","settings":{}}]
+	}`)
+	cert := r.Check(context.Background(), certConfig)
+	if cert.Code != "xray.config_rejected" || !looksLikeCertificateFailure(cert.Message) {
+		t.Fatalf("缺失证书未按预期失败: %#v", cert)
+	}
+}
+
+func looksLikeCertificateFailure(message string) bool {
+	lower := strings.ToLower(message)
+	return strings.Contains(lower, "certificate") && strings.Contains(lower, "no such file")
 }

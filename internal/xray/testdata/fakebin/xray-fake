@@ -31,6 +31,16 @@ case "$FAKE_MODE" in
     echo "Configuration OK."
     exit 0
     ;;
+  unknown_exit)
+    echo "Xray 26.11.9 (fake)"
+    echo "unexpected failure"
+    exit 9
+    ;;
+  unrecognized_exit)
+    # 23 但没有 Failed to start:，无法按配置拒绝分类。
+    echo "unrecognized failure"
+    exit 23
+    ;;
   *)
     echo "unknown fake mode: $FAKE_MODE"
     exit 9

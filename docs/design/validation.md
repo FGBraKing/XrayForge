@@ -169,9 +169,9 @@ type NativeResult struct {
 
 1. 用 `redact` 脱敏 `Message`；
 2. 按 `Code` 生成 `Issue`；
-3. 尝试从文本中提取路径片段（正则匹配 `inbounds[0]`、`outbounds[2].settings` 一类片段），成功则填 `Path`，否则填 `"$"`；不追求精确定位，原始输出完整保留在 `Message` 中。
+3. 尝试从脱敏后的文本中提取路径片段（正则匹配 `inbounds[0]`、`outbounds[2].settings`、`routing.rules[0]` 一类带数组下标的片段），成功则填 `Path`，否则填 `"$"`；不追求精确定位，原始输出完整保留在 `Message` 中。
 
-**环境缺失的识别**（`xray.env_missing`）：`-test` 会读取 geo 资产与证书文件 **[已核实，见 reference.md §3.4]**，缺失时输出形如「failed to open file … geoip.dat」。用关键词启发式识别（`geoip.dat`、`geosite.dat`、`no such file`、`certificate`），命中则归为 warning 并提示「这是本机缺少资产/证书文件，不是配置错误；可在设置中指定资产目录」。启发式未命中时退回 `xray.config_rejected`，宁可多报也不错报。
+**环境缺失的识别**（`xray.env_missing`）：`-test` 会读取 geo 资产与证书文件 **[已核实，见 reference.md §3.4]**，缺失时输出形如「failed to open file … geoip.dat」。Runner 只返回 `xray.config_rejected`，本层用关键词启发式识别（`geoip.dat`、`geosite.dat`、`no such file`、`certificate`、`permission denied`、`failed to open file`、`failed to parse certificate`），命中则改判为 warning 并提示「这是本机缺少资产/证书文件，不是配置错误；可在设置中指定资产/证书目录」。启发式未命中时退回 `xray.config_rejected`，宁可多报也不错报。
 
 ## 6. 凭据脱敏（`validation/redact.go`）
 

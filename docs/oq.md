@@ -22,12 +22,12 @@
 | OQ-13 | 是否支持 Windows | 决策 | 首版不支持（目标平台 macOS / Linux；假 `xray` 测试脚本为 shell） | [design/xray-integration.md](./design/xray-integration.md) §7 |
 | OQ-8 | 注释保留成本过高时是否降级 | 评估 | 2026-12-07 M2 结论：**不降级**。已保留段前/行尾/数组元素间/容器闭合前注释；96 个可解析官方样本和手工边界样本往返值树等价。空行仍不保证、注释写回采用规范化缩进，作为已知限制由 OQ-18⑧ 跟踪 | [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md) |
 | OQ-17 | 界面测试工具用什么 | 决策 | 2026-12-07 选定方案 A：直接驱动 `App.Update(tea.Msg)` / `App.View()`，标准 `testing` 断言；暂不引入 golden 依赖。已覆盖导航、草稿、还原、跳转、三选一、缩放。真实终端冒烟仍用伪终端人工/脚本走查。结论同步 [test.md](./test.md)、[architecture.md](./architecture.md) §1.1、[design/tui.md](./design/tui.md) §8 | [design/tui.md](./design/tui.md) §8 |
+| OQ-9 | `certificateFile` 是否在 Build 阶段读取 | 实测 | 2026-12-07 确认：会。真实 `xray run -test` 在 TLS Build 阶段读取，缺失时输出 `failed to parse certificate … no such file or directory`；B7 已加入真实二进制自动化回归（`TestRealBinaryIntegration`，由 `XRAYFORGE_TEST_XRAY` 启用），validation 将其归类为 `xray.env_missing` warning | [design/xray-integration.md](./design/xray-integration.md) §5 |
 
 ## 2. 开放
 
 | ID | 问题 | 类型 | 下一步 / 触发条件 | 详细出处 |
 |---|---|---|---|---|
-| OQ-9 | `certificateFile` 是否在 Build 阶段读取 | 实测 | 2026-12-07 M0.5 已提前实测确认：会。真实 `xray run -test` 校验含 `certificateFile: /etc/ssl/private/fullchain.cer` 的官方示例时，在 TLS Build 阶段因文件不存在失败，输出 `failed to parse certificate … no such file or directory`；现有 `certificate` 关键词已将其归为 `xray.env_missing`。M4 仍需补自动化回归用例并更新 [xray-integration.md](./design/xray-integration.md) §5 的「未实测」表述 | [design/xray-integration.md](./design/xray-integration.md) §5 |
 | OQ-10 | 是否实施 `tools/specgen` | 评估 | M1 评估后决定；不实施不影响其他设计 | [ADR-0007](./adr/0007-specgen-dev-tool.md) |
 | OQ-11 | 是否需要「显式写 `null`」的表单入口 | 核实 | 取决于是否存在「必须显式写 `null` 才有意义」的字段；当前倾向不提供入口，只保留导入的 `null` | [design/serialization.md](./design/serialization.md) §9、[design/tui.md](./design/tui.md) §4.4 |
 | OQ-12 | 字段级规范待核实清单 | 核实 | 逐项见 [design/config-spec.md](./design/config-spec.md) §3（M1-1 ~ M1-15），**本表不复制内容**；B6 后剩余主要是传输子结构、policy levels、DNS hosts、routing 匹配条件与旧 `servers/vnext` 形态，继续随表单/原生校验需要展开 | [design/config-spec.md](./design/config-spec.md) §3 |

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 
@@ -34,8 +35,15 @@ func main() {
 		root = tui.NewEmptyApp()
 	} else {
 		root = tui.NewApp(session)
-		runner := xray.NewRunner(os.Getenv("XRAYFORGE_XRAY_BINARY"))
-		session.SetNativeChecker(app.NewNativeAdapter(runner), "")
+		binary := os.Getenv("XRAYFORGE_XRAY_BINARY")
+		runner := xray.NewRunner(binary)
+		detected := ""
+		if probe := xray.Probe(context.Background(), binary); probe.State == xray.StateReady {
+			detected = probe.Version.String()
+			runner.AssetDir = os.Getenv("XRAYFORGE_XRAY_ASSET_DIR")
+			runner.CertDir = os.Getenv("XRAYFORGE_XRAY_CERT_DIR")
+		}
+		session.SetNativeChecker(app.NewNativeAdapter(runner), detected)
 	}
 	root.SetSaveFunc(func(s *app.Session) error {
 		return configs.Save(s)
