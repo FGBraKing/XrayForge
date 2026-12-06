@@ -21,7 +21,7 @@
 3. 未核实的字段可以存在于模型中，但其约束不参与校验。
 4. 不从示例反推规则；示例只能作为「这样写是合法的」的正例。
 5. **键名匹配不区分大小写**（Go `encoding/json` 语义 **[已核实]**）：规范拼写以源码 tag 为准，但用户可能写任意大小写（官方示例写 `loglevel`，源码是 `logLevel`）。声明表必须能匹配并记住原始拼写，见 [ADR-0005](../adr/0005-jsonc-ordered-value-tree.md)。
-6. `Source` 写成相对 `reference/Xray-core/` 的路径加行号（如 `infra/conf/xray.go:463`），且该版本与提交号记录在 [reference.md](../reference.md)。
+6. `Source` 写成相对 `reference/Xray-core/` 的路径加行号（如 `infra/conf/xray.go:463`），且该版本与获取日期记录在 [reference.md](../reference.md)。
 
 ## 2. 已核实的清单
 
@@ -70,15 +70,15 @@
 |---|---|
 | `log` | `access`、`error`、`logLevel`、`dnsLog`、`maskAddress` |
 | `policy.levels[]` | `handshake`、`connIdle`、`uplinkOnly`、`downlinkOnly`、`statsUserUplink`、`statsUserDownlink`、`statsUserOnline`、`bufferSize` |
-| `policy.system` | `statsInboundUplink`、`statsInboundDownlink`、`statsOutboundUplink`、`statsOutboundDownlink`，其余 **[待核实]** |
+| `policy.system` | `statsInboundUplink`、`statsInboundDownlink`、`statsOutboundUplink`、`statsOutboundDownlink`，其余见 M1-15 |
 | `policy` 顶层 | `levels`、`system` |
 | `routing` | `rules`、`domainStrategy`、`balancers`、`script` |
 | `routing.rules[]` | `domain`、`domains`、`ip`、`port`、`network`、`sourceIP`、`source`、`sourcePort`、`user`、`vlessRoute`、`inboundTag`、`protocol`、`attrs`、`localIP`、`localPort`、`process`、`localOS`、`webhook`、`outboundTag`、`balancerTag`、`ruleTag` |
 | `routing.balancers[]` | `tag`、`selector`、`strategy`、`fallbackTag` |
-| `dns` | `servers`、`script`、`hosts`、`clientIp`、`tag`、`queryStrategy`、`disableCache`、`serveStale`，其余 **[待核实]** |
+| `dns` | `servers`、`script`、`hosts`、`clientIp`、`tag`、`queryStrategy`、`disableCache`、`serveStale`，其余见 M1-15 |
 | `dns.servers[]` | `address`、`port`、`domains`、`expectedIPs`、`expectIPs`、`queryStrategy`、`skipFallback`、`clientIp`、`tag`、`timeoutMs`、`disableCache`、`serveStale`、`serveExpiredTTL`、`finalQuery`、`unexpectedIPs` |
 
-`expectedIPs` / `expectIPs` 两个键同时存在于结构体，哪个是现行写法 **[待核实]**。
+`expectedIPs` / `expectIPs` 两个键同时存在于结构体，哪个是现行写法见 M1-15。
 
 ### 2.4 已移除的顶层段
 
@@ -115,6 +115,7 @@
 | M1-12 | 数字形态 | Xray 是否对整数与浮点有区分要求（对应 [serialization.md](./serialization.md) D-1） |
 | M1-13 | 证书文件 | `certificateFile` 是否在 Build 阶段读取（对应 [xray-integration.md](./xray-integration.md) §5 的未实测项） |
 | M1-14 | 别名协议 | `direct` / `block` / `tunnel` / `mixed` 是否与结构体行为无关（**优先**，见 §2.1） |
+| M1-15 | 段级字段约束 | `log` / `policy` / `dns` / `routing` 各段的字段级约束：必填、取值范围、默认值、条件依赖（§2.3 目前只确认了键名） |
 
 ## 4. M1 的工作方法
 

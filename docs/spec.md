@@ -1,11 +1,10 @@
 # XrayForge 需求规格（Spec）
 
 > 本文回答「做什么、做到什么程度、如何验收」。意图与边界见 [intent.md](./intent.md)。
-> 里程碑与顺序见 [development-plan.md](./development-plan.md)，本文不重复。
+> 里程碑与顺序见 [roadmap.md](./roadmap.md)，本文不重复。
 > 标注约定：
-> - **[已核实]** 已在 `reference/Xray-core`（26.11.9）中确认，括号内为出处；完整索引见 [reference.md](./reference.md)。
-> - **[待核实]** 需对照官方文档或源码逐项确认后才能实现。
-> - **[待决策]** 需业主拍板。
+> - **[已核实]** 已在 `reference/Xray-core`（26.11.9）中确认；事实与出处统一登记在 [reference.md](./reference.md)。
+> - 未核实或待决策的事项不写「待定」，统一在 [oq.md](./oq.md) 登记，文档中只引用 `OQ-n`。
 >
 > 优先级：**P0** 首版必须；**P1** 首版应有，可顺延；**P2** 明确不在首版。
 
@@ -21,78 +20,70 @@ XrayForge
 └── 应用设置      二进制路径等持久化配置
 ```
 
-## 2. 已核实的 Xray-core 事实
+## 2. 事实基础
 
-以下是规格的基础，均来自 `reference/Xray-core` 源码。逐条出处见 [reference.md](./reference.md) §3。
+Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯一出处）**，本节不重述事实本身，只写「该事实对需求意味着什么」。
+
+字段级的完整清单、类型、必填性、默认值与条件依赖尚未核实；逐项清单见 [design/config-spec.md](./design/config-spec.md) §3（OQ-12），核实前不实现对应约束。
 
 ### 2.1 命令行接口
 
-| 能力 | 命令 | 说明 |
-|---|---|---|
-| 版本 | `xray version` | 输出**两行**，首行形如 `Xray 26.11.9 (…) …`（`core/core.go:67`） |
-| 配置校验 | `xray run -test -c <file> -format json` | 成功打印 `Configuration OK.` 并退出 0；失败打印 `Failed to start: …` 并退出 23（`main/run.go:85`、`:87`、`:91`） |
-| 不监听端口 | — | `-test` 在 `server.Start()` 之前退出（`main/run.go:95`） |
-| 会完整 Build | — | `startXray()` 在 `-test` 判断之前执行（`main/run.go:83`），因此会读取 geo 资产 |
-| 输出含版本行 | — | `-test` 先打印版本（`main/run.go:82`），解析结果时必须跳过 |
-| 其他退出码 | — | 255（`server.Start()` 失败，`-test` 不触发）、1（`log.Fatalln`） |
-| 配置格式 | `-format auto` | 按扩展名判定；`.json` 与 `.jsonc` 都判为 json（`core/config.go:82`） |
-| 环境变量陷阱 | — | `xray.location.config` / `XRAY_LOCATION_CONF` 指向的目录会被**并入**配置（`main/run.go:172`），调用时必须排除 |
+对需求的影响：
 
-### 2.2 顶层配置段（`infra/conf/xray.go` `Config`）
+- 原生校验固定用 `xray run -test -c <file> -format json`，显式指定格式，不依赖扩展名与 auto 探测。
+- 解析输出时必须跳过首行的版本信息。
+- 子进程环境变量必须排除 `XRAY_LOCATION_CONF`，否则该目录下的配置会被并入，导致与当前配置无关的报错或虚假通过。
 
-| 段 | 状态 | 原始需求是否列出 |
-|---|---|---|
-| `log`、`api`、`inbounds`、`outbounds`、`routing`、`dns`、`policy`、`stats` | 存在 | 是 |
-| `transport` | **已移除**：值为非空对象即报 "Global transport config" 已移除（`infra/conf/xray.go:716`）；空对象与 `null` 不触发 | 是（需修正） |
-| `reverse` | **已移除**：值不是 `null` 即报 "legacy reverse" 已移除（`infra/conf/xray.go:663`）；`{}` 会触发 | 是（需修正） |
-| `env`、`metrics`、`fakeDns`、`observatory`、`burstObservatory`、`version`、`geodata` | 存在 | 否 |
+事实与出处见 [reference.md](./reference.md) §3.1。
 
-### 2.3 入站协议（`inboundConfigLoader`）
+### 2.2 顶层配置段
 
-`tunnel`、`dokodemo-door`、`http`、`shadowsocks`、`mixed`、`socks`、`vless`、`vmess`、`trojan`、`wireguard`、`hysteria`、`masque`、`tun`。
+对需求的影响：
 
-### 2.4 出站协议（`outboundConfigLoader`）
+- `transport` 与 `reverse` 两个顶层段**已被 Xray 移除**，存在即导致启动失败：首版不提供表单，只保留往返并报错误级提示。
+- 两者触发条件不对称：`transport` 值为非空对象才报（空对象与 `null` 不报），`reverse` 值不是 `null` 即报（`{}` 会报）。测试用例必须分别覆盖。
+- `env`、`metrics`、`fakeDns`、`observatory`、`burstObservatory`、`version`、`geodata` 首版只保留，不提供表单。
 
-`block`、`blackhole`、`loopback`、`direct`、`freedom`、`http`、`shadowsocks`、`socks`、`vless`、`vmess`、`trojan`、`hysteria`、`masque`、`dns`、`wireguard`。
+事实与出处见 [reference.md](./reference.md) §3.3。
+
+### 2.3 入站与出站协议
+
+对需求的影响：首版表单覆盖需求列出的协议；26.11.9 存在但未列入的协议走透传（不报错，界面标「未支持」）；完全不存在的协议名必须报 error。协议清单与别名规则见 [design/config-spec.md](./design/config-spec.md) §2.1。
 
 ### 2.5 入站 / 出站条目字段
 
-- 入站：`listen`、`port`、`protocol`、`settings`、`streamSettings`、`tag`、`sniffing`。
-- 出站：`protocol`、`settings`、`sendThrough`、`tag`、`streamSettings`、`proxySettings`、`mux`、`targetStrategy`。
+对需求的影响：条目表单的字段集合以源码结构体为准；`settings` 的内部结构由 `protocol` 决定。事实见 [reference.md](./reference.md) §3.5。
 
-### 2.6 路由（`infra/conf/router.go`）
+### 2.6 路由
 
-- 顶层：`rules`、`domainStrategy`、`balancers`、`script`。
-- 规则匹配条件：`domain`、`domains`、`ip`、`port`、`network`、`sourceIP`、`source`、`sourcePort`、`user`、`vlessRoute`、`inboundTag`、`protocol`、`attrs`、`localIP`、`localPort`、`process`、`localOS`、`webhook`。
-- 规则目标：`outboundTag`、`balancerTag`；另有 `ruleTag`。
-- 负载均衡器：`tag`、`selector`、`strategy`、`fallbackTag`。
+对需求的影响：路由规则表单的匹配条件必须覆盖源码中的全部条件字段，而不只原始需求列出的 11 个；`balancers`、`ruleTag` 纳入范围。事实见 [design/config-spec.md](./design/config-spec.md) §2.3。
 
-### 2.7 其它已确认的段字段
+### 2.7 其它段字段
 
-- `log`：`access`、`error`、`logLevel`、`dnsLog`、`maskAddress`（注意大小写不敏感匹配，见 §2.9）。
-- `policy`：`levels`（每级含 `handshake`、`connIdle`、`uplinkOnly`、`downlinkOnly`、`statsUserUplink`、`statsUserDownlink`、`statsUserOnline`、`bufferSize`）、`system`（含各类 `statsInbound*` / `statsOutbound*` 开关）。
-- `dns.servers[]`：`address`、`port`、`domains`、`expectedIPs`、`expectIPs`、`queryStrategy`、`skipFallback`、`clientIp`、`tag`、`timeoutMs`、`disableCache`、`serveStale`、`serveExpiredTTL`、`finalQuery`、`unexpectedIPs` 等。
-- `dns` 顶层：`servers`、`script`、`hosts`、`clientIp`、`tag`、`queryStrategy`、`disableCache`、`serveStale` 等。
-- 未知协议名会报 `unknown config id: <name>`。
+对需求的影响：Log / Policy / DNS 表单的字段集合以源码为准；`log` 的规范拼写是 `logLevel`，但用户可能写任意大小写（见 §2.9）。事实见 [design/config-spec.md](./design/config-spec.md) §2.3。
 
 ### 2.8 配置读取
 
-- 本地文件接受 `//`、`/* */`、`#` 三种注释（`infra/conf/serial/loader.go:46`）；远程来源用严格 JSON。
-- 扩展名 `.json` 与 `.jsonc` 都判为 JSON。
-- **不接受**尾逗号、**不接受**单引号字符串。
-- 官方示例库 98 个配置文件**全部是 `.jsonc`**，0 个 `.json`（见 [reference.md](./reference.md) §2）。
+对需求的影响：
+
+- 导入必须支持 `//`、`/* */`、`#` 注释与 `.jsonc` 扩展名——官方示例库 98 个配置文件全部是 `.jsonc`，0 个 `.json`。
+- 尾逗号与单引号字符串不支持，导入时给出精确的行列错误。
+- **注释必须保留**，否则导入官方示例即丢内容。
+
+事实见 [reference.md](./reference.md) §2、§3.2。
 
 ### 2.9 键匹配不区分大小写
 
-Go 的 `encoding/json` 对字段名做大小写不敏感匹配，因此 `"loglevel"` 与源码的 `json:"logLevel"`（`infra/conf/log.go:21`）等价，官方示例正是这么写的。工具必须按同样规则匹配，并**记住原始拼写**以便原样写回。
+对需求的影响：字段匹配必须「精确优先、大小写不敏感兜底」，并记住原始拼写以便原样写回；同一对象内仅大小写不同的键全部保留并给 warning。事实见 [reference.md](./reference.md) §3.2。
 
 ### 2.10 运行时依赖
 
-- 路由 / DNS 规则中的 `geoip:` / `geosite:` 在 **Build 阶段**读取资产文件（`infra/conf/router.go:183` 起），因此 `-test` 会读 geo 资产；缺失时校验失败，但这是**环境问题而非配置错误**。
-- 目录环境变量：`xray.location.asset` / `XRAY_LOCATION_ASSET`、`xray.location.cert` / `XRAY_LOCATION_CERT`（`common/platform/platform.go:13`、`:14`）。
-- 资产与证书路径的基准是这些目录或**可执行文件所在目录**，不是配置文件所在目录。
+对需求的影响：
 
-**[待核实]** 所有段的完整字段清单、类型、必填性、默认值、取值范围、条件依赖。本文只确认了「有哪些键」，未确认其语义与约束，必须在 [config-spec.md](./design/config-spec.md) 中逐项带出处整理后才能进入模型实现。
+- 原生校验会读取 geo 资产，可能因本机缺文件而失败，因此必须区分「配置被拒」与「环境缺失」，并提供资产目录与证书目录设置。
+- 资产与证书路径的基准不是配置文件所在目录，因此「导入时把配置复制进数据目录」不会改变这些路径的解析基准。
+
+事实见 [reference.md](./reference.md) §3.4。
 
 ## 3. 对原始需求的修正
 
@@ -100,12 +91,12 @@ Go 的 `encoding/json` 对字段名做大小写不敏感匹配，因此 `"loglev
 |---|---|---|
 | 配置构建器含「Transport」段 | 改为：每个入站/出站的 `streamSettings` 结构化编辑；若导入的配置含顶层 `transport`，原样保留并给出错误级提示 | §2.2 |
 | 配置构建器含「Reverse」段 | 该段已被 Xray 移除：首版不提供表单，存在即报错误级提示（`null` 除外） | §2.2 |
-| 路由规则列出 11 个字段 | 匹配条件扩至 §2.6 所列；`ruleTag`、`balancerTag`、`balancers` 纳入范围 | §2.6 |
+| 路由规则列出 11 个字段 | 匹配条件扩至源码中的全部条件字段；`ruleTag`、`balancerTag`、`balancers` 纳入范围 | §2.6 |
 | 校验列 5 级 | 增加「版本校验」一级，共 6 级 | 与原始架构文档对齐 |
 | 未提及的协议与顶层段 | 首版只保证无损往返，不提供结构化表单 | 已确认 |
 | 「配置文件是 JSON」 | 实际是 JSON / JSONC，可带注释；**注释必须保留** | §2.8 |
 | 字段名按文档写法 | 键匹配不区分大小写，需保留原始拼写 | §2.9 |
-| 未提及别名协议 | `direct` / `block` / `tunnel` / `mixed` 是最常见写法，优先支持 | [config-spec.md](./design/config-spec.md) §2.1 |
+| 未提及别名协议 | `direct` / `block` / `tunnel` / `mixed` 是最常见写法，优先支持 | [design/config-spec.md](./design/config-spec.md) §2.1 |
 
 ## 4. 功能需求
 
@@ -124,29 +115,31 @@ Go 的 `encoding/json` 对字段名做大小写不敏感匹配，因此 `"loglev
 | CM-9 | 保存 | P0 | 写入采用「临时文件 + 原子替换」；写入失败时原文件保持不变 |
 | CM-10 | 预览原始 JSON | P0 | 只读查看当前配置序列化结果 |
 
-受管配置的存放位置已确认：统一存放于应用数据目录，导入时复制一份，原文件只读不动（[storage.md](./design/storage.md)）。
+受管配置的存放位置已确认：统一存放于应用数据目录，导入时复制一份，原文件只读不动（[design/storage.md](./design/storage.md)）。
 
 ### 4.2 配置构建器
+
+字段级约束统一见 [design/config-spec.md](./design/config-spec.md) §3（OQ-12）；下表的「字段见规范」即指该清单。
 
 | 编号 | 需求 | 优先级 | 验收标准 |
 |---|---|---|---|
 | CB-1 | 顶层各段总览，显示各段是否有内容、是否有校验问题 | P0 | 进入每段前可看到问题数；区分「未支持（原样保留）」与「已移除」 |
-| CB-2 | Log 段编辑 | P0 | 可编辑 §2.7 所列字段 |
-| CB-3 | API 段编辑 | P1 | 字段 **[待核实]** |
+| CB-2 | Log 段编辑 | P0 | 可编辑源码确认的字段；字段见规范 |
+| CB-3 | API 段编辑 | P1 | 字段见规范 |
 | CB-4 | Inbound 增删改 | P0 | 可添加、编辑、删除、调整顺序的入站条目 |
 | CB-5 | Outbound 增删改 | P0 | 同上，针对出站 |
-| CB-6 | 协议表单：socks、http、vless、vmess、trojan、shadowsocks（入站 + 出站） | P0 | 每个协议一张结构化表单；字段与约束 **[待核实]**；实现顺序见 [development-plan.md](./development-plan.md) |
+| CB-6 | 协议表单：socks、http、vless、vmess、trojan、shadowsocks（入站 + 出站） | P0 | 每个协议一张结构化表单；字段与约束见规范；实现顺序见 [roadmap.md](./roadmap.md) §5 |
 | CB-7 | 协议表单：dokodemo-door（入站）、freedom、blackhole（出站）；确认后含别名 `tunnel` / `mixed` / `direct` / `block` | P0 | 同上 |
-| CB-8 | `streamSettings` 编辑（network、security、传输与 TLS/REALITY 相关设置） | P0 | 可为任意入站/出站配置；字段 **[待核实]** |
-| CB-9 | `sniffing` 编辑 | P1 | 字段 **[待核实]** |
+| CB-8 | `streamSettings` 编辑（network、security、传输与 TLS/REALITY 相关设置） | P0 | 可为任意入站/出站配置；字段见规范 |
+| CB-9 | `sniffing` 编辑 | P1 | 字段见规范 |
 | CB-10 | 路由规则增删改与排序 | P0 | 规则顺序即匹配顺序，可上下移动且导出顺序一致 |
-| CB-11 | 路由规则匹配条件与目标编辑 | P0 | 覆盖 §2.6 所列条件；`outboundTag` 从现有出站标签中选择 |
+| CB-11 | 路由规则匹配条件与目标编辑 | P0 | 覆盖源码中的全部匹配条件；`outboundTag` 从现有出站标签中选择 |
 | CB-12 | 负载均衡器 `balancers` | P1 | `selector` 可从现有出站标签中选择 |
-| CB-13 | `domainStrategy` 编辑 | P0 | 取值 **[待核实]** |
-| CB-14 | DNS 服务器增删改 | P0 | 覆盖 §2.7 所列字段 |
-| CB-15 | DNS `hosts`、`queryStrategy` 等顶层字段 | P0 | 字段 **[待核实]** |
-| CB-16 | Policy `levels` / `system` 编辑 | P1 | 覆盖 §2.7 所列字段 |
-| CB-17 | Stats 段编辑 | P1 | 字段 **[待核实]** |
+| CB-13 | `domainStrategy` 编辑 | P0 | 取值见规范 |
+| CB-14 | DNS 服务器增删改 | P0 | 覆盖源码确认的字段；字段见规范 |
+| CB-15 | DNS `hosts`、`queryStrategy` 等顶层字段 | P0 | 字段见规范 |
+| CB-16 | Policy `levels` / `system` 编辑 | P1 | 字段见规范 |
+| CB-17 | Stats 段编辑 | P1 | 字段见规范 |
 | CB-18 | Reverse 段 | P2 | **该段已被 Xray 移除**，首版不提供表单，仅保留往返并报错（见 §2.2） |
 | CB-19 | 协议向导（按使用场景逐步引导生成入站或出站） | P1 | 向导结束后生成可继续编辑的条目；向导产物与手工编辑等价 |
 | CB-20 | 未支持协议 / 未支持段 / 未知字段 | P0 | 在界面上标为「未支持（原样保留）」，可查看但不可结构化编辑，保存导出后内容与顺序不变；**与「未知协议」（Xray 会拒绝，error）区分显示** |
@@ -174,6 +167,8 @@ Go 的 `encoding/json` 对字段名做大小写不敏感匹配，因此 `"loglev
 | 建议修复 | 可操作的下一步 |
 | 校验来源 | structural / field / semantic / reference / version / xray |
 | 是否被降级 | 因版本不一致而从 error 降为 warning（见 [version-compatibility.md](./version-compatibility.md)） |
+
+错误码清单的唯一出处是 [design/validation.md](./design/validation.md) §3。
 
 验收标准：
 
@@ -229,11 +224,11 @@ Go 的 `encoding/json` 对字段名做大小写不敏感匹配，因此 `"loglev
 
 | 编号 | 类别 | 需求 | 验收方式 |
 |---|---|---|---|
-| N-1 | 无损往返 | 导入 → 不修改 → 导出，**值树深度相等**：键集合与键顺序、键的原始拼写、值、数字与字符串的原始字面量 | 对 `Xray-examples` 全部 98 个 `.jsonc` 样本及构造样本做往返测试 |
+| N-1 | 无损往返 | 导入 → 不修改 → 导出，**值树深度相等**：键集合与键顺序、键的原始拼写、值、数字与字符串的原始字面量 | 对 `reference/Xray-examples` 全部 98 个 `.jsonc` 样本及构造样本做往返测试 |
 | N-2 | 缺失 / null / 空值区分 | 字段「未写」「写为 null」「写为空」不被归一化 | 专项测试 |
 | N-3 | 默认值不臆造 | 界面不把 Xray 的默认值写成显式字段，除非用户主动设置 | 用例测试 |
 | N-4 | 未知字段保留 | 未知键挂在对应节点上并随导出写回 | 用例测试 |
-| N-5 | 凭据保护 | 日志、错误报告、崩溃信息不输出 `id`、`password`、`privateKey` 等字段的值 | 用例测试；敏感字段名清单 **[待核实]** |
+| N-5 | 凭据保护 | 日志、错误报告、崩溃信息不输出 `id`、`password`、`privateKey` 等字段的值 | 用例测试；敏感字段清单见规范 M1-10（OQ-12） |
 | N-6 | 文件安全 | 不静默覆盖；原子写；失败不留下半成品；受管配置与数据目录权限受限 | 文件操作测试 |
 | N-7 | 分层 | TUI / 流程 / 模型 / 序列化 / 校验 / 集成 / 存储单向依赖，无循环 | 架构测试（`go list` 断言）+ 代码评审 |
 | N-8 | 模型独立性 | 配置模型不依赖具体序列化格式 | 代码评审 + 架构测试 |
@@ -249,21 +244,23 @@ Go 的 `encoding/json` 对字段名做大小写不敏感匹配，因此 `"loglev
 - 修改共享组件后跑回归。
 - 原生校验的集成测试依赖真实 Xray 二进制，在不可用时显式跳过并在报告中注明。
 - TUI 工作流需实际走查，不以「能编译」为完成。
-- 详见 [testing.md](./design/testing.md)。
+
+测试规范见 [test.md](./test.md)（唯一出处）。
 
 ## 7. 里程碑
 
-见 [development-plan.md](./development-plan.md)。本文不重复里程碑定义，避免两处编号漂移。
+见 [roadmap.md](./roadmap.md)（唯一出处）。本文不重复里程碑定义，避免两处编号漂移。
 
 ## 8. 风险
 
 | 风险 | 说明 | 应对 |
 |---|---|---|
 | 规范漂移 | Xray-core 迭代快，字段频繁增删 | 规范带版本与出处；模型对未知字段有扩展点；`tools/specgen` 差异报告（可选） |
-| 「已核实」范围不足 | 本文只核实了键名，未核实约束 | M1 完成前不实现对应模型的约束 |
-| 原生校验的环境依赖 | `-test` 会读 geo 资产；证书文件读取待实测 | 区分「配置被拒」与「环境缺失」；提供资产/证书目录设置 |
+| 「已核实」范围不足 | 目前只核实了键名，未核实约束 | M1 完成前不实现对应模型的约束 |
+| 原生校验的环境依赖 | `-test` 会读 geo 资产；证书文件读取待实测（OQ-9） | 区分「配置被拒」与「环境缺失」；提供资产/证书目录设置 |
 | 多版本支持成本 | 旧版本字段差异大 | 首版只对齐一个版本；版本不一致时降级字段/语义错误，避免误报阻止导出 |
 | 强类型模型 vs 无损 | 两者有张力 | 已知字段强类型，未知字段挂载保留；键顺序与拼写按导入原样保留 |
 | 反射编解码复杂度 | 声明表驱动的编解码是全项目唯一的基础抽象 | M0.5 切片先验证；结构问题一律转 `Issue`，不 panic |
-| Charm 生态 v2 迁移 | API 与既有资料不一致 | 锁定依赖版本；严格按 v2 文档实现；M0.5 切片验证 |
-| 注释保留成本 | 自写 scanner 约 400 行 | M0.5 先做最小可用版；若评估后成本过高，须提 ADR 修订 [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)，不得静默降级 |
+| TUI 能力需自建 | 屏幕栈、草稿、模态、问题列表联动在 Bubble Tea 里需自行实现 | M0.5 垂直切片必须覆盖这些交互（[roadmap.md](./roadmap.md)） |
+| Charm 生态 v2 迁移 | API 与既有资料不一致 | 锁定依赖版本（OQ-7）；严格按 v2 文档实现；M0.5 切片验证 |
+| 注释保留成本 | 自写 scanner 约 400 行 | M0.5 先做最小可用版；若评估后成本过高，须提 ADR 修订 [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)（OQ-8），不得静默降级 |

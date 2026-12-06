@@ -178,10 +178,10 @@ func (c *Cursor) String() string // "outbounds[2].settings.vnext[0].address"
 
 | 类型 | JSON 形态 | 说明 |
 |---|---|---|
-| `PortList` | 整数、`"a-b"` 字符串，或两者的数组 | Xray `PortList`，形态 **[待核实]** |
+| `PortList` | 整数、`"a-b"` 字符串，或两者的数组 | Xray `PortList`，形态见 M1-6 |
 | `Address` | 字符串 | 可为 IP、域名、`localhost`，**也可以是 Unix socket 路径**（官方示例中出现 `/dev/shm/Xray-VLESS-gRPC.socket,0666`）；不做形态假设 |
-| `StringList` | 字符串或字符串数组 | Xray 多个字段接受两种形态 **[待核实]** |
-| `Duration` | 整数或带单位字符串 | 用于 policy 等 **[待核实]** |
+| `StringList` | 字符串或字符串数组 | Xray 多个字段接受两种形态（见 M1-6） |
+| `Duration` | 整数或带单位字符串 | 用于 policy 等（见 M1-6） |
 
 原则：解析时**保留原始形态**。`"port": "1080"` 不会在导出时变成 `1080`。每个通用值类型同时保存「原始 `jsonx.Value`」和「解析后的视图」：校验和表单用视图，导出用原始值。
 
@@ -220,7 +220,7 @@ func (c *Cursor) String() string // "outbounds[2].settings.vnext[0].address"
 - `DuplicateTags()`：重复的标签及其位置。
 - `ReferencesTo(tag)`：反向查找哪些规则引用了某标签（删除出站前提示影响范围）。
 
-是否允许无标签入站/出站、重复标签是否报错 **[待核实]**，以 Xray 的 `Build()` 逻辑为准。
+是否允许无标签入站/出站、重复标签是否报错（见 M1-8），以 Xray 的 `Build()` 逻辑为准。
 
 ## 10. 不变式
 

@@ -1,0 +1,41 @@
+# 开放问题登记
+
+> **开放问题的唯一登记处。** 其他文档只引用 OQ 编号，不重述问题内容，避免同一问题在多处漂移。
+> 登记规则见 [development/doc-rules.md](./development/doc-rules.md)。
+
+| 字段 | 取值 |
+|---|---|
+| 类型 | 决策（需业主拍板）/ 核实（技术事实待查）/ 实测（需在环境里跑）/ 评估（里程碑内评估后决定） |
+| 状态 | 开放 / 已关闭（必须附结论与日期）/ 阻塞 |
+
+## 1. 已关闭
+
+| ID | 问题 | 类型 | 结论 | 详细出处 |
+|---|---|---|---|---|
+| OQ-1 | 运行时与开发期依赖是否批准 | 决策 | 2026-12-07 业主批准，清单见 architecture.md §1.1 | [architecture.md](./architecture.md) §1.1 |
+| OQ-4 | 最低 Go 版本 | 决策 | `go 1.27`（本机 go1.27.4） | [architecture.md](./architecture.md) §1.1 |
+| OQ-5 | `vmess` / `shadowsocks` 是否降为 P1 | 决策 | 保留 P0，实现顺序排在最后 | [roadmap.md](./roadmap.md) §5 |
+| OQ-6 | 是否需要记录 `reference/` 的上游提交号 | 决策 | 不需要核实 git 历史；改为记录版本与获取日期 | [reference.md](./reference.md) §1.1 |
+| OQ-13 | 是否支持 Windows | 决策 | 首版不支持（目标平台 macOS / Linux；假 `xray` 测试脚本为 shell） | [design/xray-integration.md](./design/xray-integration.md) §7 |
+
+## 2. 开放
+
+| ID | 问题 | 类型 | 下一步 / 触发条件 | 详细出处 |
+|---|---|---|---|---|
+| OQ-2 | module path 用什么 | 决策 | 暂用 `XrayForge`：本地 `go build` / `go vet` / `go test` 均可用，但 `go install` 与远程拉取不可用。仓库建立后改为 `github.com/<账号>/XrayForge`，需同步修改 `go.mod` 与全部 import | [architecture.md](./architecture.md) §4 |
+| OQ-3 | 分发渠道 | 决策 | 建议首版 GitHub Release 二进制；待仓库建立后确认 | [architecture.md](./architecture.md) §1.1 |
+| OQ-7 | Charm 系依赖的具体版本 | 评估 | `go mod` 落地时确定并**精确锁定**；v2 迁移后 API 与既有资料不一致，不锁版本会漂移 | [architecture.md](./architecture.md) §1.1 |
+| OQ-8 | 注释保留成本过高时是否降级 | 评估 | 触发条件：M2 评估。若降级必须先提 ADR 修订 [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)，不得在实现中静默降级 | [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md) |
+| OQ-9 | `certificateFile` 是否在 Build 阶段读取 | 实测 | M4 开始前实测；若确实读取，`xray.env_missing` 的关键词表要补上证书相关项 | [design/xray-integration.md](./design/xray-integration.md) §5 |
+| OQ-10 | 是否实施 `tools/specgen` | 评估 | M1 评估后决定；不实施不影响其他设计 | [ADR-0007](./adr/0007-specgen-dev-tool.md) |
+| OQ-11 | 是否需要「显式写 `null`」的表单入口 | 核实 | 取决于是否存在「必须显式写 `null` 才有意义」的字段；当前倾向不提供入口，只保留导入的 `null` | [design/serialization.md](./design/serialization.md) §9、[design/tui.md](./design/tui.md) §4.4 |
+| OQ-12 | 字段级规范待核实清单 | 核实 | 逐项见 [design/config-spec.md](./design/config-spec.md) §3（M1-1 ~ M1-15），**本表不复制内容**；语义、引用、凭据、段级约束相关的待核实项也归入该清单 | [design/config-spec.md](./design/config-spec.md) §3 |
+| OQ-14 | 诊断日志轮转参数（3 份 × 1 MB）是否合适 | 评估 | 低优先；M6 走查后确认 | [architecture.md](./architecture.md) §7.4 |
+| OQ-15 | 回收站保留策略（最近 50 份 / 90 天）是否合适 | 评估 | 低优先；M5 走查后确认 | [design/storage.md](./design/storage.md) §3.3 |
+| OQ-16 | 导出覆盖时 `.bak` 只保留一份是否够用 | 评估 | 低优先；M5 走查后确认 | [design/storage.md](./design/storage.md) §3.1 |
+
+## 3. 维护规则
+
+- 新增开放问题时先在此登记并分配 ID，再在相关文档中引用该 ID；不要在文档里写「待定」而不登记。
+- 关闭问题时必须写结论与日期，并同步更新引用它的文档（去掉「待」字样）。
+- 属于**里程碑工作项**的核实清单（如字段级规范）不在此展开，只登记一条指向清单所在文档的条目，避免两处维护。

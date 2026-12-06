@@ -81,9 +81,9 @@ type NativeResult struct {
 | field | `field.range` | 数值越界 | error |
 | field | `field.pattern` | 字符串格式不符（如 UUID、端口范围） | error |
 | field | `field.condition` | 条件依赖不满足 | error |
-| semantic | `semantic.duplicate_tag` | 入站或出站 `tag` 重复 | **[待核实]** |
+| semantic | `semantic.duplicate_tag` | 入站或出站 `tag` 重复 | 见 M1-8 |
 | semantic | `semantic.port_conflict` | 同一监听地址上的端口区间重叠 | warning |
-| semantic | `semantic.target_conflict` | 路由规则同时写了 `outboundTag` 和 `balancerTag` | **[待核实]** |
+| semantic | `semantic.target_conflict` | 路由规则同时写了 `outboundTag` 和 `balancerTag` | 见 M1-9 |
 | reference | `reference.unknown_inbound_tag` | `inboundTag` 引用不存在的入站 | error |
 | reference | `reference.unknown_outbound_tag` | `outboundTag` 引用不存在的出站 | error |
 | reference | `reference.unknown_balancer_tag` | `balancerTag` 引用不存在的负载均衡器 | error |
@@ -97,7 +97,7 @@ type NativeResult struct {
 | xray | `xray.timeout` | 超过超时时间 | error |
 | xray | `xray.unknown_result` | 退出码或输出不在已知集合内 | warning |
 
-**[待核实]** 的条目取决于 Xray 自身的处理方式：如果 Xray 对该情况有自己的报错，本工具给出同级别的提示即可；如果 Xray 允许，则降为 warning 或删除该规则。
+标注「见 M1-n」的条目取决于 Xray 自身的处理方式：如果 Xray 对该情况有自己的报错，本工具给出同级别的提示即可；如果 Xray 允许，则降为 warning 或删除该规则。
 
 `xray.unavailable` 与 `xray.timeout` 是 error 而不是 info：原生校验没有完成，就不能把配置标为「校验通过」。`xray.env_missing` 是 warning：配置本身可能完全正确，缺的是本机文件（见 §5）。
 
@@ -133,10 +133,10 @@ type NativeResult struct {
 | `routing.rules[].outboundTag` | `outbounds[].tag` |
 | `routing.rules[].balancerTag` | `routing.balancers[].tag` |
 | `routing.balancers[].selector` | `outbounds[].tag` |
-| `routing.balancers[].fallbackTag` | `outbounds[].tag` **[待核实]** |
-| `api.tag`、`dns.tag` 等带 `tag` 的段的被引用关系 | **[待核实]** |
+| `routing.balancers[].fallbackTag` | `outbounds[].tag`（见 M1-9） |
+| `api.tag`、`dns.tag` 等带 `tag` 的段的被引用关系 | 见 M1-9 |
 
-规则不匹配任何目标时走哪个出站、是否要求存在 `direct` 之类的默认出站 **[待核实]**。
+规则不匹配任何目标时走哪个出站、是否要求存在 `direct` 之类的默认出站，见 M1-8。
 
 ### 4.5 版本校验与降级规则
 

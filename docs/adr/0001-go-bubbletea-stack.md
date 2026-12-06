@@ -1,6 +1,6 @@
 # ADR-0001：技术栈选用 Go + Bubble Tea
 
-- 状态：已接受（依赖待业主批准）
+- 状态：已接受（依赖清单见 [architecture.md](../architecture.md) §1.1，OQ-1 已批准）
 - 日期：2026-12-07
 - 取代：Python + Textual 方案（同日拟定、同日废弃）
 
@@ -43,7 +43,7 @@
   - Charm 生态刚迁到 v2，API 与大量既有资料不一致（含 `View()` 返回类型变化），必须锁版本并严格按 v2 文档实现。
   - 字段声明机制需重新设计（[ADR-0006](./0006-field-spec-single-source.md)）。
   - 中文宽字符对齐需实测，不能假定。
-- 运行时新增依赖需业主批准，见 [architecture.md](../architecture.md) §9。
+- 依赖清单见 [architecture.md](../architecture.md) §1.1（OQ-1 已批准）。
 
 ## 与其他 ADR 的关系
 

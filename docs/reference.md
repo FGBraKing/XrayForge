@@ -1,7 +1,8 @@
 # 参考资料与事实来源
 
-> 本文记录 XrayForge 依赖的外部参考资料、版本与获取方式，以及已核实事实的索引。
+> 本文是 **Xray-core 已核实事实的唯一登记处**。
 > 任何字段的 `source` 都必须能指向 `reference/Xray-core` 下的具体文件与行号；出处不可复现的规范等于没有规范。
+> 其他文档（spec、design/*）只引用本文章节，不重述事实本身。
 
 ## 1. 参考资料
 
@@ -10,15 +11,14 @@
 | `reference/Xray-core` | `github.com/XTLS/Xray-core` | 26.11.9 | 键名、类型、必填性、默认值的唯一事实来源 | 否（`.gitignore`） |
 | `reference/Xray-examples` | `github.com/XTLS/Xray-examples` | 未记录 | 往返测试样本 | 否 |
 
-### 1.1 版本与提交号
+### 1.1 版本与获取日期
 
 - Xray-core 版本 **26.11.9**，取自 `core/core.go` 的 `Version_x` / `Version_y` / `Version_z`。
 - 上游 tag 形如 `vX.Y.Z`（`.github/workflows/docker.yml` 的 tag 校验正则为 `^v[0-9]+\.[0-9]`）。
-- **当前 `reference/` 是无 `.git` 的工作副本，提交号已无法从本地还原。**
-  首次正式克隆时必须记录 `git -C reference/Xray-core rev-parse HEAD` 并写入本文件。
-  缺提交号会让后续的规范复核失去基线——这是 M1 的前置条件之一。
+- 本机副本获取日期：**2026-12-07**。业主确认两个仓库均取最新版，不核实 git 历史（OQ-6）。
+- 因此规范复核的基线是「**版本号 + 获取日期**」，不是提交号。若将来需要严格复现某次核实结果，应改为从指定 tag 克隆并记录提交号。
 
-### 1.2 获取方式
+### 1.2 获取方式（可选）
 
 ```bash
 git clone --depth 1 --branch v26.11.9 https://github.com/XTLS/Xray-core reference/Xray-core

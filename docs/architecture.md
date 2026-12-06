@@ -2,7 +2,7 @@
 
 > 需求依据：[intent.md](./intent.md)、[spec.md](./spec.md)。
 > 详细设计见 [design/](./design/)，重要决策的取舍见 [adr/](./adr/)，事实出处见 [reference.md](./reference.md)。
-> 标注约定与 spec.md 相同：**[已核实]** / **[待核实]** / **[待决策]**。
+> 标注约定：**[已核实]** 的事实统一登记在 [reference.md](./reference.md)；未核实或待决策的事项统一登记在 [oq.md](./oq.md)，本文只引用 `OQ-n`。
 > 本文对应已确认的决策：技术栈 Go + Bubble Tea（[ADR-0001](./adr/0001-go-bubbletea-stack.md)）；首版只对齐 Xray-core 26.11.9（[ADR-0003](./adr/0003-single-version-alignment.md)）；未列出的顶层段与协议首版只保留不做表单；脚本字段只提供文本编辑；受管配置放应用数据目录。
 
 ## 1. 技术选型
@@ -18,9 +18,9 @@
 | 应用数据目录 | 标准库 | `os.UserConfigDir` / `XDG_DATA_HOME`，不引第三方 |
 | 测试 | `go test` + `go-cmp` | 界面测试用 `teatest` |
 | 静态检查 | `go vet` + `golangci-lint` | |
-| 分发 | 单静态二进制 | 渠道 **[待决策]**（A-2） |
+| 分发 | 单静态二进制 | 渠道见 OQ-3 |
 
-**需业主批准的依赖**
+**依赖清单**（OQ-1 已批准）
 
 | 类别 | 依赖 |
 |---|---|
@@ -28,31 +28,11 @@
 | 开发 | `golangci-lint`、`charmbracelet/x/exp/teatest` |
 | 可选（开发期） | `tools/specgen` 独立 module，依赖上游源码（[ADR-0007](./adr/0007-specgen-dev-tool.md)） |
 
-Charm 生态在 2026 年刚完成 v2 迁移，import path 改为 `charm.land/...`、`View()` 返回类型变化。**所有依赖必须精确锁版本**，并按 v2 文档实现，不参考 v1 时代的示例代码。
+Charm 生态在 2026 年刚完成 v2 迁移，import path 改为 `charm.land/...`、`View()` 返回类型变化。**所有依赖必须精确锁版本**（OQ-7），并按 v2 文档实现，不参考 v1 时代的示例代码。
 
-### 1.2 理由
+### 1.2 理由、备选方案与风险
 
-- **单二进制分发**：目标用户是自建节点的个人用户与运维，要求安装语言运行时是真实的采用障碍；这同时消掉了原方案里「分发方式待决策」的悬置问题。
-- **无损要求在 Go 里更省力**：`json.Number` 原生保留数字字面量；自写 scanner 顺带解决注释、键顺序、键拼写（[ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)）。官方示例库 98 个配置文件全是 `.jsonc`，注释支持不是可选项。
-- **静态类型约束大规模声明表**：本项目最大的资产是「几十个协议 × 上百字段」的声明，编译期保障在这里的价值远高于普通业务代码。
-- **测试与工具链**：`go:embed` 打包往返样本；table-driven 测试适合逐字段用例；`context` 处理原生校验超时。
-
-### 1.3 备选方案与放弃原因
-
-| 方案 | 不采用的原因 |
-|---|---|
-| Python + Textual | 需 Python 运行时、首启慢、分发方式悬置；数字字面量与 JSONC 都要自写钩子；上百字段的声明表缺少编译期保障 |
-| Rust + Ratatui | 布局、表单控件、焦点管理基本手写；规范整理阶段迭代成本高；无损 JSON 样板代码多 |
-| Go + 进程内复用 `infra/conf` | 与上游强耦合、小版本升级即可能破坏编译、解析丢未知字段（[ADR-0004](./adr/0004-native-validation-via-subprocess.md)） |
-
-### 1.4 风险与缓解
-
-| 风险 | 缓解 |
-|---|---|
-| TUI 能力需自建（屏幕栈、草稿、模态、问题列表联动） | M0.5 垂直切片必须覆盖这些交互，见 [development-plan.md](./development-plan.md) |
-| Charm v2 迁移导致 API 与既有资料不一致 | 锁版本；切片阶段严格按 v2 文档；不复制 v1 示例 |
-| 反射编解码层复杂度 | M2 先做 spike；结构问题一律转 `Issue`，不 panic |
-| 中文宽字符对齐 | 切片阶段实测，不假定 |
+选型理由、备选方案与后果见 [ADR-0001](./adr/0001-go-bubbletea-stack.md)（唯一出处）；技术风险登记在 [spec.md](./spec.md) §8（唯一出处）。本节不重复。
 
 ## 2. 架构总览
 
@@ -97,11 +77,13 @@ Charm 生态在 2026 年刚完成 v2 迁移，import path 改为 `charm.land/...
 
 ## 3. 依赖规则
 
+> 原则见 [development/architecture-rules.md](./development/architecture-rules.md)；本节是包级依赖矩阵。
+
 1. 依赖方向只能自上而下：`tui → app → {domain, serialization, validation, xray, storage}`。
 2. `domain → jsonx`，且只用其**数据模型**（有序键、原始字面量、注释），不调用文本编解码。
 3. `serialization → {domain, jsonx}`；`validation → {domain, jsonx}`。
 4. `xray` 与 `storage` 不 import 任何内部包。
-5. 禁止循环依赖，由架构测试断言（见 [design/testing.md](./design/testing.md) §5）。
+5. 禁止循环依赖，由架构测试断言（见 [test.md](./test.md) §5）。
 6. **不使用模块级可变全局状态**。会话状态只存在于 `app.AppSession` 实例中，通过构造函数注入各服务。声明表是包级变量，但必须是不可变值（构造后不可改），由测试断言。
 
 ## 4. 目录结构
@@ -158,10 +140,12 @@ XrayForge/
 ├── internal/arch/arch_test.go     # 依赖方向与全局状态检查
 ├── tools/specgen/                 # 独立 module（ADR-0007，可选）
 ├── reference/                     # Xray-core 源码与示例，只读，不入库
+├── AGENTS.md · CHANGELOG.md
 └── docs/
-    ├── intent.md · spec.md · architecture.md · development-plan.md
-    ├── reference.md · version-compatibility.md
-    ├── adr/ · design/ · legacy/
+    ├── intent.md · spec.md · architecture.md
+    ├── roadmap.md · oq.md · test.md · reference.md · version-compatibility.md
+    ├── development/ · adr/ · design/ · legacy/
+    └── plans/                     # 临时实施计划，不纳入文档体系，不得被引用
 ```
 
 `domain` 内协议较多，按入站/出站分目录；其余按段一文件，不再细分。
@@ -238,7 +222,7 @@ Go 惯用法：可能失败的操作返回 `(T, error)`，不引入 `Result` 包
 
 ### 7.4 诊断日志
 
-- 位置：数据目录下的 `logs/xrayforge.log`；单文件轮转（保留 3 份，每份上限 1 MB）。
+- 位置：数据目录下的 `logs/xrayforge.log`；单文件轮转（保留 3 份，每份上限 1 MB；参数见 OQ-14）。
 - 默认级别 `info`；通过环境变量 `XRAYFORGE_LOG_LEVEL` 调整。
 - **写入前必须经过 `validation.redact`**；日志中不出现配置内容，只出现路径、错误码与脱敏后的原文。
 
@@ -251,10 +235,4 @@ Go 惯用法：可能失败的操作返回 `(T, error)`，不引入 `Result` 包
 
 ## 9. 待确认事项
 
-| 编号 | 事项 | 建议 |
-|---|---|---|
-| A-1 | 运行时与开发期依赖（§1.1） | 批准后 `go get` 加入并锁版本 |
-| A-2 | 分发渠道（GitHub Release 二进制 / Homebrew tap / `go install`） | 首版先出 GitHub Release 二进制 |
-| A-3 | module path | `github.com/<账号>/xrayforge`；若不打算发布可用本地路径，但会限制 `go install` |
-| A-4 | 最低 Go 版本 | `go 1.27`（与本机一致；`GOTOOLCHAIN=auto` 会自动拉取） |
-| A-5 | `reference/` 的上游提交号 | 首次正式克隆时记录到 [reference.md](./reference.md)，是 M1 的前置条件 |
+全部开放问题登记在 [oq.md](./oq.md)（唯一出处）。与本文直接相关的有：OQ-2（module path）、OQ-3（分发渠道）、OQ-7（Charm 依赖版本）、OQ-14（日志轮转参数）。

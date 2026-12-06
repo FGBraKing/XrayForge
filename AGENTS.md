@@ -1,73 +1,37 @@
 # AGENTS.md
 
-# XrayForge - Agent Development Guidelines
+XrayForge 的 Agent 开发约定已迁移到 `docs/development/`，本文件只保留指针。
 
-## 1. General Rules
+## 规范（必读）
 
-- Read project documentation before making architectural or implementation changes.
-- Follow the approved architecture and development plan.
-- Do not make assumptions about Xray-core configuration specifications.
-- Verify technical details against authoritative sources.
-- Do not implement undocumented behavior without explicitly identifying it as an assumption.
-- Prefer simple, maintainable solutions.
+| 内容 | 位置 |
+|---|---|
+| 工作方式：先对齐、验证、范围控制 | [docs/development/workflow.md](./docs/development/workflow.md) |
+| 架构边界与依赖规则 | [docs/development/architecture-rules.md](./docs/development/architecture-rules.md) |
+| 配置模型规则：无损、顺序、三态、凭据 | [docs/development/config-rules.md](./docs/development/config-rules.md) |
+| TUI 规则 | [docs/development/tui-rules.md](./docs/development/tui-rules.md) |
+| Go 代码规范 | [docs/development/go-style.md](./docs/development/go-style.md) |
+| 提交与分支规范 | [docs/development/git-rules.md](./docs/development/git-rules.md) |
+| 文档规则：单一登记、ADR、`plans/`、CHANGELOG | [docs/development/doc-rules.md](./docs/development/doc-rules.md) |
+| 测试规范 | [docs/test.md](./docs/test.md) |
 
-## 2. Architecture Rules
+## 项目入口
 
-- Keep TUI logic separate from domain logic.
-- Keep configuration models independent of serialization details.
-- Keep validation logic independent of UI presentation.
-- Keep Xray-core integration behind well-defined interfaces.
-- Avoid unnecessary global state.
-- Avoid circular dependencies.
-- Do not introduce abstractions without a clear requirement.
+| 内容 | 位置 |
+|---|---|
+| 意图、边界与业主决策索引 | [docs/intent.md](./docs/intent.md) |
+| 需求、验收标准与风险 | [docs/spec.md](./docs/spec.md) |
+| 架构设计 | [docs/architecture.md](./docs/architecture.md) |
+| 路线图与里程碑 | [docs/roadmap.md](./docs/roadmap.md) |
+| 开放问题 | [docs/oq.md](./docs/oq.md) |
+| Xray-core 事实出处 | [docs/reference.md](./docs/reference.md) |
+| 变更记录 | [CHANGELOG.md](./CHANGELOG.md) |
 
-## 3. Configuration Rules
+## 硬性提醒
 
-- Treat Xray-core specifications as the source of truth.
-- Maintain explicit configuration version compatibility.
-- Preserve unknown configuration fields whenever possible.
-- Do not silently discard unsupported fields.
-- Preserve semantically significant array ordering.
-- Distinguish missing fields, null values, empty values, and default values where relevant.
-- Do not expose credentials in logs or error reports.
-
-## 4. TUI Rules
-
-- Maintain consistent keyboard navigation.
-- Provide clear context and actionable error messages.
-- Avoid unnecessary confirmation steps.
-- Support returning to previous screens without losing unsaved changes.
-- Provide explicit save and discard behavior.
-- Handle terminal resizing correctly.
-- Avoid hardcoding terminal dimensions.
-
-## 5. Testing Rules
-
-- Add tests for all new domain logic.
-- Test serialization and deserialization.
-- Test configuration round-trip preservation.
-- Test invalid configurations.
-- Test cross-reference validation.
-- Test version compatibility.
-- Test file operation safety.
-- Run regression tests after modifying shared components.
-
-## 6. Documentation Rules
-
-Keep project documentation synchronized with implementation.
-
-Use ADRs for significant architectural decisions.
-
-Update development milestones when functionality is completed.
-
-Do not claim features are implemented unless verified.
-
-## 7. Scope Control
-
-Do not introduce unrelated features.
-
-Do not perform broad refactoring without justification.
-
-If a requirement is ambiguous and materially affects architecture or behavior, explain the alternatives and request clarification.
-
-When encountering an implementation blocker, report the issue and propose a solution instead of silently changing the design.
+- 动手前先读 [docs/development/workflow.md](./docs/development/workflow.md)；改架构或实现前先读相关设计文档。
+- Xray-core 的行为以 `reference/Xray-core` 源码为准，不做假设；事实与出处见 [docs/reference.md](./docs/reference.md)。
+- 每类内容只登记在一处（对照表见 [docs/development/doc-rules.md](./docs/development/doc-rules.md) §1），不要在多处重复。
+- **不得引用 `docs/plans/` 下的临时计划**；计划实施完应删除。
+- 开放问题先在 [docs/oq.md](./docs/oq.md) 登记取 ID，文档中只引用 `OQ-n`。
+- 不自动 push；破坏性 git 操作一律禁止（见 [docs/development/git-rules.md](./docs/development/git-rules.md)）。

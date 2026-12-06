@@ -1,11 +1,11 @@
 # ADR-0007：开发期用上游结构体生成字段清单草稿
 
-- 状态：已接受（可选，M1 评估后决定是否实施）
+- 状态：已接受（可选；是否实施见 OQ-10）
 - 日期：2026-12-07
 
 ## 背景
 
-规范整理（[development-plan.md](../development-plan.md) 的 M2）要逐结构体抄录键名与类型，是全项目最机械、最易错的劳动。Go 允许写一个小工具 import `github.com/xtls/xray-core/infra/conf`，用反射导出结构体字段、JSON tag 与 Go 类型。
+规范整理（[roadmap.md](../roadmap.md) 的 M1）要逐结构体抄录键名与类型，是全项目最机械、最易错的劳动。Go 允许写一个小工具 import `github.com/xtls/xray-core/infra/conf`，用反射导出结构体字段、JSON tag 与 Go 类型。
 
 ## 决策
 

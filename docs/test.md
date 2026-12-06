@@ -1,6 +1,7 @@
-# 详细设计：测试策略
+# 测试规范
 
-> 上位文档：[architecture.md](../architecture.md)。需求：spec.md §6。工具：`go test`（标准库）+ `go-cmp`。
+> **测试规范的唯一出处。** 上位文档：[architecture.md](./architecture.md)。需求：spec.md §6。
+> 工具：`go test`（标准库）+ `go-cmp`；界面测试用 `teatest`。
 > 布局：Go 惯用方式——测试与被测代码同目录（`*_test.go`），样本与 golden 放各自的 `testdata/`。
 
 ## 1. 分层
@@ -16,14 +17,14 @@
 
 | 模块 | 必测内容 |
 |---|---|
-| `jsonx` | scanner 边界、字面量保真、注释挂载与写回、行列准确性（见 [serialization.md](./serialization.md) §8） |
+| `jsonx` | scanner 边界、字面量保真、注释挂载与写回、行列准确性（见 [design/serialization.md](./design/serialization.md) §8） |
 | `domain` | `Optional[T]` 三态；`extra` 保留；声明表与结构体双向一致；通用值类型的多种原始形态 |
-| `serialization` | 往返等价（[domain-model.md](./domain-model.md) §10 不变式 1–4）；键匹配与重复键；结构不符时原值不丢 |
+| `serialization` | 往返等价（[design/domain-model.md](./design/domain-model.md) §10 不变式 1–4）；键匹配与重复键；结构不符时原值不丢 |
 | `validation` | 每个错误码的正反例；未核实字段不产生规则；路径准确；版本降级；脱敏 |
 | `xray` | 版本解析；状态判定；成功 / 失败 / 超时；环境变量白名单；进程组清理 |
 | `storage` | 原子写失败不留半成品；权限；回收站与清理策略；元数据与设置损坏的恢复；`*.meta.json` 不被列出 |
 | `app` | 每个用例的成功路径与每种失败路径；`UserError` 的三要素完整 |
-| `tui` | 见 [tui.md](./tui.md) §8 |
+| `tui` | 见 [design/tui.md](./design/tui.md) §8 |
 
 ## 3. 往返样本库
 
@@ -37,11 +38,11 @@
 
 样本用 `go:embed` 打包进测试二进制，测试不依赖 `reference/` 目录存在。
 
-往返测试对样本库全量参数化执行：`decode → encode → decode`，断言值树深度相等（[serialization.md](./serialization.md) §6）。
+往返测试对样本库全量参数化执行：`decode → encode → decode`，断言值树深度相等（[design/serialization.md](./design/serialization.md) §6）。
 
 复制示例时只取配置文件，不改内容；样本中的凭据是示例自带的公开值。
 
-> 注意：官方示例库**没有 `.json` 文件**，全部是 `.jsonc`（见 [reference.md](../reference.md) §2）。样本收集脚本必须按 `*.jsonc` 匹配。
+> 注意：官方示例库**没有 `.json` 文件**，全部是 `.jsonc`（见 [reference.md](./reference.md) §2）。样本收集必须按 `*.jsonc` 匹配。
 
 ## 4. 依赖 Xray 二进制的测试
 
@@ -85,7 +86,7 @@ golangci-lint run
 go test -race ./...
 ```
 
-`golangci-lint` 属开发依赖，需业主确认后加入（见 [architecture.md](../architecture.md) §1.1）。
+`golangci-lint` 属开发依赖（OQ-1 已批准）。
 
 ## 7. 手工验证清单
 
@@ -98,3 +99,17 @@ go test -race ./...
 - [ ] 有未保存修改时退出，三选一行为正确
 - [ ] 用真实 Xray 二进制跑一次原生校验，临时目录已清理、无残留进程
 - [ ] 导入一个带注释的官方示例，导出后注释仍在原位
+
+## 8. 文档一致性检查
+
+文档层面的漂移用以下命令抽查（建议接进 CI）：
+
+```bash
+# 1. 正式文档不得链接到 docs/plans/ 下的临时计划（只检查 Markdown 链接）
+grep -rnE '\]\([^)]*plans/' docs --include="*.md" | grep -v "^docs/plans/"
+
+# 2. 相对链接目标必须存在（逐条核对输出）
+grep -rhoE '\]\(\.[^)]+\)' docs --include="*.md" | sed -E 's/^\]\(//; s/\)$//' | sort -u
+```
+
+规则本身见 [development/doc-rules.md](./development/doc-rules.md)。

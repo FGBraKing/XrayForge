@@ -84,14 +84,13 @@ XrayForge 是一个运行在终端里的 **Xray-core 配置构建器与管理器
 
 ## 9. 与原始需求的偏差说明
 
-对照 `reference/Xray-core` 26.11.9 源码，原始需求有几处需要修正（详见 spec.md §3）：
+对照 `reference/Xray-core` 26.11.9 源码，原始需求有多处需要修正。**修正表见 [spec.md](./spec.md) §3（唯一出处）**，本节不重复。
 
-- **顶层 `transport` 段已被移除**：源码中标注 Deprecated，出现即返回 "removed feature" 错误；传输配置现在位于每个入站/出站的 `streamSettings`。因此「Transport」作为顶层段不再是编辑目标，改为编辑 `streamSettings`。
-- **顶层段不止 10 个**：还有 `env`、`metrics`、`fakeDns`、`observatory`、`burstObservatory`、`version`、`geodata`。首版是否纳入需决策。
-- **顶层 `reverse` 段也已被移除**：源码中只要该段不是 `null` 就返回 "removed feature" 错误（`infra/conf/xray.go:663`）。因此「Reverse」不再是编辑目标，改为「存在即报错」。
-- **配置文件的实际格式是 JSONC**：Xray 接受 `//`、`/* */`、`#` 注释，官方示例库 98 个配置文件全部是 `.jsonc`。注释必须保留，否则导入官方示例即丢内容。
-- **键匹配不区分大小写**：`"loglevel"` 与源码的 `logLevel` 等价（Go `encoding/json` 语义）。工具需按同样规则匹配并保留原始拼写。
-- **协议不止需求所列**：入站还有 `mixed`、`tunnel`（`dokodemo-door` 别名）、`wireguard`、`hysteria`、`masque`、`tun`；出站还有 `block`/`direct` 别名、`loopback`、`dns`、`wireguard`、`hysteria`、`masque`。首版按需求列出的协议优先，其余只保证「不丢」；其中 `direct` / `block` / `tunnel` / `mixed` 因最常见，优先确认后纳入表单。
+其中对产品定位影响最大的三点：
+
+- `transport` 与 `reverse` 两个顶层段已被 Xray 移除，需求里列出的「Transport」「Reverse」不再是编辑目标。
+- 配置文件的实际格式是 JSONC（可带注释），官方示例库 98 个配置文件全部是 `.jsonc`——注释保留因此是硬需求，不是可选项。
+- 键匹配不区分大小写，工具必须保留用户写的原始拼写。
 
 ## 10. 决策记录
 
@@ -100,13 +99,13 @@ XrayForge 是一个运行在终端里的 **Xray-core 配置构建器与管理器
 | 编号 | 问题 | 结论 | 落地位置 |
 |---|---|---|---|
 | Q1 | 实现语言与 TUI 框架 | Go + Bubble Tea v2 / huh v2（原定 Python + Textual，同日废弃） | [ADR-0001](./adr/0001-go-bubbletea-stack.md) |
-| Q2 | 首版支持的 Xray-core 版本范围 | 只对齐仓库内源码版本 26.11.9 | [ADR-0003](./adr/0003-single-version-alignment.md) |
+| Q2 | 首版支持的 Xray-core 版本范围 | 只对齐 `reference/Xray-core` 的 26.11.9 | [ADR-0003](./adr/0003-single-version-alignment.md) |
 | Q3 | `env`、`metrics`、`fakeDns`、`observatory` 等顶层段首版是否提供结构化编辑 | 不提供，只保证原样保留 | [design/config-spec.md](./design/config-spec.md) |
 | Q4 | `routing.script`、`dns.script` 等脚本字段如何编辑 | 只提供多行文本编辑，不做语法检查 | [design/tui.md](./design/tui.md) §4.5 |
 | Q5 | 受管配置的存放位置 | 应用数据目录，导入时复制，原文件不动 | [design/storage.md](./design/storage.md) |
-| Q6 | 是否提供「模板」与版本间迁移 | 不进入首版任何里程碑 | [development-plan.md](./development-plan.md) |
+| Q6 | 是否提供「模板」与版本间迁移 | 不进入首版任何里程碑 | [roadmap.md](./roadmap.md) |
 | Q7 | 导入带注释的配置后，注释是否保留 | **保留**，按原位写回；缩进与空白行不保证 | [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md) |
 | Q8 | 键名大小写不一致如何处理 | 精确匹配优先、大小写不敏感兜底，并保留原始拼写 | [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md) |
 | Q9 | 字段声明放在哪里 | 声明表是键名与约束的唯一事实来源，结构体不参与编解码 | [ADR-0006](./adr/0006-field-spec-single-source.md) |
 
-仍然待确认的事项：依赖批准、module path、分发渠道、最低 Go 版本、`reference/` 的上游提交号（见 [architecture.md](./architecture.md) §9）；以及 `vmess` / `shadowsocks` 是否降为 P1（见 [development-plan.md](./development-plan.md)）。
+仍然开放的问题统一登记在 [oq.md](./oq.md)（唯一出处）。
