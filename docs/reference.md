@@ -1,0 +1,92 @@
+# 参考资料与事实来源
+
+> 本文记录 XrayForge 依赖的外部参考资料、版本与获取方式，以及已核实事实的索引。
+> 任何字段的 `source` 都必须能指向 `reference/Xray-core` 下的具体文件与行号；出处不可复现的规范等于没有规范。
+
+## 1. 参考资料
+
+| 目录 | 来源 | 版本 | 用途 | 是否入库 |
+|---|---|---|---|---|
+| `reference/Xray-core` | `github.com/XTLS/Xray-core` | 26.11.9 | 键名、类型、必填性、默认值的唯一事实来源 | 否（`.gitignore`） |
+| `reference/Xray-examples` | `github.com/XTLS/Xray-examples` | 未记录 | 往返测试样本 | 否 |
+
+### 1.1 版本与提交号
+
+- Xray-core 版本 **26.11.9**，取自 `core/core.go` 的 `Version_x` / `Version_y` / `Version_z`。
+- 上游 tag 形如 `vX.Y.Z`（`.github/workflows/docker.yml` 的 tag 校验正则为 `^v[0-9]+\.[0-9]`）。
+- **当前 `reference/` 是无 `.git` 的工作副本，提交号已无法从本地还原。**
+  首次正式克隆时必须记录 `git -C reference/Xray-core rev-parse HEAD` 并写入本文件。
+  缺提交号会让后续的规范复核失去基线——这是 M1 的前置条件之一。
+
+### 1.2 获取方式
+
+```bash
+git clone --depth 1 --branch v26.11.9 https://github.com/XTLS/Xray-core reference/Xray-core
+git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-examples
+```
+
+克隆后用 `core/core.go` 的版本号二次确认；tag 命名以实际存在为准。
+
+## 2. 样本现状（直接决定 M2 的退出条件）
+
+`reference/Xray-examples` 共 36 个场景目录、**98 个 `.jsonc` 配置文件，0 个 `.json`**。
+其中 14 个含 `//` 行注释（含行尾注释），无 `#`、无 `/* */`。
+
+结论：
+
+- 往返样本必须按 `*.jsonc` 收集，不能按 `config.json` 收集。
+- **导入器必须支持注释**，否则官方示例全部无法导入。这决定了编解码方案，见 [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)。
+
+## 3. 已核实事实索引
+
+以下均为 **[已核实]**，出处相对 `reference/Xray-core/`。
+
+### 3.1 命令行与退出码
+
+| 事实 | 出处 |
+|---|---|
+| 版本 26.11.9；`xray version` 输出两行，首行形如 `Xray 26.11.9 (…) …` | `core/core.go:21`、`:67` |
+| `-test` 成功打印 `Configuration OK.` 并退出 0 | `main/run.go:91` |
+| 配置被拒打印 `Failed to start: …` 并退出 23 | `main/run.go:85`、`:87` |
+| `startXray()` 在 `-test` 判断**之前**执行，因此 `-test` 会完整 Build 配置 | `main/run.go:83`、`:217` |
+| `-test` 路径不调用 `server.Start()`，因此**不监听端口** | `main/run.go:95` |
+| `-test` 会先打印版本行，解析输出时不能把首行当错误 | `main/run.go:82` |
+| 非 test 路径启动失败退出 `-1`（255） | `main/run.go:97` |
+| `xray.location.config` / `XRAY_LOCATION_CONF` 指向的目录会被**并入**配置，与 `-c` 同时生效 | `main/run.go:172` |
+| `-format auto` 按扩展名判定；`.json` 与 `.jsonc` 都判为 json | `core/config.go:82`；`main/run.go` 的 `getRegepxByFormat` |
+
+### 3.2 配置读取
+
+| 事实 | 出处 |
+|---|---|
+| 本地文件用宽松读取器，剥离 `//`、`/* */`、`#` 注释 | `infra/conf/serial/loader.go:46`；`infra/conf/json` |
+| 远程来源用严格 JSON，不剥注释 | `infra/conf/serial/loader.go:80` |
+| 键匹配**不区分大小写**（Go `encoding/json` 语义）：示例 `"loglevel"` 匹配 `json:"logLevel"` | `infra/conf/log.go:21` |
+
+### 3.3 顶层段
+
+| 事实 | 出处 |
+|---|---|
+| `transport` 已移除：`len(map) > 0` 才报错（空对象与 `null` 不报） | `infra/conf/xray.go:451`、`:716` |
+| `reverse` 已移除：指针非 `nil` 即报错（`null` 不报，`{}` 会报） | `infra/conf/xray.go:463`、`:663` |
+
+> 两者触发条件不对称，实现与测试用例必须分别覆盖。
+
+### 3.4 运行时依赖
+
+| 事实 | 出处 |
+|---|---|
+| 路由/DNS 规则中的 `geoip:` / `geosite:` 在 **Build 阶段**读取资产文件，因此 `-test` 会读 geo 资产 | `infra/conf/router.go:183` 起 |
+| 目录环境变量：`xray.location.asset`、`xray.location.cert`、`xray.location.config`（同时接受 `XRAY_LOCATION_*` 形式） | `common/platform/platform.go:11`、`:13`、`:14` |
+| 资产与证书路径的基准是这些目录或**可执行文件所在目录**，不是配置文件所在目录 | `common/platform/others.go` 的 `GetAssetLocation` / `GetCertLocation` |
+
+### 3.5 条目字段
+
+- 入站 `InboundDetourConfig`：`protocol`、`port`、`listen`、`settings`、`tag`、`streamSettings`、`sniffing`。
+- 出站 `OutboundDetourConfig`：`protocol`、`sendThrough`、`tag`、`settings`、`streamSettings`、`proxySettings`、`mux`、`targetStrategy`。
+- `settings` 在两侧都是 `*json.RawMessage`，内部结构由 `protocol` 决定。
+- 示例中 `listen` 可以是 Unix socket 路径（如 `/dev/shm/Xray-VLESS-gRPC.socket,0666`），因此地址类型不能假定为 IP 或域名。
+
+## 4. 引用写法
+
+文档与声明表统一写相对 `reference/Xray-core/` 的路径加行号，例如 `infra/conf/xray.go:463`。

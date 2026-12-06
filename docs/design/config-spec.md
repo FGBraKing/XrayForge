@@ -1,28 +1,31 @@
 # 详细设计：配置规范（Configuration Spec）
 
-> 上位文档：[architecture.md](../architecture.md)。模型机制见 [domain-model.md](./domain-model.md)。
-> 本文是 **26.11.9 单一版本** 的规范清单。决策见 [ADR-0003](../adr/0003-single-version-alignment.md)。
+> 上位文档：[architecture.md](../architecture.md)。模型机制见 [domain-model.md](./domain-model.md)，编解码见 [serialization.md](./serialization.md)。
+> 本文是 **26.11.9 单一版本** 的规范清单。决策见 [ADR-0003](../adr/0003-single-version-alignment.md)，版本策略见 [version-compatibility.md](../version-compatibility.md)。
+> 事实出处与已核实索引见 [reference.md](../reference.md)。
 
 ## 1. 规范的来源与规则
 
 | 来源 | 用途 | 可信度 |
 |---|---|---|
-| `Xray-core/infra/conf/*.go` 中各结构体的 `json:"..."` 标签 | 键名、字段存在性 | 最高，直接事实 |
+| `infra/conf/*.go` 中各结构体的 `json:"..."` 标签 | 键名、字段存在性 | 最高，直接事实 |
 | 同文件的 `Build()` 与构造函数 | 必填性、条件依赖、默认值 | 最高 |
 | `core/*.proto` 及 `infra/conf` 的 loader（如 `inboundConfigLoader`） | 协议名、枚举取值 | 最高 |
-| Xray-examples 与 `infra/conf/*_test.go` | 取值形态的实际用法 | 高 |
+| `Xray-examples` 与 `infra/conf/*_test.go` | 取值形态的实际用法 | 高 |
 | 官方文档（xtls.github.io） | 语义解释、字段用途 | 中，仅用于说明文字 |
 
 规则：
 
 1. 键名只认源码标签，不认文档。
-2. 每个字段的 `required`、取值约束、默认值必须指向具体的源码位置，否则 `verified=False`。
+2. 每个字段的 `Required`、取值约束、默认值必须指向具体的源码位置，否则 `Verified=false`。
 3. 未核实的字段可以存在于模型中，但其约束不参与校验。
 4. 不从示例反推规则；示例只能作为「这样写是合法的」的正例。
+5. **键名匹配不区分大小写**（Go `encoding/json` 语义 **[已核实]**）：规范拼写以源码 tag 为准，但用户可能写任意大小写（官方示例写 `loglevel`，源码是 `logLevel`）。声明表必须能匹配并记住原始拼写，见 [ADR-0005](../adr/0005-jsonc-ordered-value-tree.md)。
+6. `Source` 写成相对 `reference/Xray-core/` 的路径加行号（如 `infra/conf/xray.go:463`），且该版本与提交号记录在 [reference.md](../reference.md)。
 
 ## 2. 已核实的清单
 
-以下均为 **[已核实]**，出处 `Xray-core/infra/conf/`。
+以下均为 **[已核实]**。
 
 ### 2.1 协议名
 
@@ -35,8 +38,8 @@
 | `trojan` | 表单 | `TrojanServerConfig` |
 | `shadowsocks` | 表单 | `ShadowsocksServerConfig` |
 | `dokodemo-door` | 表单 | `DokodemoConfig` |
-| `mixed` | 透传 | 复用 `SocksServerConfig` |
-| `tunnel` | 透传 | `dokodemo-door` 的别名，复用 `DokodemoConfig` |
+| `mixed` | 透传（优先转表单） | 复用 `SocksServerConfig` |
+| `tunnel` | 透传（优先转表单） | `dokodemo-door` 的别名，复用 `DokodemoConfig` |
 | `wireguard`、`hysteria`、`masque`、`tun` | 透传 | 对应 `*ServerConfig` |
 
 | 出站协议名 | 首版范围 | 对应结构体 |
@@ -49,15 +52,17 @@
 | `vmess` | 表单 | `VMessOutboundConfig` |
 | `trojan` | 表单 | `TrojanClientConfig` |
 | `shadowsocks` | 表单 | `ShadowsocksClientConfig` |
-| `direct` | 透传 | `freedom` 的别名 |
-| `block` | 透传 | `blackhole` 的别名 |
+| `direct` | 透传（优先转表单） | `freedom` 的别名 |
+| `block` | 透传（优先转表单） | `blackhole` 的别名 |
 | `loopback`、`dns`、`wireguard`、`hysteria`、`masque` | 透传 | 对应 `*ClientConfig` |
 
-别名规则：别名是两个独立的协议名，共用同一结构体。首版表单是否把别名协议也当作可编辑，取决于 M1 确认 `FreedomConfig`/`BlackholeConfig` 不依赖协议名；确认前别名协议只做透传。
+**别名规则与优先级**：别名是两个独立的协议名，共用同一结构体。确认 `FreedomConfig` / `BlackholeConfig` / `SocksServerConfig` / `DokodemoConfig` 的行为不依赖协议名之后，别名协议应与正名同等对待。
+
+> 修订说明：别名协议原计划「确认前只做透传」。但 `direct` / `block` 是实际配置里最常见的写法（官方示例即用 `"protocol": "freedom"` + `"tag": "direct"` 这类组合，`block` 同理），把它们留作透传等于首版无法编辑最常见的配置。因此把「确认别名与结构体无关」列入 M1 首批（M1-14），确认后直接支持。
 
 ### 2.2 顶层段与条目字段
 
-见 [spec.md §2](../spec.md)，本文不重复。模型清单见 [domain-model.md §5](./domain-model.md)。
+见 [spec.md §2](../spec.md) 与 [reference.md §3.5](../reference.md)，本文不重复。模型清单见 [domain-model.md §9](./domain-model.md)。
 
 ### 2.3 已确认键名的段
 
@@ -75,6 +80,21 @@
 
 `expectedIPs` / `expectIPs` 两个键同时存在于结构体，哪个是现行写法 **[待核实]**。
 
+### 2.4 已移除的顶层段
+
+| 段 | 触发条件 | 替代 |
+|---|---|---|
+| `transport` | 值为**非空对象**（`{}` 与 `null` 不触发） | 入站/出站的 `streamSettings` |
+| `reverse` | 值**不是 `null`**（`{}` 会触发） | VLESS Reverse Proxy |
+
+两者都会让 Xray 启动失败，模型把它们放进 `extra` 并由校验报 `structure.removed_section`（error）。**触发条件不对称，测试用例必须分别覆盖。**
+
+### 2.5 配置读取
+
+- 本地文件接受 `//`、`/* */`、`#` 注释；扩展名 `.json` 与 `.jsonc` 都判为 JSON。
+- 不接受尾逗号、不接受单引号字符串。
+- 官方示例库 98 个配置文件全部是 `.jsonc`。
+
 ## 3. 待核实清单（M1 工作内容）
 
 以下各项只有「存在」，没有「约束」。M1 逐项补齐后才能打开对应字段的校验。
@@ -86,25 +106,25 @@
 | M1-3 | `streamSettings` | `network` 取值、`security` 取值、各 `*Settings` 子结构的键 |
 | M1-4 | `sniffing` | 全部键、`destOverride` 取值 |
 | M1-5 | `mux`、`proxySettings` | 全部键 |
-| M1-6 | 通用值类型的合法形态 | `PortList`、`Address`、`StringList`、`NetworkList` |
+| M1-6 | 通用值类型的合法形态 | `PortList`、`Address`、`StringList`、`NetworkList`、`Duration` |
 | M1-7 | `log.logLevel`、`dns.queryStrategy`、`routing.domainStrategy` | 枚举取值 |
 | M1-8 | 标签规则 | 入站/出站是否必须有 `tag`、重复标签的处理、无匹配规则时的默认出站 |
 | M1-9 | `Config.Build()` 中的全部前置校验 | 这是「语义校验」规则的直接来源 |
 | M1-10 | 凭据字段清单 | 所有 `id`、`password`、`privateKey`、`psk` 之类的字段名 |
 | M1-11 | `api`、`stats` 段 | 全部键 |
-| M1-12 | JSON 读取器 | 注释、尾逗号、数字形态（对应 domain-model 的 D-1、D-2） |
-| M1-13 | `run -test` 的运行时依赖 | 是否读取 geo 资产、是否占用端口 |
+| M1-12 | 数字形态 | Xray 是否对整数与浮点有区分要求（对应 [serialization.md](./serialization.md) D-1） |
+| M1-13 | 证书文件 | `certificateFile` 是否在 Build 阶段读取（对应 [xray-integration.md](./xray-integration.md) §5 的未实测项） |
+| M1-14 | 别名协议 | `direct` / `block` / `tunnel` / `mixed` 是否与结构体行为无关（**优先**，见 §2.1） |
 
 ## 4. M1 的工作方法
 
-1. 以 §2 的清单为索引，逐结构体阅读 `infra/conf/<段>.go`：先看结构体标签，再看 `Build()`。
-2. 每核实一个字段，在模型的 `Field(...)` 声明上补 `source`、`required`、约束，并置 `verified=True`。
-3. 每个协议至少配一个来自 `Xray-examples` 或 `*_test.go` 的正例样本，进入 `tests/fixtures/configs/`。
-4. 约束有疑问的字段保持 `verified=False`，并在本文 §3 记录原因，不猜。
-5. 每完成一段，跑该段的往返测试与字段校验测试。
+1. 可选：先用 `tools/specgen` 生成键名与类型的草稿（[ADR-0007](../adr/0007-specgen-dev-tool.md)），**人工核对后**才采纳；草稿不等于已核实。
+2. 以 §2 的清单为索引，逐结构体阅读 `infra/conf/<段>.go`：先看结构体标签，再看 `Build()`。
+3. 每核实一个字段，在声明表的 `FieldSpec` 上补 `Source`、`Required`、约束，并置 `Verified=true`。
+4. 每个协议至少配一个来自 `Xray-examples`（`.jsonc`）或 `*_test.go` 的正例样本，进入 `internal/serialization/testdata/configs/`。
+5. 约束有疑问的字段保持 `Verified=false`，并在 §3 记录原因，不猜。
+6. 每完成一段，跑该段的往返测试与字段校验测试。
 
 ## 5. 版本策略
 
-- 模型、校验、规范清单只对应 26.11.9。
-- 检测到其他版本时只提示，不阻止。
-- 升级对齐版本时的工作是：重新执行 §4，对比差异，更新 `since`/`until`。首版不提供自动化工具。
+模型、校验、规范清单只对应 26.11.9；检测到其他版本时的降级规则与升级流程统一见 [version-compatibility.md](../version-compatibility.md)，本文不重复。

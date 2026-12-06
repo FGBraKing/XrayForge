@@ -1,71 +1,99 @@
 # XrayForge 开发计划
 
-> 需求：[spec.md](./spec.md)。架构：[architecture.md](./architecture.md)。
+> 需求：[spec.md](./spec.md)。架构：[architecture.md](./architecture.md)。版本策略：[version-compatibility.md](./version-compatibility.md)。
 > 本文档记录各里程碑的范围、交付物与实际状态。状态只能是：未开始 / 进行中 / 已完成（附验证证据）/ 阻塞。
 
 ## 当前状态
 
-里程碑 M0 ~ M7 均未开始，项目尚无代码。
+里程碑 M0 ~ M7 均未开始，项目尚无代码。技术栈已定为 Go + Bubble Tea（[ADR-0001](./adr/0001-go-bubbletea-stack.md)）。
 
 ## 前置条件（未满足前不写业务代码）
 
-- [ ] 业主批准新增依赖：`textual`、`platformdirs`、`pytest`，开发依赖 `ruff`、`mypy`
-- [ ] `uv sync` 建立虚拟环境
-- [ ] 恢复对 `Xray-core/` 源码的访问（M1 的规范核实依赖它）
+- [ ] 业主批准运行时与开发期依赖（[architecture.md](./architecture.md) §1.1）
+- [ ] 确定 module path（[architecture.md](./architecture.md) A-3），`go mod init` 并锁定依赖版本
+- [ ] 记录 `reference/Xray-core` 的上游提交号到 [reference.md](./reference.md)（M1 依赖）
+- [ ] `golangci-lint` 配置就位
 
 ## 里程碑
 
 ### M0 · 工程骨架
 
-范围：`pyproject.toml`、目录结构、空入口、架构约束测试、测试框架。
+范围：`go.mod`、目录结构、空入口、架构约束测试、测试框架、lint 配置。
 
-退出条件：`uv run pytest` 通过（仅架构测试）；`uv run xrayforge` 能显示空界面。
+退出条件：`go build ./...`、`go vet ./...`、`go test ./...` 通过（仅架构测试）；`go run ./cmd/xrayforge` 能显示空界面。
+
+### M0.5 · 垂直切片（技术验证）
+
+**目的**：在投入规范整理与全量模型之前，先用一条真实链路验证本项目风险最高的几个假设。
+
+**范围**：只覆盖**已核实的字段子集**——`vless` 入站 + `streamSettings` + 一张表单 + 四级校验 + 原生校验 + 最小存储。不做规范整理，不碰未核实字段。
+
+必须给出结论的风险项：
+
+1. `jsonx` scanner 能否保住注释、键顺序、键拼写、数字字面量（最小可用版即可）。
+2. 反射 + 声明表的编解码能否正确处理 `Optional[T]`、切片、指针。
+3. huh v2 表单能否由声明表生成；切换协议后能否重建；问题列表能否跳到具体字段。
+4. 屏幕栈、草稿保留、`u` 还原、三选一在 Bubble Tea 里的实现成本。
+5. Lip Gloss 的中文对齐与终端缩放表现。
+6. `teatest` 能否支撑界面断言。
+
+**退出条件**：上述六项各有明确结论；`go test ./...` 通过；结论与现有设计冲突处**必须提 ADR**，不得就地改设计。
+
+**产出**：可运行的切片 + 结论清单（写入本文档「M0.5 结论」小节）。
 
 ### M1 · 规范整理
 
-范围：[config-spec.md](./design/config-spec.md) §3 的 M1-1 ~ M1-13。
+范围：[config-spec.md](./design/config-spec.md) §3 的 M1-1 ~ M1-14。
 
-交付物：各协议与段的字段定义，带 `source` 与 `verified` 标记；每个协议至少一个正例样本。
+交付物：各协议与段的字段定义，带 `Source` 与 `Verified`；每个协议至少一个正例样本。
 
-退出条件：P0 协议与段的字段全部核实；未核实项在 config-spec.md 中记录原因。**只写规范与模型声明，不写界面。**
+退出条件：P0 协议与段的字段全部核实；未核实项在 config-spec.md 中记录原因。**只写规范与声明表，不写界面。**
+
+> 说明：M1 的产物直接落在 `domain` 的声明表上，与 M2 的范围有重叠是设计使然——声明表是规范的可执行形式（[ADR-0006](./adr/0006-field-spec-single-source.md)）。
 
 ### M2 · 领域模型与序列化
 
-范围：`domain/`、`serialization/`。
+范围：`jsonx/`、`domain/`、`serialization/` 全量。
 
-退出条件：`Xray-examples/` 全样本与手工构造样本的往返测试通过；domain-model.md §7 的五条不变式有对应测试。
+退出条件：`Xray-examples` 全部 98 个 `.jsonc` 样本与手工构造样本的往返测试通过；[domain-model.md](./design/domain-model.md) §10 的六条不变式有对应测试。
 
 ### M3 · 校验（结构、字段、语义、引用）
 
 范围：`validation/` 的前四级。
 
-退出条件：每个错误码有正反例测试；未核实字段不产生规则的测试通过。
+退出条件：每个错误码有正反例测试；未核实字段不产生规则的测试通过；版本降级规则有测试。
 
 ### M4 · Xray 集成与原生校验
 
 范围：`xray/`、`validation` 第五、六级。
 
-退出条件：假二进制脚本覆盖全部分支；实测确认 X-1 ~ X-4 并更新设计文档；真实二进制集成测试通过（或在报告中注明跳过）。
+退出条件：假二进制脚本覆盖全部分支；证书文件是否在 Build 阶段读取已实测并更新 [xray-integration.md](./design/xray-integration.md)；真实二进制集成测试通过（或在报告中注明跳过）。
 
 ### M5 · 存储与配置管理
 
 范围：`storage/`、`app/config_service`、`app/settings_service`。
 
-退出条件：storage.md §7 的测试通过。
+退出条件：[storage.md](./design/storage.md) §7 的测试通过。
 
-> 与 spec.md §7 的差异：spec 把「配置管理全流程」放在 M6。这里把存储与用例层提前到 M5、TUI 放到 M6，原因是界面需要真实的服务层可调用，先做服务层可以避免在界面层写临时桩代码。
+> 与 spec 的差异：spec 把「配置管理全流程」与 TUI 放在同一阶段。这里把存储与用例层提前，原因是界面需要真实的服务层可调用，先做服务层可以避免在界面层写临时桩代码。
 
 ### M6 · TUI 核心
 
 范围：配置列表、总览、入站/出站、路由、DNS 的屏幕；导航栈与草稿；校验面板；JSON 预览；导入导出；设置。
 
-退出条件：tui.md §8 的界面测试通过；testing.md §7 的手工验证清单走查完成并记录。
+退出条件：[tui.md](./design/tui.md) §8 的界面测试通过；[testing.md](./design/testing.md) §7 的手工验证清单走查完成并记录。
 
 ### M7 · 收尾
 
 范围：协议向导、Policy / API / Stats 表单、版本校验提示。
 
 退出条件：spec 中 P1 条目逐项核对，未做的移入后续计划并更新 spec.md。
+
+## P0 协议的实现顺序
+
+P0 协议范围不变，但实现顺序按复杂度排：`socks`、`http`、`vless`、`trojan`、`dokodemo-door`、`freedom`、`blackhole` 先行；`vmess`、`shadowsocks` 最后（settings 最复杂）。
+
+**[待确认]** 若 M1 评估后认为 `vmess` / `shadowsocks` 的规范核实成本过高，是否把它们降为 P1。此项需要业主决定，不在里程碑内自行调整。
 
 ## 每个里程碑的完成报告格式
 
@@ -83,3 +111,4 @@
 - 不在里程碑之间并行推进。
 - 里程碑内发现设计需变更时，停下来说明并提 ADR，不静默改设计。
 - spec 中的 P2 条目（Reverse 表单、默认导出目录）不进入任何里程碑。
+- M0.5 的切片代码若与 M1/M2 的正式实现冲突，以正式实现为准；切片结论必须保留在文档里。

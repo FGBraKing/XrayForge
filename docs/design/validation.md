@@ -1,43 +1,70 @@
 # 详细设计：校验
 
 > 上位文档：[architecture.md](../architecture.md)。需求：spec.md §4.3。
+> 约束：`validation` 只 import `domain` 与 `jsonx`，**不 import `serialization` 与 `xray`**。
 
 ## 1. 结果模型
 
-```python
-class Severity(Enum): ERROR = "error"; WARNING = "warning"; INFO = "info"
+```go
+type Severity int // Error / Warning / Info
 
-class Source(Enum): STRUCTURAL; FIELD; SEMANTIC; REFERENCE; VERSION; XRAY
+type Source int // Structural / Field / Semantic / Reference / Version / Xray
 
-@dataclass
-class Issue:
-    severity: Severity
-    code: str          # 见 §3
-    path: str          # 配置路径，如 "outbounds[2].settings.vnext[0].address"；无法定位时为 "$"
-    message: str       # 哪里错、为什么错
-    suggestion: str    # 下一步怎么改；可为空串
-    source: Source
+type Issue struct {
+    Severity   Severity
+    Code       string // 见 §3
+    Path       string // 如 "outbounds[2].settings.vnext[0].address"；无法定位时为 "$"
+    Message    string // 哪里错、为什么错
+    Suggestion string // 下一步怎么改；可为空串
+    Source     Source
+    Downgraded bool   // 因版本不一致被降级（见 §4.5）
+}
 ```
 
 ## 2. 管线
 
-```
-validate(config, native: bool, settings) → list[Issue]
+```go
+type Options struct {
+    Native          NativeChecker // nil 表示本次不跑原生校验
+    NativeText      []byte        // 由 app 序列化后传入
+    DetectedVersion string        // 探测到的二进制版本；空表示未知
+}
 
- ① structural   输入：Config          输出：结构问题
- ② field        输入：Config          读取字段元数据中 verified 的约束
- ③ semantic     输入：Config          单对象内的逻辑一致性
- ④ reference    输入：Config + refs    标签引用
- ⑤ version      输入：Config + 已探测的 Xray 版本
- ⑥ xray（可选） 输入：JSON 文本        调用 run -test
+func (e *Engine) Validate(cfg *domain.Config, opts Options) []Issue
+```
+
+```
+① structural   输入：Config            输出：结构问题
+② field        输入：Config            读取声明表中 Verified 的约束
+③ semantic     输入：Config            单对象内的逻辑一致性
+④ reference    输入：Config + refs     标签引用
+⑤ version      输入：Config + 版本      版本一致性
+⑥ xray（可选） 输入：NativeText        调用注入的 NativeChecker
 ```
 
 规则：
 
 - ① 发现 error 时，②~④ 仍然执行，但跳过结构损坏的子树；⑥ 不执行（原生校验必然失败，没有信息量）。
-- ②~⑤ 只使用 `verified=True` 的元数据。
+- ②~⑤ 只使用 `Verified=true` 的声明。
 - 各级相互独立，可单独调用；TUI 在表单编辑时只跑 ①~④（快），`Ctrl+V` 或保存/导出时跑全量。
-- 校验是纯函数：不修改配置，不产生副作用（⑥ 会产生临时文件，由 runner 负责清理）。
+- 校验是纯函数：不修改配置。⑥ 的副作用（临时文件）由 `xray.Runner` 负责清理。
+
+### 2.1 原生校验的注入
+
+```go
+type NativeChecker interface {
+    Check(ctx context.Context, text []byte) NativeResult
+}
+
+type NativeResult struct {
+    OK       bool
+    Code     string // xray.config_rejected / xray.env_missing / xray.unavailable / xray.timeout / xray.unknown_result
+    Message  string // 原始输出，尚未脱敏
+    ExitCode int
+}
+```
+
+`xray.Runner` 实现该接口，`app` 在构造 `validation.Engine` 时注入。原始输出在 `validation` 一侧脱敏后再生成 `Issue`。
 
 ## 3. 错误码
 
@@ -46,12 +73,14 @@ validate(config, native: bool, settings) → list[Issue]
 | structural | `structure.type_mismatch` | 字段类型不符（如 `inbounds` 不是数组） | error |
 | structural | `structure.not_object` | 期望对象，实际是标量或数组 | error |
 | structural | `structure.unknown_protocol` | `protocol` 不在 26.11.9 的 loader 清单中 | error |
-| structural | `structure.removed_section` | 顶层 `transport` 存在 | error |
+| structural | `structure.removed_section` | 顶层 `transport` 或 `reverse` 存在（触发条件见 §4.1） | error |
+| structural | `structure.duplicate_key` | 同一对象内出现重复键 | warning |
+| structural | `structure.duplicate_key_ci` | 同一对象内出现仅大小写不同的键 | warning |
 | field | `field.required` | 必填字段缺失 | error |
 | field | `field.enum` | 取值不在允许集合内 | error |
 | field | `field.range` | 数值越界 | error |
 | field | `field.pattern` | 字符串格式不符（如 UUID、端口范围） | error |
-| field | `field.condition` | 条件依赖不满足（如启用某选项时另一字段必填） | error |
+| field | `field.condition` | 条件依赖不满足 | error |
 | semantic | `semantic.duplicate_tag` | 入站或出站 `tag` 重复 | **[待核实]** |
 | semantic | `semantic.port_conflict` | 同一监听地址上的端口区间重叠 | warning |
 | semantic | `semantic.target_conflict` | 路由规则同时写了 `outboundTag` 和 `balancerTag` | **[待核实]** |
@@ -61,31 +90,34 @@ validate(config, native: bool, settings) → list[Issue]
 | reference | `reference.empty_selector` | 负载均衡器的 `selector` 为空或全部指向不存在的出站 | error |
 | reference | `reference.dangling_dns_tag` | `dns.servers[].tag` 无引用方 | info |
 | version | `version.binary_mismatch` | 二进制版本与 26.11.9 不一致 | info |
-| version | `version.unsupported_field` | 字段超出 `since`/`until`（首版不会触发） | warning |
-| xray | `xray.config_rejected` | `run -test` 返回配置错误 | error |
+| version | `version.unsupported_field` | 字段超出 `since` / `until`（首版不会触发） | warning |
+| xray | `xray.config_rejected` | `run -test` 判定配置无效 | error |
+| xray | `xray.env_missing` | 环境缺失（geo 资产、证书文件等），非配置错误 | warning |
 | xray | `xray.unavailable` | 二进制未配置 / 路径无效 / 无法执行 | error |
 | xray | `xray.timeout` | 超过超时时间 | error |
-| xray | `xray.unknown_result` | 退出码不在已知集合内 | warning |
+| xray | `xray.unknown_result` | 退出码或输出不在已知集合内 | warning |
 
-**[待核实]** 的条目取决于 Xray 自身的处理方式：如果 Xray 对该情况有自己的报错，本工具给出同级别的提示即可；如果 Xray 允许，则降为 warning 或删除该规则。M1-9 核实。
+**[待核实]** 的条目取决于 Xray 自身的处理方式：如果 Xray 对该情况有自己的报错，本工具给出同级别的提示即可；如果 Xray 允许，则降为 warning 或删除该规则。
 
-`xray.unavailable` 与 `xray.timeout` 是 error 而不是 info：原生校验没有完成，就不能把配置标为「校验通过」。
+`xray.unavailable` 与 `xray.timeout` 是 error 而不是 info：原生校验没有完成，就不能把配置标为「校验通过」。`xray.env_missing` 是 warning：配置本身可能完全正确，缺的是本机文件（见 §5）。
 
 ## 4. 各级细则
 
 ### 4.1 结构校验
 
-遍历 `Config` 树，对照字段声明的类型：
+遍历 `Config` 树，对照声明表的形状：
 
 - 期望数组、实际不是 → `structure.type_mismatch`，该子树不再深入。
-- 入站/出站的 `protocol` 不在清单中 → `structure.unknown_protocol`，建议「改为受支持的协议名，或删除该条目」。
-- 顶层 `transport` 存在 → `structure.removed_section`，建议「Xray 已移除全局 transport，请改用入站/出站的 streamSettings」。
+- 入站/出站的 `protocol` 不在 26.11.9 清单中 → `structure.unknown_protocol`，建议「改为受支持的协议名，或删除该条目」。
+  - **区分**：协议名存在于 26.11.9 但首版不支持（如 `wireguard`）→ 不报错，走透传结构，TUI 标「未支持」；协议名根本不存在 → error。
+- 已移除段 **[已核实]**：
+  - `transport`：值是**非空对象**时报错（空对象 `{}` 与 `null` 不报）。
+  - `reverse`：值**不是 `null`** 即报错（`{}` 会报）。
+  - 建议文案统一为「Xray 已移除该段，当前配置会导致启动失败」并给出替代方案（`streamSettings` / VLESS Reverse Proxy）。
 
 ### 4.2 字段校验
 
-读取字段元数据，逐字段执行。对通用值类型（`PortRange` 等）校验其解析视图；解析失败即报错，原始值保留不动。
-
-`field.condition` 的依赖关系以表格形式写在 `validation/field.py` 中，每条依赖注明源码出处。
+读取声明表，逐字段执行。对通用值类型（`PortList` 等）校验其解析视图；解析失败即报错，原始值保留不动。条件依赖来自声明表的 `Condition`（见 [domain-model.md](./domain-model.md) §3.2），每条注明源码出处。
 
 ### 4.3 语义校验
 
@@ -93,7 +125,7 @@ validate(config, native: bool, settings) → list[Issue]
 
 ### 4.4 引用校验
 
-使用 `domain/refs.py` 的索引。已知引用关系：
+使用 `domain/refs.go` 的索引。已知引用关系：
 
 | 来源字段 | 指向 |
 |---|---|
@@ -104,48 +136,37 @@ validate(config, native: bool, settings) → list[Issue]
 | `routing.balancers[].fallbackTag` | `outbounds[].tag` **[待核实]** |
 | `api.tag`、`dns.tag` 等带 `tag` 的段的被引用关系 | **[待核实]** |
 
-规则不匹配任何目标时走哪个出站、是否要求存在 `direct` 之类的默认出站 **[待核实]**（M1-8）。
+规则不匹配任何目标时走哪个出站、是否要求存在 `direct` 之类的默认出站 **[待核实]**。
 
-### 4.5 版本校验
+### 4.5 版本校验与降级规则
 
-比较 `xray.version` 探测到的版本与常量 `ALIGNED_VERSION = (26, 11, 9)`：
+比较 `Options.DetectedVersion` 与常量 `AlignedVersion = "26.11.9"`：
 
 - 相等：不产生 Issue。
-- 不等：`version.binary_mismatch`，info，说明「本工具的字段规则按 26.11.9 整理，当前二进制为 x.y.z」。
+- 不等：产生 `version.binary_mismatch`（info），说明「本工具的字段规则按 26.11.9 整理，当前二进制为 x.y.z」。
 - 未能探测：不产生 Issue（可用性问题已由 `xray.unavailable` 报告）。
+
+**降级规则**（避免误报阻止导出）：版本不一致时，把 `field.*` 与 `semantic.*` 的 error 降级为 warning，并置 `Downgraded=true`。
+`structure.*`、`reference.*`、`xray.*` 不降级——它们描述的是键是否存在、引用是否对得上、以及 Xray 自己的判定，不依赖本工具的字段规则版本。
+
+> 修订说明：原方案在版本不一致时只给 info 提示，但字段规则仍会按 26.11.9 报 error，而导出又默认被 error 阻止，用户会陷入「工具说错、但导不出去」。降级规则是这条链路的必要补环。
 
 ## 5. 原生校验
 
-```
-runner.test_config(binary, json_text, asset_dir, timeout=30s) → NativeResult
-```
+`xray.Runner.Check` 返回 `NativeResult` 后，本层负责：
 
-| 情况 | 退出码 | 结果 |
-|---|---|---|
-| 配置有效 | 0，输出含 `Configuration OK.` | `NativeResult(ok=True)` |
-| 配置无效 | 23，输出 `Failed to start: <原因>` | `NativeResult(ok=False, message=<原因>)` |
-| 超时 | — | code=`xray.timeout` |
-| 无法启动 / 路径无效 | — | code=`xray.unavailable` |
-| 其他退出码 | 其他 | code=`xray.unknown_result`，保留原始输出 |
+1. 用 `redact` 脱敏 `Message`；
+2. 按 `Code` 生成 `Issue`；
+3. 尝试从文本中提取路径片段（正则匹配 `inbounds[0]`、`outbounds[2].settings` 一类片段），成功则填 `Path`，否则填 `"$"`；不追求精确定位，原始输出完整保留在 `Message` 中。
 
-**[已核实]** 退出码 0 / 23 与两种输出（`main/run.go`）。
+**环境缺失的识别**（`xray.env_missing`）：`-test` 会读取 geo 资产与证书文件 **[已核实，见 reference.md §3.4]**，缺失时输出形如「failed to open file … geoip.dat」。用关键词启发式识别（`geoip.dat`、`geosite.dat`、`no such file`、`certificate`），命中则归为 warning 并提示「这是本机缺少资产/证书文件，不是配置错误；可在设置中指定资产目录」。启发式未命中时退回 `xray.config_rejected`，宁可多报也不错报。
 
-处理流程：
-
-1. 把 JSON 写入私有临时目录下的 `config.json`（目录 0700，文件 0600）。
-2. 以最小环境变量启动子进程；若设置了资产目录，则传入 `XRAY_LOCATION_ASSET` **[待核实 变量名]**。
-3. 捕获 stdout + stderr，超时后终止进程。
-4. 在 `finally` 中删除临时目录。
-5. 原始输出先经 `redact`，再生成 Issue。
-
-错误定位：Xray 的报错文本多数包含字段路径或标签名。runner 尝试用正则从中提取路径片段，成功则填入 `Issue.path`，否则填 `"$"`。不追求精确定位，原始输出完整保留在 `message` 中。
-
-## 6. 凭据脱敏（`validation/redact.py`）
+## 6. 凭据脱敏（`validation/redact.go`）
 
 - 输入：任意文本（原生校验输出、日志行）。
 - 步骤：
-  1. 从配置中收集所有 `secret=True` 字段的**值**，建立敏感值集合。
-  2. 对文本中出现的每个敏感值做替换，替换为 `<redacted>`。
+  1. 从配置中收集所有 `Secret=true` 字段的**值**，建立敏感值集合；
+  2. 对文本中出现的每个敏感值做替换，替换为 `<redacted>`；
   3. 额外按键名做一次正则兜底（`"password"\s*:\s*"[^"]*"` 等）。
 - 步骤 2 很关键：原生校验的报错可能直接回显字段值而不带键名，按键名匹配挡不住。
 - 敏感值为空串或长度小于 4 时不做替换，避免把 `1` 之类的值全替换掉导致信息不可读。
@@ -155,8 +176,9 @@ runner.test_config(binary, json_text, asset_dir, timeout=30s) → NativeResult
 | 测试 | 内容 |
 |---|---|
 | 每个错误码一个正例一个反例 | 确认规则在应报时报、不应报时不报 |
-| 未核实字段 | 构造一个 `verified=False` 的字段，确认不产生 `field.*` |
-| 路径准确性 | 嵌套结构的 Issue.path 与节点位置一致 |
+| 未核实字段 | 构造一个 `Verified=false` 的字段，确认不产生 `field.*` |
+| 路径准确性 | 嵌套结构的 `Issue.Path` 与遍历游标一致 |
+| 版本降级 | 版本不一致时 `field.*` 降级且 `Downgraded=true`；`structure.*` 不降级 |
+| 已移除段 | `transport` 的 `{}` / `null` 不报、非空报；`reverse` 的 `null` 不报、`{}` 报 |
 | 脱敏 | 值回显、键名回显两种报错文本都被脱敏 |
-| 原生校验 | 有二进制时跑真实 `run -test`；无二进制时 `pytest.skip` 并在报告中注明 |
-| 原生校验清理 | 调用后临时目录不存在 |
+| 原生校验 | 注入假 `NativeChecker` 覆盖全部 `Code` 分支；有真实二进制时另跑集成测试，无二进制时 `t.Skip` 并在报告中注明 |

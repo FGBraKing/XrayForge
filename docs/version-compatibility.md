@@ -1,0 +1,62 @@
+# 版本兼容性策略
+
+> 本文是版本相关规则的**唯一出处**。
+> 决策与取舍见 [ADR-0003](./adr/0003-single-version-alignment.md)；落地实现见 [validation.md](./design/validation.md) §4.5、[xray-integration.md](./design/xray-integration.md) §3.2。
+
+## 1. 对齐版本
+
+```go
+const AlignedVersion = "26.11.9"
+```
+
+来源与提交号见 [reference.md](./reference.md)。首版的模型、校验规则、规范清单只对应这一个版本。
+
+## 2. 探测
+
+- 命令：`xray version`，取 stdout **首行**，正则 `^Xray (\d+)\.(\d+)\.(\d+)`。
+- 探测失败（未配置、路径无效、输出无法解析）视为**版本未知**，不产生版本类 Issue；可用性问题由 `xray.unavailable` 报告。
+
+## 3. 版本不一致时的行为
+
+| 方面 | 行为 |
+|---|---|
+| 提示 | `version.binary_mismatch`（info）：「本工具的字段规则按 26.11.9 整理，当前二进制为 x.y.z」 |
+| 字段校验 `field.*` | error **降级为 warning**，并置 `Downgraded=true` |
+| 语义校验 `semantic.*` | error **降级为 warning**，并置 `Downgraded=true` |
+| 结构校验 `structure.*` | 不降级 |
+| 引用校验 `reference.*` | 不降级 |
+| 原生校验 `xray.*` | 不降级 |
+| 导出 | 降级后不存在 error，**不阻止导出** |
+| 未知字段 | 一律保留（与版本无关的底线） |
+
+**为什么只降级字段与语义**：这两类规则来自本工具按 26.11.9 整理的声明表，版本不匹配时最可能误报；而结构（键是否存在、形状是否对）与引用（标签是否对得上）不依赖本工具的字段规则，原生校验更是 Xray 自己的判定。
+
+**为什么必须降级**：导出默认被 error 阻止（spec CM-4）。若不降级，使用其他版本的用户会遇到「工具报了一个不存在的错、同时又导不出配置」的死局。
+
+## 4. 字段级版本元数据
+
+`FieldSpec` 保留 `Since` / `Until` 两个可选属性，**首版全部留空**。
+
+- `version.unsupported_field`（warning）在首版不会触发。
+- 保留这两个位置是为了将来支持多版本时不推翻声明表结构，不为它编写迁移代码。
+
+## 5. 升级对齐版本的流程
+
+1. 把 `reference/Xray-core` 更新到目标 tag，把提交号写进 [reference.md](./reference.md)。
+2. 若启用了 `tools/specgen`（[ADR-0007](./adr/0007-specgen-dev-tool.md)），跑差异报告，列出新增/删除/改名的键。
+3. 逐段复核 [config-spec.md](./design/config-spec.md) §2 的已核实清单与 §3 的待核实项。
+4. 更新声明表的 `Source` / `Verified` / `Since` / `Until`。
+5. 跑全量往返测试与校验测试（`go test ./...`）。
+6. 更新 `AlignedVersion` 常量与本文。
+
+首版不提供自动化迁移工具。
+
+## 6. 与其他文档的关系
+
+| 文档 | 关系 |
+|---|---|
+| [ADR-0003](./adr/0003-single-version-alignment.md) | 决策与备选方案 |
+| [config-spec.md](./design/config-spec.md) §5 | 指向本文 |
+| [validation.md](./design/validation.md) §4.5 | 降级规则的实现 |
+| [xray-integration.md](./design/xray-integration.md) §3.2 | 版本探测 |
+| [architecture.md](./architecture.md) §7.2 | 指向本文 |
