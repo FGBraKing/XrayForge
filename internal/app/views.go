@@ -1,0 +1,52 @@
+package app
+
+import "time"
+
+// ConfigSummary 是 TUI 使用的配置列表视图，避免表现层依赖 storage。
+type ConfigSummary struct {
+	ID       string
+	Name     string
+	Modified time.Time
+	Errors   int
+	Warnings int
+}
+
+// SettingsView 是设置页可编辑的三个路径；空串表示未设置。
+type SettingsView struct {
+	Binary   string
+	AssetDir string
+	CertDir  string
+}
+
+// XrayProbeView 是设置保存后的探测结果。
+type XrayProbeView struct {
+	Ready   bool
+	Version string
+	Detail  string
+}
+
+// ExportResult 与 storage.ExportResult 对应，但不暴露其类型。
+type ExportResult struct {
+	Unchanged bool
+	BackedUp  bool
+}
+
+// ConfigServiceView 是 TUI 所需的配置管理能力。
+type ConfigServiceView interface {
+	ListSummaries() ([]ConfigSummary, error)
+	Load(id string) (*Session, error)
+	Create(name string) (*Session, error)
+	ImportPath(path string) (*Session, error)
+	ImportAndStore(path, name string) (*Session, error)
+	Save(*Session) error
+	Rename(id, name string) error
+	Copy(id string) (string, error)
+	MoveToTrash(id string) error
+	ExportView(*Session, string, bool) (ExportResult, error)
+}
+
+// SettingsServiceView 是 TUI 所需的设置能力。
+type SettingsServiceView interface {
+	LoadView() (SettingsView, error)
+	SaveView(SettingsView) (XrayProbeView, error)
+}

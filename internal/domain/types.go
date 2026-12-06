@@ -188,6 +188,31 @@ func ValidXrayUUID(s string) bool {
 	return true
 }
 
+// AsRawValue 把反射得到的接口值转为 jsonx.Value；集中此断言，避免 TUI 依赖 jsonx。
+func AsRawValue(v any) (jsonx.Value, bool) {
+	value, ok := v.(jsonx.Value)
+	return value, ok
+}
+
+// RawText 返回 Raw 字符串值的显示文本。
+func RawText(v jsonx.Value) (string, bool) {
+	if s, ok := v.(*jsonx.String); ok {
+		return s.Decoded, true
+	}
+	return "", false
+}
+
+// RawJSON 返回任意 Raw 值的只读 JSON 文本。
+func RawJSON(v jsonx.Value) string {
+	if v == nil {
+		return ""
+	}
+	return string(jsonx.Stringify(v))
+}
+
+// NewRawString 构造可写回的字符串 Raw。
+func NewRawString(value string) jsonx.Value { return &jsonx.String{Decoded: value} }
+
 type ValueError struct {
 	Field  string
 	Reason string

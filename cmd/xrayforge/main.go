@@ -74,6 +74,14 @@ func main() {
 	root.SetSaveFunc(func(s *app.Session) error {
 		return configs.Save(s)
 	})
+	root.SetConfigService(app.NewConfigServiceAdapter(configs))
+	settingsService := app.NewSettingsService(settingsStore, runner)
+	root.SetSettingsService(app.NewSettingsServiceAdapter(settingsService))
+	if probe := xray.Probe(context.Background(), runner.Binary); probe.State == xray.StateReady {
+		root.SetXrayStatus("Xray: 可用 (" + probe.Version.String() + ")")
+	} else {
+		root.SetXrayStatus("Xray: 未就绪（按 , 设置）")
+	}
 
 	p := tea.NewProgram(root)
 	if _, err := p.Run(); err != nil {

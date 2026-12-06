@@ -1,0 +1,200 @@
+package tui
+
+import (
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+
+	"XrayForge/internal/app"
+)
+
+type fakeConfigView struct {
+	items    []ConfigSummary
+	loaded   *app.Session
+	saved    int
+	deleted  string
+	renamed  string
+	exported bool
+	confirm  bool
+}
+
+func (f *fakeConfigView) ListSummaries() ([]ConfigSummary, error) { return f.items, nil }
+func (f *fakeConfigView) Load(string) (*app.Session, error)       { return f.loaded, nil }
+func (f *fakeConfigView) Create(name string) (*app.Session, error) {
+	return testSessionNamed(name), nil
+}
+func (f *fakeConfigView) ImportPath(string) (*app.Session, error) { return f.loaded, nil }
+func (f *fakeConfigView) ImportAndStore(string, string) (*app.Session, error) {
+	return f.loaded, nil
+}
+func (f *fakeConfigView) Save(*app.Session) error { f.saved++; return nil }
+func (f *fakeConfigView) Rename(_, name string) error {
+	f.renamed = name
+	return nil
+}
+func (f *fakeConfigView) Copy(string) (string, error) { return "copy", nil }
+func (f *fakeConfigView) MoveToTrash(id string) error { f.deleted = id; return nil }
+func (f *fakeConfigView) ExportView(*app.Session, string, bool) (ExportResult, error) {
+	f.exported = true
+	if f.confirm {
+		return ExportResult{}, app.ErrExportConfirmation
+	}
+	return ExportResult{}, nil
+}
+
+type fakeSettingsView struct {
+	saved SettingsView
+}
+
+func (f *fakeSettingsView) LoadView() (SettingsView, error) { return SettingsView{}, nil }
+func (f *fakeSettingsView) SaveView(v SettingsView) (XrayProbeView, error) {
+	f.saved = v
+	return XrayProbeView{Ready: true, Version: "26.11.9"}, nil
+}
+
+func testSessionNamed(name string) *app.Session {
+	svc := &app.ConfigService{}
+	session, _ := svc.ParseSession([]byte(`{"inbounds":[],"outbounds":[]}`))
+	session.ID = name
+	return session
+}
+
+func TestConfigListOpenCreateDeleteAndSettings(t *testing.T) {
+	a := NewEmptyApp()
+	fake := &fakeConfigView{
+		items:  []ConfigSummary{{ID: "aaaaaaaaaaaa", Name: "server"}},
+		loaded: testSessionNamed("loaded"),
+	}
+	a.SetConfigService(fake)
+	a.SetSettingsService(&fakeSettingsView{})
+	list := a.stack[0].(*configListScreen)
+	list.reload()
+	pressKey(a, "enter")
+	if a.session == nil || a.stack[len(a.stack)-1].Kind() != screenOverview {
+		t.Fatalf("Enter 未打开配置")
+	}
+	// 返回列表后删除需二次确认。
+	a.openSession(testSessionNamed("x"))
+	a.stack = []Screen{newConfigListScreen(a)}
+	pressKey(a, "d")
+	if _, ok := a.stack[len(a.stack)-1].(*confirmScreen); !ok {
+		t.Fatal("删除应弹确认")
+	}
+	pressKey(a, "y")
+	if fake.deleted != "aaaaaaaaaaaa" {
+		t.Fatalf("deleted=%q", fake.deleted)
+	}
+	a.stack = []Screen{newConfigListScreen(a)}
+	pressKey(a, ",")
+	if a.stack[len(a.stack)-1].Kind() != screenSettings {
+		t.Fatal("未进入设置页")
+	}
+}
+
+func TestOutboundFormEditAndRestoreAfterReorder(t *testing.T) {
+	svc := &app.ConfigService{}
+	session, _ := svc.ParseSession([]byte(`{"outbounds":[{"protocol":"vless","settings":{"address":"example.com","port":443,"id":"abc","encryption":"none"}}]}`))
+	a := NewApp(session)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	a.push(newOutboundsScreen(a))
+	list := a.stack[len(a.stack)-1].(*itemListScreen)
+	if list.count() != 1 {
+		t.Fatalf("outbounds = %d", list.count())
+	}
+	list.open(0)
+	form := a.stack[len(a.stack)-1].(*protocolForm)
+	if form.values["settings.address"] == nil {
+		t.Fatalf("缺少 address 字段: %v", form.values)
+	}
+	*form.values["settings.address"] = "example.com"
+	*form.values["settings.id"] = "abc"
+	form.commit()
+	if a.session.Working.Outbounds[0].Tag.IsSet() {
+		t.Fatal("不应意外写 tag")
+	}
+	// 新增第二个出站，排序后按指针还原第一个出站快照。
+	a.session.Working.Outbounds = append(a.session.Working.Outbounds,
+		a.session.Working.Outbounds[0])
+	list = &itemListScreen{app: a, kind: 1}
+	list.move(0, 1)
+	if !a.session.Dirty {
+		t.Fatal("排序应标记 dirty")
+	}
+	if restored := a.session.RestoreOutbound(1); !restored {
+		t.Fatal("排序后应仍能按指针还原")
+	}
+}
+
+func TestInboundPortListStringPreserved(t *testing.T) {
+	a := testApp(t)
+	a.openInbound(0)
+	form := a.stack[len(a.stack)-1].(*inboundForm)
+	*form.values["port"] = "8000-8010"
+	form.commit()
+	if got := a.session.Working.Inbounds[0].PortText(); got != "8000-8010" {
+		t.Fatalf("port = %q", got)
+	}
+}
+
+func TestRoutingReorderMarksDirty(t *testing.T) {
+	a := testApp(t)
+	cfg := a.session.Working
+	cfg.Routing = nil
+	svc := &app.ConfigService{}
+	session, _ := svc.ParseSession([]byte(`{"outbounds":[],"routing":{"rules":[{"outboundTag":"a"},{"outboundTag":"b"}]}}`))
+	a.session = session
+	screen := newRoutingScreen(a).(*routingScreen)
+	screen.cursor = 0
+	screen.Update(tea.KeyPressMsg{Code: 'J', Text: "J"})
+	if !session.Dirty {
+		t.Fatal("routing 重排应标记 dirty")
+	}
+}
+
+func TestSettingsSaveUpdatesStatus(t *testing.T) {
+	a := NewEmptyApp()
+	fake := &fakeSettingsView{}
+	a.SetSettingsService(fake)
+	screen := newSettingsScreen(a)
+	*screen.values["binary"] = "/opt/xray"
+	screen.Update(tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl})
+	if fake.saved.Binary != "/opt/xray" || a.xrayStatus == "" {
+		t.Fatalf("saved=%#v status=%q", fake.saved, a.xrayStatus)
+	}
+}
+
+func TestExportConfirmationFlow(t *testing.T) {
+	a := testApp(t)
+	fake := &fakeConfigView{confirm: true}
+	a.SetConfigService(fake)
+	screen := newExportScreen(a)
+	screen.value = "/tmp/out.json"
+	screen.doExport(false)
+	if screen.step != exportConfirmStep {
+		t.Fatalf("应进入覆盖确认，step=%v msg=%s", screen.step, screen.message)
+	}
+	screen.doExport(true)
+	if !fake.exported {
+		t.Fatal("确认后应导出")
+	}
+}
+
+func TestSmallTerminalShowsHint(t *testing.T) {
+	a := testApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
+	view := a.View().Content
+	if !containsText(view, "终端过小") {
+		t.Fatalf("small view = %s", view)
+	}
+}
+
+func containsText(s, sub string) bool {
+	return len(s) >= len(sub) && (func() bool {
+		for i := 0; i+len(sub) <= len(s); i++ {
+			if s[i:i+len(sub)] == sub {
+				return true
+			}
+		}
+		return false
+	})()
+}

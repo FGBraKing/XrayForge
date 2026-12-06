@@ -1,0 +1,286 @@
+package tui
+
+import (
+	"fmt"
+	"reflect"
+	"strconv"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
+
+	"XrayForge/internal/domain"
+)
+
+// protocolForm 同时支持入站与出站；字段由对应声明表生成。
+type protocolForm struct {
+	app      *App
+	kind     domain.ProtocolKind
+	index    int
+	form     *huh.Form
+	values   map[string]*string
+	focusKey string
+}
+
+func (f *protocolForm) Kind() screenKind { return screenForm }
+func (f *protocolForm) Footer() string   { return footerForm }
+
+func (f *protocolForm) item() (protocol, tag string) {
+	if f.kind == domain.ProtocolInbound {
+		in := f.app.session.Working.Inbounds[f.index]
+		tag, _ = in.Tag.Value()
+		return in.Protocol, tag
+	}
+	out := f.app.session.Working.Outbounds[f.index]
+	tag, _ = out.Tag.Value()
+	return out.Protocol, tag
+}
+
+func (f *protocolForm) rebuild() {
+	protocol, _ := f.item()
+	fields := []huh.Field{}
+	add := func(key, title, value string, secret bool) {
+		v := value
+		input := huh.NewInput().Key(key).Title(title).Value(&v)
+		if secret {
+			input = input.EchoMode(huh.EchoModePassword)
+		}
+		f.values[key] = &v
+		fields = append(fields, input)
+	}
+	if f.kind == domain.ProtocolInbound {
+		in := f.app.session.Working.Inbounds[f.index]
+		add("listen", "监听地址", optionalStringValue(in.Listen), false)
+		add("port", "端口 / 端口区间", in.PortText(), false)
+	}
+	add("protocol", "协议", protocol, false)
+	add("tag", "标签", f.tagValue(), false)
+
+	var settings any
+	if f.kind == domain.ProtocolInbound {
+		settings = inboundProtocolSettings(f.app.session.Working.Inbounds[f.index])
+	} else {
+		settings = outboundProtocolSettings(f.app.session.Working.Outbounds[f.index])
+	}
+	spec, value := protocolFormSpec(f.kind, protocol, settings)
+	if spec != nil {
+		for _, field := range spec.Fields() {
+			if field.GoName == "Address" || field.Shape == domain.ShapeArray || field.Shape == domain.ShapeObject {
+				// Address 虽为 Raw，但底层是 Optional[jsonx.Value]，可安全编辑字符串。
+				if field.GoName != "Address" && (field.Shape == domain.ShapeRaw || field.Shape == domain.ShapeObject) {
+					continue
+				}
+			}
+			fieldValue := value.FieldByName(field.GoName)
+			text := scalarDisplay(fieldValue)
+			add("settings."+field.Name, fieldTitle(field), text, field.Secret)
+		}
+	}
+	if len(fields) == 0 {
+		fields = append(fields, huh.NewNote().Title("该协议暂无可编辑字段，settings 原样保留"))
+	}
+	group := huh.NewGroup(fields...).Title(fmt.Sprintf("%ss[%d] · %s", kindName(f.kind), f.index, protocol))
+	f.form = huh.NewForm(group).WithShowHelp(false).WithShowErrors(true)
+	_ = f.form.Init()
+}
+
+func kindName(kind domain.ProtocolKind) string {
+	if kind == domain.ProtocolInbound {
+		return "inbound"
+	}
+	return "outbound"
+}
+
+func (f *protocolForm) tagValue() string {
+	_, tag := f.item()
+	return tag
+}
+
+func scalarDisplay(v reflect.Value) string {
+	if !v.IsValid() {
+		return ""
+	}
+	if isOptionalValue(v) {
+		if v.Addr().MethodByName("IsNull").Call(nil)[0].Bool() {
+			return ""
+		}
+		value := v.Addr().MethodByName("Value").Call(nil)[0]
+		return scalarDisplay(value)
+	}
+	switch v.Kind() {
+	case reflect.Interface:
+		if v.IsNil() {
+			return ""
+		}
+		if value, ok := domain.AsRawValue(v.Interface()); ok {
+			if text, ok := domain.RawText(value); ok {
+				return text
+			}
+			return domain.RawJSON(value)
+		}
+		return ""
+	case reflect.String:
+		return v.String()
+	case reflect.Bool:
+		return strconv.FormatBool(v.Bool())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return strconv.FormatUint(v.Uint(), 10)
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return strconv.FormatInt(v.Int(), 10)
+	default:
+		return ""
+	}
+}
+
+func isOptionalValue(v reflect.Value) bool {
+	return v.Kind() == reflect.Struct && strings.HasPrefix(v.Type().Name(), "Optional[")
+}
+
+func (f *protocolForm) commit() {
+	if f.app.session == nil {
+		return
+	}
+	if f.kind == domain.ProtocolInbound {
+		in := f.app.session.Working.Inbounds[f.index]
+		if v := f.values["listen"]; v != nil {
+			setOptionalString(&in.Listen, *v)
+		}
+		if v := f.values["port"]; v != nil {
+			setProtocolPort(in, *v)
+		}
+		if v := f.values["tag"]; v != nil {
+			setOptionalString(&in.Tag, *v)
+		}
+	} else {
+		out := f.app.session.Working.Outbounds[f.index]
+		if v := f.values["tag"]; v != nil {
+			setOptionalString(&out.Tag, *v)
+		}
+	}
+	if v := f.values["protocol"]; v != nil && *v != "" {
+		f.setProtocol(*v)
+	}
+	f.commitSettings()
+	f.app.session.MarkDirty()
+}
+
+func (f *protocolForm) setProtocol(protocol string) {
+	if f.kind == domain.ProtocolInbound {
+		f.app.session.Working.Inbounds[f.index].Protocol = protocol
+		return
+	}
+	f.app.session.Working.Outbounds[f.index].Protocol = protocol
+}
+
+func (f *protocolForm) commitSettings() {
+	var value reflect.Value
+	var spec *domain.TypeSpec
+	if f.kind == domain.ProtocolInbound && f.app.session.Working.Inbounds[f.index].Settings != nil {
+		settings := f.app.session.Working.Inbounds[f.index].Settings
+		spec, value = protocolFormSpec(f.kind, f.protocol(), settings)
+	}
+	if f.kind == domain.ProtocolOutbound && f.app.session.Working.Outbounds[f.index].Settings != nil {
+		settings := f.app.session.Working.Outbounds[f.index].Settings
+		spec, value = protocolFormSpec(f.kind, f.protocol(), settings)
+	}
+	if spec == nil || !value.IsValid() {
+		return
+	}
+	for _, field := range spec.Fields() {
+		ptr := f.values["settings."+field.Name]
+		if ptr == nil {
+			continue
+		}
+		fv := value.FieldByName(field.GoName)
+		if err := setScalarFromString(fv, *ptr); err != nil {
+			continue // 非法输入保留原值，校验会提示；不丢用户文本由 huh 持有到返回。
+		}
+	}
+}
+
+func (f *protocolForm) protocol() string {
+	protocol, _ := f.item()
+	return protocol
+}
+
+func setScalarFromString(v reflect.Value, text string) error {
+	if isOptionalValue(v) {
+		if text == "" {
+			v.Addr().MethodByName("Unset").Call(nil)
+			return nil
+		}
+		inner := reflect.New(v.FieldByName("value").Type()).Elem()
+		if err := setScalarFromString(inner, text); err != nil {
+			return err
+		}
+		v.Addr().MethodByName("Set").Call([]reflect.Value{inner})
+		return nil
+	}
+	switch v.Kind() {
+	case reflect.Interface:
+		if v.Type().String() == "jsonx.Value" {
+			if text == "" {
+				v.SetZero()
+			} else {
+				v.Set(reflect.ValueOf(domain.NewRawString(text)))
+			}
+			return nil
+		}
+		return fmt.Errorf("不支持的接口字段")
+	case reflect.String:
+		v.SetString(text)
+	case reflect.Bool:
+		b, err := strconv.ParseBool(text)
+		if err != nil {
+			return err
+		}
+		v.SetBool(b)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		n, err := strconv.ParseUint(text, 10, 64)
+		if err != nil {
+			return err
+		}
+		v.SetUint(n)
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		n, err := strconv.ParseInt(text, 10, 64)
+		if err != nil {
+			return err
+		}
+		v.SetInt(n)
+	}
+	return nil
+}
+
+func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		switch key.String() {
+		case keyBack:
+			f.commit()
+			f.app.pop()
+			return f, nil
+		case "ctrl+s":
+			f.commit()
+			return f, nil
+		case "ctrl+v":
+			f.commit()
+		}
+	}
+	model, cmd := f.form.Update(msg)
+	if updated, ok := model.(*huh.Form); ok {
+		f.form = updated
+	}
+	return f, cmd
+}
+
+func (f *protocolForm) View(width int) string {
+	return f.form.View()
+}
+
+func (a *App) openOutbound(index int) {
+	if index < 0 || index >= len(a.session.Working.Outbounds) {
+		return
+	}
+	form := &protocolForm{app: a, kind: domain.ProtocolOutbound, index: index, values: map[string]*string{}}
+	form.rebuild()
+	a.push(form)
+}

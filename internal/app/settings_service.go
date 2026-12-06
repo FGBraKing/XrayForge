@@ -45,6 +45,36 @@ func (s *SettingsService) ApplyToRunner(settings storage.Settings) xray.ProbeRes
 
 func (s *SettingsService) Runner() *xray.Runner { return s.runner }
 
+func (s *SettingsService) LoadView() (SettingsView, error) {
+	settings, err := s.Load()
+	if err != nil {
+		return SettingsView{}, err
+	}
+	return SettingsView{
+		Binary:   stringValue(settings.XrayBinary),
+		AssetDir: stringValue(settings.XrayAssetDir),
+		CertDir:  stringValue(settings.XrayCertDir),
+	}, nil
+}
+
+func (s *SettingsService) SaveView(view SettingsView) (XrayProbeView, error) {
+	settings := storage.Settings{
+		XrayBinary:   stringPtrOrNil(view.Binary),
+		XrayAssetDir: stringPtrOrNil(view.AssetDir),
+		XrayCertDir:  stringPtrOrNil(view.CertDir),
+	}
+	probe, err := s.Save(settings)
+	version := DetectedVersion(probe)
+	return XrayProbeView{Ready: version != "", Version: version, Detail: probe.Detail}, err
+}
+
+func stringPtrOrNil(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
+}
+
 func (s *SettingsService) apply(settings storage.Settings) {
 	s.runner.Binary = stringValue(settings.XrayBinary)
 	s.runner.AssetDir = stringValue(settings.XrayAssetDir)

@@ -10,104 +10,6 @@ import (
 	"XrayForge/internal/validation"
 )
 
-type overviewScreen struct{ app *App }
-
-func newOverviewScreen(a *App) Screen      { return &overviewScreen{app: a} }
-func (s *overviewScreen) Kind() screenKind { return screenOverview }
-func (s *overviewScreen) Footer() string {
-	if s.app.session == nil {
-		return "Ctrl+Q 退出"
-	}
-	return footerOverview
-}
-func (s *overviewScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyEnter && s.app.session != nil {
-		s.app.push(newInboundsScreen(s.app))
-	}
-	return s, nil
-}
-func (s *overviewScreen) View(width int) string {
-	if s.app.session == nil {
-		return "尚未打开配置。\n\nM0.5 切片通过启动参数导入：\n  xrayforge <config.jsonc>"
-	}
-	cfg := s.app.session.Working
-	dirty := ""
-	if s.app.session.Dirty {
-		dirty = " *"
-	}
-	return fmt.Sprintf("当前配置%s\n\n入站 %d\n出站 %d\n\nEnter 查看入站列表\n",
-		dirty, len(cfg.Inbounds), len(cfg.Outbounds))
-}
-
-type welcomeScreen struct{ app *App }
-
-func (s *welcomeScreen) Kind() screenKind                 { return screenOverview }
-func (s *welcomeScreen) Footer() string                   { return "? 帮助  Ctrl+Q 退出" }
-func (s *welcomeScreen) Update(tea.Msg) (Screen, tea.Cmd) { return s, nil }
-func (s *welcomeScreen) View(width int) string {
-	return "XrayForge · M0.5 垂直切片\n\n请通过 `xrayforge <config.jsonc>` 导入配置。"
-}
-
-type inboundsScreen struct {
-	app    *App
-	cursor int
-}
-
-func newInboundsScreen(a *App) Screen      { return &inboundsScreen{app: a} }
-func (s *inboundsScreen) Kind() screenKind { return screenInbounds }
-func (s *inboundsScreen) Footer() string   { return footerInbounds }
-func (s *inboundsScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	key, ok := msg.(tea.KeyPressMsg)
-	if !ok || s.app.session == nil {
-		return s, nil
-	}
-	switch key.String() {
-	case keyBack:
-		s.app.pop()
-	case keyUp, "k":
-		if s.cursor > 0 {
-			s.cursor--
-		}
-	case keyDown, "j":
-		if s.cursor < len(s.app.session.Working.Inbounds)-1 {
-			s.cursor++
-		}
-	case keyEnter:
-		s.app.openInbound(s.cursor)
-	case keyRestore:
-		if s.app.session.RestoreInbound(s.cursor) {
-			s.app.message = "已还原本条目"
-		} else {
-			s.app.message = "没有可还原的进入时快照"
-		}
-	}
-	return s, nil
-}
-func (s *inboundsScreen) View(width int) string {
-	if s.app.session == nil {
-		return "无配置"
-	}
-	var b strings.Builder
-	b.WriteString("inbounds\n\n")
-	for i, in := range s.app.session.Working.Inbounds {
-		marker := "  "
-		if i == s.cursor {
-			marker = "› "
-		}
-		tag, _ := in.Tag.Value()
-		listen, _ := in.Listen.Value()
-		port := "<unset>"
-		if p, ok := in.Port.Value(); ok {
-			port = fmt.Sprintf("%v", p)
-		}
-		fmt.Fprintf(&b, "%s%s  %s  %s  %s\n", marker, in.Protocol, listen, port, tag)
-	}
-	if len(s.app.session.Working.Inbounds) == 0 {
-		b.WriteString("（空）\n")
-	}
-	return b.String()
-}
-
 type issuesScreen struct {
 	app    *App
 	issues []validation.Issue
@@ -152,7 +54,13 @@ func (s *issuesScreen) View(width int) string {
 	}
 	fmt.Fprintf(&b, "校验结果：✗ %d  ⚠ %d\n\n", errs, warns)
 	if len(s.issues) == 0 {
-		b.WriteString(okStyle.Render("✓ 前四级校验未发现问题") + "\n")
+		b.WriteString(okStyle.Render("✓ 未发现问题（原生校验结果以 Ctrl+V 为准）") + "\n")
+	}
+	for _, is := range s.issues {
+		if is.Downgraded {
+			b.WriteString(hintStyle.Render("部分规则因二进制版本不一致已降级为 warning") + "\n")
+			break
+		}
 	}
 	for i, is := range s.issues {
 		marker := "  "
@@ -211,6 +119,10 @@ func (s *helpScreen) View(width int) string {
 		"Ctrl+S 保存当前配置\n" +
 		"Ctrl+V 运行前四级校验\n" +
 		"Ctrl+P 预览将写出的 JSON\n" +
+		"Ctrl+E 导出文件\n" +
+		", Xray 设置\n" +
+		"J/K 调整条目或规则顺序\n" +
+		"n 新建 / 添加，d 删除（需确认）\n" +
 		"Enter 进入 / 编辑\n" +
 		"Esc 返回（表单修改保留）\n" +
 		"u 还原本条目\n" +
@@ -282,8 +194,8 @@ func (s *exitConfirmScreen) View(width int) string {
 	return b.String()
 }
 
-func inboundIndexFromPath(path string) (int, bool) {
-	const prefix = "$.inbounds["
+func sectionIndexFromPath(path, section string) (int, bool) {
+	prefix := "$." + section + "["
 	if !strings.HasPrefix(path, prefix) {
 		return 0, false
 	}

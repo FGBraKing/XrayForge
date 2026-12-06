@@ -34,7 +34,7 @@
 | OQ-14 | 诊断日志轮转参数（3 份 × 1 MB）是否合适 | 评估 | 低优先；M6 走查后确认 | [architecture.md](./architecture.md) §7.4 |
 | OQ-15 | 回收站保留策略（最近 50 份 / 90 天）是否合适 | 评估 | 2026-12-07 M5 服务层已按「份」实现：配置+meta 同组计数，启动时清理，支持清空；数值是否合适待 B9/M6 界面走查后确认 | [design/storage.md](./design/storage.md) §3.3 |
 | OQ-16 | 导出覆盖时 `.bak` 只保留一份是否够用 | 评估 | 2026-12-07 M5 已按单份 `.bak` 实现并测试；是否满足恢复需求待 M6 导出流程走查后确认 | [design/storage.md](./design/storage.md) §3.1 |
-| OQ-18 | M0.5 遗留实现债务何时清偿 | 评估 | 剩余项按模块清偿：③ 入站快照使用「条目指针 + 值树」，列表 J/K 排序后需迁移键（B9）；④ PortList 等解析视图已在 B5 落地，但 `port` 表单仍只接受整数，B9 接入；⑤ `users/clients` 只读透传，协议表单在 B9 完善；⑥ 版本探测已接入启动装配与 SettingsService，设置页 UI 待 B9；⑦ 配置库服务层已完成，但尚无配置列表/导入对话框，启动参数导入仍不自动入库，UI 待 B9；⑧ B5 已验证官方与手工样本的注释往返，剩余限制是空行不保证、写回缩进规范化，若用户反馈再评估 | [roadmap.md](./roadmap.md) M0.5 结论 |
+| OQ-18 | M0.5 遗留实现债务何时清偿 | 评估 | 剩余项按模块清偿：③ 已在 B9 子批 1 解决：入站/出站快照均按条目指针保存，排序后可还原；④ 已解决：入站端口输入保留 PortList 字符串/区间；⑤ `users/clients` 仍只读透传，专用列表控件待后续；⑥ 已解决：设置页可编辑路径并重新探测；⑦ 已解决：配置列表与导入对话框已接入，启动参数导入仍不自动入库；⑧ B5 已验证官方与手工样本的注释往返，剩余限制是空行不保证、写回缩进规范化，若用户反馈再评估 | [roadmap.md](./roadmap.md) M0.5 结论 |
 | OQ-19 | 内部 handler 与 DNS 标签引用如何完整建模 | 核实 | B6 已把 `api.tag`、`dns.tag`、`reverse.bridges/portals[].tag` 纳入可路由目标；但官方样本存在引用未声明 `api` 段的情况（如 VLESS-gRPC-REALITY client），当前对 `api` 内置名放行，交由原生校验。`dns.servers[].tag` 是 DNS 客户端发起查询时使用的 inbound 标签，可被 routing.inboundTag 匹配（`app/dns/dns.go:143-146,224-226`），B6 已纳入；`reference.dangling_dns_tag` 的「无引用 info」仍待实现 | [design/validation.md](./design/validation.md) §4.4 |
 | OQ-20 | DNS 单栈 queryStrategy 的组合校验是否需要 | 核实 | `app/dns/dns.go:148-151` 在所有 server 的策略都只启用 IPv4 或都只启用 IPv6 时返回 `no QueryStrategy available`。B6 只校验未知策略的回退 warning，不推断多 server 组合；后续结合 `dns.queryStrategy` 顶层继承与 `queryStrategy` 别名补规则 | [design/validation.md](./design/validation.md) §4.2 |
 

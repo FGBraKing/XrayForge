@@ -153,8 +153,30 @@ func (s *ConfigService) Load(id string) (*Session, error) {
 }
 
 func (s *ConfigService) List() ([]storage.Summary, error) {
+	if s.store == nil {
+		return nil, nil
+	}
 	return s.store.List()
 }
+
+func (s *ConfigService) ListSummaries() ([]ConfigSummary, error) {
+	items, err := s.List()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ConfigSummary, 0, len(items))
+	for _, item := range items {
+		out = append(out, ConfigSummary{
+			ID: item.ID, Name: item.Name, Modified: item.Modified,
+			Errors: item.Meta.LastValidation.Error, Warnings: item.Meta.LastValidation.Warning,
+		})
+	}
+	return out, nil
+}
+
+// SummariesWithLocalValidation 用于未保存会话之外的列表问题计数；
+// 已保存计数直接来自 meta，本方法不额外解析全部文件。
+func (s *ConfigService) DefaultName(session *Session) string { return session.defaultName() }
 
 func (s *ConfigService) Rename(id, name string) error {
 	_, err := s.store.Rename(id, name)
@@ -176,10 +198,18 @@ func (s *ConfigService) Export(session *Session, path string, overwrite bool) (s
 		return storage.ExportResult{}, err
 	}
 	result, err := storage.ExportFile(path, text, overwrite)
-	if errors.Is(err, storage.ErrExportConfirmation) {
-		return result, err
-	}
 	return result, err
+}
+
+func (s *ConfigService) ExportView(session *Session, path string, overwrite bool) (ExportResult, error) {
+	result, err := s.Export(session, path, overwrite)
+	return ExportResult{Unchanged: result.Unchanged, BackedUp: result.BackedUp}, err
+}
+
+var ErrExportConfirmation = storage.ErrExportConfirmation
+
+func IsExportConfirmation(err error) bool {
+	return errors.Is(err, ErrExportConfirmation)
 }
 
 func (s *ConfigService) RecordValidation(id string, issues []validation.Issue) error {

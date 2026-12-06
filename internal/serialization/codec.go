@@ -45,6 +45,26 @@ func EncodeInbound(in *domain.Inbound) (jsonx.Value, error) {
 	return obj, nil
 }
 
+func DecodeOutbound(v jsonx.Value) (*domain.Outbound, error) {
+	obj, ok := v.(*jsonx.Object)
+	if !ok {
+		return nil, fmt.Errorf("outbound 必须是对象")
+	}
+	out := &domain.Outbound{}
+	if err := decodeObject(obj, reflect.ValueOf(out).Elem(), domain.OutboundSpec, protocolName(obj)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func EncodeOutbound(out *domain.Outbound) (jsonx.Value, error) {
+	obj := &jsonx.Object{}
+	if err := encodeStruct(reflect.ValueOf(out).Elem(), domain.OutboundSpec, obj); err != nil {
+		return nil, err
+	}
+	return obj, nil
+}
+
 // Encode 将领域对象写回值树；未编辑字段复用原始字面量，注释来自 Base.Meta。
 func Encode(cfg *domain.Config) (jsonx.Value, error) {
 	obj := &jsonx.Object{}
