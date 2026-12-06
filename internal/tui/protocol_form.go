@@ -140,6 +140,15 @@ func (f *protocolForm) commit() {
 	if f.app.session == nil {
 		return
 	}
+	oldProtocol := f.protocol()
+	newProtocol := oldProtocol
+	if v := f.values["protocol"]; v != nil && strings.TrimSpace(*v) != "" {
+		newProtocol = strings.TrimSpace(*v)
+	}
+	if newProtocol != oldProtocol {
+		f.changeProtocol(newProtocol)
+		return
+	}
 	if f.kind == domain.ProtocolInbound {
 		in := f.app.session.Working.Inbounds[f.index]
 		if v := f.values["listen"]; v != nil {
@@ -157,19 +166,25 @@ func (f *protocolForm) commit() {
 			setOptionalString(&out.Tag, *v)
 		}
 	}
-	if v := f.values["protocol"]; v != nil && *v != "" {
-		f.setProtocol(*v)
-	}
 	f.commitSettings()
 	f.app.session.MarkDirty()
 }
 
-func (f *protocolForm) setProtocol(protocol string) {
+func (f *protocolForm) changeProtocol(newProtocol string) {
+	// 先提交旧协议字段，再把旧 settings 完整保留到 Raw，最后按新协议重建。
+	f.commitSettings()
 	if f.kind == domain.ProtocolInbound {
-		f.app.session.Working.Inbounds[f.index].Protocol = protocol
-		return
+		f.app.session.ChangeInboundProtocol(f.index, newProtocol)
+	} else {
+		f.app.session.ChangeOutboundProtocol(f.index, newProtocol)
 	}
-	f.app.session.Working.Outbounds[f.index].Protocol = protocol
+	f.protocolFormRebuild()
+	f.app.message = "协议已切换；原 settings 原样保留，请按新协议核对字段"
+}
+
+func (f *protocolForm) protocolFormRebuild() {
+	f.values = map[string]*string{}
+	f.rebuild()
 }
 
 func (f *protocolForm) commitSettings() {

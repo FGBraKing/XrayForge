@@ -270,6 +270,23 @@ func decodeStructSlice(arr *jsonx.Array, fv reflect.Value) error {
 	return nil
 }
 
+// DecodeInboundSettings 在协议切换时重建 settings 强类型视图；失败时调用方保留 Raw。
+func DecodeInboundSettings(v jsonx.Value, protocol string) (*domain.InboundSettings, error) {
+	fv := reflect.New(reflect.TypeOf((*domain.InboundSettings)(nil))).Elem()
+	if err := decodeSettings(v, fv, protocol); err != nil {
+		return nil, err
+	}
+	return fv.Interface().(*domain.InboundSettings), nil
+}
+
+func DecodeOutboundSettings(v jsonx.Value, protocol string) (*domain.OutboundSettings, error) {
+	fv := reflect.New(reflect.TypeOf((*domain.OutboundSettings)(nil))).Elem()
+	if err := decodeSettings(v, fv, protocol); err != nil {
+		return nil, err
+	}
+	return fv.Interface().(*domain.OutboundSettings), nil
+}
+
 func decodeSettings(v jsonx.Value, fv reflect.Value, protocol string) error {
 	obj, ok := v.(*jsonx.Object)
 	if !ok {

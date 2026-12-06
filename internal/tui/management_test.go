@@ -179,6 +179,30 @@ func TestExportConfirmationFlow(t *testing.T) {
 	}
 }
 
+func TestProtocolSwitchKeepsRawSettings(t *testing.T) {
+	a := testApp(t)
+	a.openInbound(0)
+	form := a.stack[len(a.stack)-1].(*inboundForm)
+	*form.values["protocol"] = "socks"
+	form.commit()
+	in := a.session.Working.Inbounds[0]
+	if in.Protocol != "socks" || in.Settings == nil || in.Settings.Raw == nil {
+		t.Fatalf("协议切换丢失 settings: %#v", in.Settings)
+	}
+}
+
+func TestIssueJumpToOutboundAndRouting(t *testing.T) {
+	a := testApp(t)
+	a.NavigateToIssue("$.outbounds[0].settings.address")
+	if a.stack[len(a.stack)-1].Kind() != screenForm {
+		t.Fatal("outbound issue 未进入表单")
+	}
+	a.NavigateToIssue("$.routing.rules[0].outboundTag")
+	if a.stack[len(a.stack)-1].Kind() != screenRouting {
+		t.Fatal("routing issue 未进入路由页")
+	}
+}
+
 func TestSmallTerminalShowsHint(t *testing.T) {
 	a := testApp(t)
 	a.Update(tea.WindowSizeMsg{Width: 60, Height: 20})

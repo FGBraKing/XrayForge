@@ -6,6 +6,28 @@ import (
 	"XrayForge/internal/jsonx"
 )
 
+// ImportSummary 是导入确认页的摘要数据。
+type ImportSummary struct {
+	Inbounds  int
+	Outbounds int
+	Rules     int
+	Comments  int
+	Unknown   int
+}
+
+func (s *Session) ImportSummary() ImportSummary {
+	summary := ImportSummary{
+		Inbounds: len(s.Working.Inbounds), Outbounds: len(s.Working.Outbounds),
+		Comments: jsonx.CountComments(s.source), Unknown: len(s.Working.Extra),
+	}
+	if s.Working.Routing != nil {
+		if arr, ok := s.Working.Routing.Rules.(*jsonx.Array); ok {
+			summary.Rules = len(arr.Items)
+		}
+	}
+	return summary
+}
+
 // RoutingRuleView 是路由列表所需的只读摘要。
 type RoutingRuleView struct {
 	Index  int

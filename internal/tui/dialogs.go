@@ -1,10 +1,13 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
+
+	"XrayForge/internal/app"
 )
 
 type pathInputKind int
@@ -66,15 +69,51 @@ func (s *pathInputScreen) importPath(path string) {
 	if path == "" || s.app.configs == nil {
 		return
 	}
-	session, err := s.app.configs.ImportAndStore(path, "")
+	session, err := s.app.configs.ImportPath(path)
 	if err != nil {
 		s.app.message = err.Error()
 		return
 	}
-	s.app.openSession(session)
+	s.app.push(&importSummaryScreen{app: s.app, session: session, path: path})
 }
 
 func (s *pathInputScreen) View(width int) string { return s.form.View() }
+
+type importSummaryScreen struct {
+	app     *App
+	session *app.Session
+	path    string
+}
+
+func (s *importSummaryScreen) Kind() screenKind { return screenPathInput }
+func (s *importSummaryScreen) Footer() string {
+	return "Enter 确认导入并保存到配置库  Esc 取消"
+}
+func (s *importSummaryScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
+	key, ok := msg.(tea.KeyPressMsg)
+	if !ok {
+		return s, nil
+	}
+	switch key.String() {
+	case keyBack:
+		s.app.pop()
+	case keyEnter:
+		stored, err := s.app.configs.ImportAndStore(s.path, "")
+		if err != nil {
+			s.app.message = err.Error()
+			return s, nil
+		}
+		s.app.openSession(stored)
+	}
+	return s, nil
+}
+func (s *importSummaryScreen) View(width int) string {
+	summary := s.session.ImportSummary()
+	return "导入摘要\n\n" +
+		fmt.Sprintf("入站 %d · 出站 %d · 路由规则 %d\n", summary.Inbounds, summary.Outbounds, summary.Rules) +
+		fmt.Sprintf("注释段 %d · 未建模顶层段 %d\n\n", summary.Comments, summary.Unknown) +
+		"注释、键顺序与原始字面量会原样保留。\n"
+}
 
 type confirmKind int
 
