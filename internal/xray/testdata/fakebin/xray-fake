@@ -1,0 +1,38 @@
+#!/bin/sh
+# 测试用假 Xray：由 FAKE_MODE 控制行为，不访问网络、不监听端口。
+case "$FAKE_MODE" in
+  version)
+    echo "Xray 26.11.9 (Xray, Penetrates Everything.) Custom (go1.27.4 darwin/arm64)"
+    echo "A unified platform for anti-censorship."
+    exit 0
+    ;;
+  ok)
+    echo "Xray 26.11.9 (fake)"
+    echo "Configuration OK."
+    exit 0
+    ;;
+  rejected)
+    echo "Xray 26.11.9 (fake)"
+    echo "Failed to start: fake rejected this configuration"
+    exit 23
+    ;;
+  env_missing)
+    echo "Failed to start: open geoip.dat: no such file or directory"
+    exit 23
+    ;;
+  timeout)
+    trap 'exit 0' TERM INT
+    sleep 30 &
+    wait
+    ;;
+  env)
+    echo "Xray 26.11.9 (fake)"
+    env | sort
+    echo "Configuration OK."
+    exit 0
+    ;;
+  *)
+    echo "unknown fake mode: $FAKE_MODE"
+    exit 9
+    ;;
+esac

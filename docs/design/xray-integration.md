@@ -114,7 +114,7 @@ func (r *Runner) Check(ctx context.Context, text []byte) NativeResult
 | X-3 | 资产/证书目录环境变量名 | `xray.location.asset` / `XRAY_LOCATION_ASSET`、`xray.location.cert` / `XRAY_LOCATION_CERT`（`common/platform/platform.go:13`、`:14`）；路径基准是这些目录或可执行文件所在目录，**不是配置文件所在目录** |
 | X-4 | 是否存在 0 / 23 之外的退出码 | 存在：255、1（见 §4.3） |
 
-**未实测项**：证书文件是否在 Build 阶段读取（源码中 `infra/conf/transport_security.go:249` 有 `certificateFile` 字段）。按 X-1 的同构推断很可能读取，M4 开始前实测（OQ-9）；若确实读取，`xray.env_missing` 的关键词表要补上证书相关项。
+**证书文件已实测（2026-12-07，OQ-9）**：`certificateFile` 会在 Build 阶段读取。真实 26.11.9 二进制对含不存在证书路径的配置输出 `failed to parse certificate … no such file or directory`，归类为 `xray.env_missing`；M4 补自动化回归用例。
 
 ## 6. 与校验层的接口
 

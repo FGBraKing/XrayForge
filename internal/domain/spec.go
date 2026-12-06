@@ -1,0 +1,189 @@
+package domain
+
+import (
+	"fmt"
+	"reflect"
+)
+
+// Shape 描述字段的 JSON 结构形状。
+type Shape string
+
+const (
+	ShapeAuto     Shape = ""
+	ShapeScalar   Shape = "scalar"
+	ShapeObject   Shape = "object"
+	ShapeArray    Shape = "array"
+	ShapeRaw      Shape = "raw"
+	ShapeSettings Shape = "settings"
+)
+
+// Condition 描述条件依赖；仅在 Verified=true 时参与校验。
+type Condition struct {
+	When    string
+	Is      []string
+	Require []string
+	Forbid  []string
+	Source  string
+}
+
+// FieldSpec 是键名与约束的唯一事实来源。约束只在 Verified 时生效。
+type FieldSpec struct {
+	Name      string
+	GoName    string
+	Shape     Shape
+	Required  bool
+	Enum      []string
+	Min       *float64
+	Max       *float64
+	Pattern   string
+	Condition *Condition
+	Secret    bool
+	Since     string
+	Until     string
+	Source    string
+	Verified  bool
+	Default   string
+}
+
+// TypeSpec 是一个结构体类型的不可变声明表。
+type TypeSpec struct {
+	TypeName string
+	GoType   reflect.Type
+	fields   []FieldSpec
+	byName   map[string]int
+	byGoName map[string]int
+}
+
+func (s *TypeSpec) Fields() []FieldSpec {
+	out := make([]FieldSpec, len(s.fields))
+	for i, f := range s.fields {
+		out[i] = cloneField(f)
+	}
+	return out
+}
+
+func (s *TypeSpec) Field(name string) (FieldSpec, bool) {
+	if i, ok := s.byName[name]; ok {
+		return cloneField(s.fields[i]), true
+	}
+	// Xray 的键匹配大小写不敏感；声明表同时保存规范拼写。
+	for i, f := range s.fields {
+		if equalFoldASCII(f.Name, name) {
+			return cloneField(s.fields[i]), true
+		}
+	}
+	return FieldSpec{}, false
+}
+
+func cloneField(f FieldSpec) FieldSpec {
+	f.Enum = append([]string(nil), f.Enum...)
+	if f.Min != nil {
+		v := *f.Min
+		f.Min = &v
+	}
+	if f.Max != nil {
+		v := *f.Max
+		f.Max = &v
+	}
+	if f.Condition != nil {
+		c := *f.Condition
+		c.Is = append([]string(nil), c.Is...)
+		c.Require = append([]string(nil), c.Require...)
+		c.Forbid = append([]string(nil), c.Forbid...)
+		f.Condition = &c
+	}
+	return f
+}
+
+func (s *TypeSpec) FieldByGoName(goName string) (FieldSpec, bool) {
+	i, ok := s.byGoName[goName]
+	if !ok {
+		return FieldSpec{}, false
+	}
+	return s.fields[i], true
+}
+
+// registry 只允许在包初始化阶段写入；初始化完成后只读。
+var registry = newSpecRegistry()
+
+type specRegistry struct {
+	m map[reflect.Type]*TypeSpec
+}
+
+func newSpecRegistry() *specRegistry {
+	return &specRegistry{m: make(map[reflect.Type]*TypeSpec)}
+}
+
+// MustRegister 注册声明表并双向校验：GoName 必须存在，导出字段必须全部覆盖。
+func MustRegister[T any](typeName string, fields []FieldSpec) *TypeSpec {
+	var zero T
+	t := reflect.TypeOf(zero)
+	if t.Kind() != reflect.Struct {
+		panic(fmt.Sprintf("domain: %s 必须是结构体", typeName))
+	}
+	spec := &TypeSpec{
+		TypeName: typeName,
+		GoType:   t,
+		byName:   make(map[string]int, len(fields)),
+		byGoName: make(map[string]int, len(fields)),
+	}
+	for _, f := range fields {
+		spec.fields = append(spec.fields, cloneField(f))
+	}
+	for i, f := range fields {
+		if f.Name == "" || f.GoName == "" {
+			panic(fmt.Sprintf("domain: %s 第 %d 个字段缺少 Name/GoName", typeName, i))
+		}
+		if _, exists := spec.byName[f.Name]; exists {
+			panic(fmt.Sprintf("domain: %s 重复声明键 %s", typeName, f.Name))
+		}
+		sf, ok := t.FieldByName(f.GoName)
+		if !ok {
+			panic(fmt.Sprintf("domain: %s.%s 不存在（键 %s）", typeName, f.GoName, f.Name))
+		}
+		if sf.PkgPath != "" {
+			panic(fmt.Sprintf("domain: %s.%s 必须导出", typeName, f.GoName))
+		}
+		spec.byName[f.Name] = i
+		spec.byGoName[f.GoName] = i
+	}
+	for i := 0; i < t.NumField(); i++ {
+		sf := t.Field(i)
+		if sf.PkgPath != "" || sf.Anonymous && sf.Type == reflect.TypeOf(Base{}) {
+			continue
+		}
+		if _, ok := spec.byGoName[sf.Name]; !ok {
+			panic(fmt.Sprintf("domain: %s 的导出字段 %s 未在声明表登记", typeName, sf.Name))
+		}
+	}
+	if _, exists := registry.m[t]; exists {
+		panic(fmt.Sprintf("domain: 类型 %s 重复注册", t))
+	}
+	registry.m[t] = spec
+	return spec
+}
+
+// SpecOf 返回已注册类型的声明表。
+func SpecOf(t reflect.Type) (*TypeSpec, bool) {
+	s, ok := registry.m[t]
+	return s, ok
+}
+
+func equalFoldASCII(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range len(a) {
+		ca, cb := a[i], b[i]
+		if 'A' <= ca && ca <= 'Z' {
+			ca += 'a' - 'A'
+		}
+		if 'A' <= cb && cb <= 'Z' {
+			cb += 'a' - 'A'
+		}
+		if ca != cb {
+			return false
+		}
+	}
+	return true
+}

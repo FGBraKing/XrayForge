@@ -1,0 +1,232 @@
+package tui
+
+import (
+	"context"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
+	"XrayForge/internal/app"
+	"XrayForge/internal/validation"
+)
+
+type screenKind int
+
+const (
+	screenOverview screenKind = iota
+	screenInbounds
+	screenForm
+	screenIssues
+	screenPreview
+	screenHelp
+	screenExitConfirm
+)
+
+// App 是根模型，持有屏幕栈并统一拦截全局按键。
+type App struct {
+	session  *app.Session
+	stack    []Screen
+	width    int
+	height   int
+	message  string
+	quitting bool
+	saveFunc SaveFunc
+}
+
+// Screen 由所有子屏幕实现。
+type Screen interface {
+	Kind() screenKind
+	Update(tea.Msg) (Screen, tea.Cmd)
+	View(width int) string
+	Footer() string
+}
+
+func NewApp(session *app.Session) *App {
+	a := &App{session: session, width: 100, height: 30}
+	a.stack = []Screen{newOverviewScreen(a)}
+	return a
+}
+
+// NewEmptyApp 用于无配置启动时的占位/帮助入口。
+func NewEmptyApp() *App {
+	a := &App{width: 100, height: 30}
+	a.stack = []Screen{&welcomeScreen{app: a}}
+	return a
+}
+
+func (a *App) Init() tea.Cmd { return nil }
+
+func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		a.width, a.height = msg.Width, msg.Height
+		for _, s := range a.stack {
+			if ws, ok := s.(sizeAware); ok {
+				ws.Resize(msg.Width, msg.Height)
+			}
+		}
+	case validationDoneMsg:
+		if msg.err != nil {
+			a.message = msg.err.Error()
+		} else {
+			a.pushIssues(msg.issues)
+		}
+		return a, nil
+	case tea.KeyPressMsg:
+		key := msg.String()
+		if key == keyQuit {
+			a.commitTopForm()
+			if a.session != nil && a.session.Dirty && !a.confirmingExit() {
+				a.pushExitConfirm()
+				return a, nil
+			}
+			a.quitting = true
+			return a, tea.Quit
+		}
+		if key == keySave && a.session != nil {
+			a.commitTopForm()
+			if err := a.save(); err != nil {
+				a.message = err.Error()
+			} else {
+				a.message = "已保存"
+			}
+			return a, nil
+		}
+		if key == keyValidate && a.session != nil {
+			a.commitTopForm()
+			return a, a.runValidation()
+		}
+		if key == keyPreview && a.session != nil {
+			a.commitTopForm()
+			text, err := a.session.JSON()
+			if err != nil {
+				a.message = err.Error()
+			} else {
+				a.push(&previewScreen{app: a, text: string(text)})
+			}
+			return a, nil
+		}
+		if key == keyHelp {
+			a.push(&helpScreen{app: a})
+			return a, nil
+		}
+	}
+	if len(a.stack) == 0 {
+		return a, tea.Quit
+	}
+	top := a.stack[len(a.stack)-1]
+	_, cmd := top.Update(msg)
+	// 屏幕是有状态指针；Update 原地修改，栈本身由 push/pop 管理。
+	return a, cmd
+}
+
+func (a *App) View() tea.View {
+	if a.quitting {
+		return tea.NewView("")
+	}
+	top := a.stack[len(a.stack)-1]
+	body := top.View(a.width)
+	footer := top.Footer()
+	if a.message != "" {
+		footer = a.message
+	}
+	content := titleStyle.Render("XrayForge") + "\n" + strings.Repeat("─", max(a.width-2, 20)) + "\n" + body
+	if a.height > 0 {
+		lines := strings.Count(content, "\n") + 1
+		if lines < a.height-2 {
+			content += strings.Repeat("\n", a.height-2-lines)
+		}
+	}
+	content += "\n" + hintStyle.Render(footer)
+	v := tea.NewView(content)
+	v.AltScreen = true
+	return v
+}
+
+func (a *App) push(s Screen) { a.stack = append(a.stack, s) }
+
+func (a *App) pop() {
+	if len(a.stack) > 1 {
+		a.stack = a.stack[:len(a.stack)-1]
+	}
+}
+
+func (a *App) pushIssues(issues []validation.Issue) {
+	a.push(&issuesScreen{app: a, issues: issues})
+}
+
+func (a *App) confirmingExit() bool {
+	return len(a.stack) > 0 && a.stack[len(a.stack)-1].Kind() == screenExitConfirm
+}
+
+func (a *App) pushExitConfirm() {
+	a.push(&exitConfirmScreen{app: a})
+}
+
+func (a *App) save() error {
+	// ConfigService 由 main 注入到 session 的保存函数；测试可替换。
+	if a.saveFunc == nil {
+		return nil
+	}
+	return a.saveFunc(a.session)
+}
+
+// SaveFunc 由入口装配，避免 TUI 直接依赖 storage。
+type SaveFunc func(*app.Session) error
+
+func (a *App) SetSaveFunc(f SaveFunc) { a.saveFunc = f }
+
+// NavigateToIssue 解析路径并打开对应入站表单。
+func (a *App) NavigateToIssue(path string) {
+	index, ok := inboundIndexFromPath(path)
+	if !ok || a.session == nil || index >= len(a.session.Working.Inbounds) {
+		a.message = "无法自动定位该问题"
+		return
+	}
+	for len(a.stack) > 1 && a.stack[len(a.stack)-1].Kind() != screenInbounds && a.stack[len(a.stack)-1].Kind() != screenOverview {
+		a.pop()
+	}
+	a.openInbound(index)
+}
+
+func (a *App) openInbound(index int) {
+	if index < 0 || index >= len(a.session.Working.Inbounds) {
+		return
+	}
+	a.session.SnapshotInbound(index)
+	a.push(newInboundForm(a, index))
+}
+
+type sizeAware interface{ Resize(width, height int) }
+
+type validationDoneMsg struct {
+	issues []validation.Issue
+	err    error
+}
+
+func (a *App) runValidation() tea.Cmd {
+	session := a.session
+	return func() tea.Msg {
+		issues, err := session.ValidateAll(context.Background())
+		return validationDoneMsg{issues: issues, err: err}
+	}
+}
+
+func (a *App) commitTopForm() {
+	if len(a.stack) == 0 {
+		return
+	}
+	if form, ok := a.stack[len(a.stack)-1].(*inboundForm); ok {
+		form.commit()
+	}
+}
+
+var (
+	titleStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("63"))
+	hintStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
+	errStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
+	warnStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
+	okStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
+	selStyle   = lipgloss.NewStyle().Bold(true)
+)

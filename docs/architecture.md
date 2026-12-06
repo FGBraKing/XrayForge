@@ -16,7 +16,7 @@
 | JSON | 自写 JSONC scanner + 有序值树 | `internal/jsonx`，**不用** `encoding/json` 解码到结构体（[ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)） |
 | 字段声明 | 声明表 `TypeSpec` / `FieldSpec` | 结构体不带 `json` tag（[ADR-0006](./adr/0006-field-spec-single-source.md)） |
 | 应用数据目录 | 标准库 | `os.UserConfigDir` / `XDG_DATA_HOME`，不引第三方 |
-| 测试 | `go test` + `go-cmp` | 界面测试工具待定（OQ-17） |
+| 测试 | `go test` + `go-cmp` | 界面测试直接驱动 `Update` / `View`（OQ-17 已关闭） |
 | 静态检查 | `go vet` + `golangci-lint` | |
 | 分发 | 暂不分发 | 默认不分发，暂不排期（OQ-3） |
 

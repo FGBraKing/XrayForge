@@ -1,7 +1,7 @@
 # 测试规范
 
 > **测试规范的唯一出处。** 上位文档：[architecture.md](./architecture.md)。需求：spec.md §6。
-> 工具：`go test`（标准库）+ `go-cmp`；界面测试工具待定（OQ-17）。
+> 工具：`go test`（标准库）+ `go-cmp`；界面测试直接驱动模型 `Update` / `View`（OQ-17 已关闭）。
 > 布局：Go 惯用方式——测试与被测代码同目录（`*_test.go`），样本与 golden 放各自的 `testdata/`。
 
 ## 1. 分层

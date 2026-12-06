@@ -1,0 +1,151 @@
+package validation
+
+import (
+	"context"
+	"testing"
+
+	"XrayForge/internal/domain"
+	"XrayForge/internal/jsonx"
+	"XrayForge/internal/serialization"
+)
+
+func decodeCfg(t *testing.T, src string) *domain.Config {
+	t.Helper()
+	v, err := jsonx.Parse([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := serialization.Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
+func hasCode(issues []Issue, code string) bool {
+	for _, is := range issues {
+		if is.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
+func TestRemovedSectionTriggers(t *testing.T) {
+	cases := []struct {
+		name      string
+		transport string
+		reverse   string
+		want      bool
+	}{
+		{"transport null", `null`, `null`, false},
+		{"transport empty object", `{}`, `null`, false},
+		{"transport nonempty", `{"x":1}`, `null`, true},
+		{"reverse null", `null`, `null`, false},
+		{"reverse empty object", `null`, `{}`, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := decodeCfg(t, `{"inbounds":[],"outbounds":[],"transport":`+tc.transport+`,"reverse":`+tc.reverse+`}`)
+			issues := NewEngine().ValidateLocal(cfg)
+			if got := hasCode(issues, "structure.removed_section"); got != tc.want {
+				t.Fatalf("removed_section = %v, want %v: %#v", got, tc.want, issues)
+			}
+		})
+	}
+}
+
+func TestUnknownVersusUnsupportedProtocol(t *testing.T) {
+	cfg := decodeCfg(t, `{"inbounds":[
+	  {"protocol":"definitely-not-a-protocol","settings":{}},
+	  {"protocol":"wireguard","settings":{"secret":"x"}}
+	],"outbounds":[]}`)
+	issues := NewEngine().ValidateLocal(cfg)
+	if !hasCode(issues, "structure.unknown_protocol") {
+		t.Fatalf("未知协议应报错: %#v", issues)
+	}
+	count := 0
+	for _, is := range issues {
+		if is.Code == "structure.unknown_protocol" {
+			count++
+			if is.Path != "$.inbounds[0].protocol" {
+				t.Errorf("path = %s", is.Path)
+			}
+		}
+	}
+	if count != 1 {
+		t.Fatalf("wireguard 不应报未知协议，共 %d 条", count)
+	}
+}
+
+func TestRequiredDecryptionAndPath(t *testing.T) {
+	cfg := decodeCfg(t, `{"inbounds":[{"protocol":"vless","settings":{}}],"outbounds":[]}`)
+	issues := NewEngine().ValidateLocal(cfg)
+	found := false
+	for _, is := range issues {
+		if is.Code == "field.required" && is.Path == "$.inbounds[0].settings.decryption" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("缺少 decryption 未在准确路径报错: %#v", issues)
+	}
+}
+
+func TestDowngradeOnlyFieldAndSemantic(t *testing.T) {
+	cfg := decodeCfg(t, `{"inbounds":[{"protocol":"vless","settings":{}},{"protocol":"bad","settings":{}}],"outbounds":[]}`)
+	issues := NewEngine().Validate(context.Background(), cfg, Options{DetectedVersion: "25.1.1"})
+	for _, is := range issues {
+		if is.Code == "field.required" && (!is.Downgraded || is.Severity != SeverityWarning) {
+			t.Errorf("field.required 未降级: %#v", is)
+		}
+		if is.Code == "structure.unknown_protocol" && is.Downgraded {
+			t.Errorf("structure 不应降级: %#v", is)
+		}
+	}
+	if !hasCode(issues, "version.binary_mismatch") {
+		t.Error("缺少版本不一致提示")
+	}
+}
+
+func TestDuplicateKeyWarnings(t *testing.T) {
+	cfg := decodeCfg(t, `{"inbounds":[{"protocol":"vless","settings":{"decryption":"none"},"tag":"a","tag":"b","TAG":"c"}],"outbounds":[]}`)
+	issues := NewEngine().ValidateLocal(cfg)
+	if !hasCode(issues, "structure.duplicate_key") || !hasCode(issues, "structure.duplicate_key_ci") {
+		t.Fatalf("重复键/大小写重复键未告警: %#v", issues)
+	}
+}
+
+func TestReferenceUnknownTagsInRawRouting(t *testing.T) {
+	cfg := decodeCfg(t, `{"inbounds":[{"protocol":"vless","settings":{"decryption":"none"},"tag":"in"}],"outbounds":[{"protocol":"freedom","tag":"direct"}],"routing":{"rules":[{"inboundTag":["missing"],"outboundTag":["direct"]},{"outboundTag":"ghost"}]}}`)
+	issues := NewEngine().ValidateLocal(cfg)
+	var paths []string
+	for _, is := range issues {
+		if is.Code == "reference.unknown_inbound_tag" || is.Code == "reference.unknown_outbound_tag" {
+			paths = append(paths, is.Path)
+		}
+	}
+	if len(paths) != 2 {
+		t.Fatalf("应有 2 条未知标签引用，实际 %v: %#v", paths, issues)
+	}
+}
+
+func TestRedactSecretValueAndKey(t *testing.T) {
+	cfg := decodeCfg(t, `{"inbounds":[{"protocol":"vless","settings":{"decryption":"none","users":[{"id":"12345678-abcd"}]}}],"outbounds":[]}`)
+	text := `user 12345678-abcd rejected; config {"password":"supersecret"}`
+	out := Redact(cfg, text)
+	if contains(out, "12345678-abcd") || contains(out, "supersecret") {
+		t.Fatalf("脱敏不完整: %s", out)
+	}
+}
+
+func contains(s, sub string) bool {
+	return len(sub) == 0 || (len(s) >= len(sub) && (func() bool {
+		for i := 0; i+len(sub) <= len(s); i++ {
+			if s[i:i+len(sub)] == sub {
+				return true
+			}
+		}
+		return false
+	})())
+}
