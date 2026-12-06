@@ -14,6 +14,7 @@
 - 收敛 `AGENTS.md` 为指针索引，正文移入 `docs/development/`。
 - 里程碑从 `development-plan.md` 迁至 `docs/roadmap.md`；测试规范从 `design/testing.md` 迁至 `docs/test.md`；两者原文件删除。
 - 新增 `docs/plans/` 作为临时实施计划目录（不纳入文档体系，不得被正式文档引用）。
+- 新增仓库根 `README.md`、`docs/README.md`（文档导航）与 `docs/plans/README.md`（临时目录定位与禁令，替代 `.gitkeep`）。
 
 ### 决策
 
