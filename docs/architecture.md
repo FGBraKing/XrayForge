@@ -11,14 +11,14 @@
 
 | 项 | 选择 | 说明 |
 |---|---|---|
-| 语言 | Go，`go.mod` 声明 `go 1.27` | 本机 go1.27.4；不启用 CGO，产出单一静态二进制 |
+| 语言 | Go，`go.mod` 声明 `go 1.27` | 本机 go1.27.4；module path 为 `XrayForge`；不启用 CGO，产出单一静态二进制 |
 | TUI | Bubble Tea v2 + Bubbles v2 + Lip Gloss v2 | 表单用 huh v2 |
 | JSON | 自写 JSONC scanner + 有序值树 | `internal/jsonx`，**不用** `encoding/json` 解码到结构体（[ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)） |
 | 字段声明 | 声明表 `TypeSpec` / `FieldSpec` | 结构体不带 `json` tag（[ADR-0006](./adr/0006-field-spec-single-source.md)） |
 | 应用数据目录 | 标准库 | `os.UserConfigDir` / `XDG_DATA_HOME`，不引第三方 |
 | 测试 | `go test` + `go-cmp` | 界面测试用 `teatest` |
 | 静态检查 | `go vet` + `golangci-lint` | |
-| 分发 | 单静态二进制 | 渠道见 OQ-3 |
+| 分发 | 暂不分发 | 默认不分发，暂不排期（OQ-3） |
 
 **依赖清单**（OQ-1 已批准）
 
@@ -235,4 +235,4 @@ Go 惯用法：可能失败的操作返回 `(T, error)`，不引入 `Result` 包
 
 ## 9. 待确认事项
 
-全部开放问题登记在 [oq.md](./oq.md)（唯一出处）。与本文直接相关的有：OQ-2（module path）、OQ-3（分发渠道）、OQ-7（Charm 依赖版本）、OQ-14（日志轮转参数）。
+全部开放问题登记在 [oq.md](./oq.md)（唯一出处）。与本文直接相关的开放项：OQ-7（Charm 依赖版本）、OQ-14（日志轮转参数）；已关闭但影响本文的决策见 oq.md §1（module path 用 `XrayForge`、默认不分发）。

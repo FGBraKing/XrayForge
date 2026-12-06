@@ -24,7 +24,7 @@ M0 ~ M7 均未开始，项目尚无代码。技术栈已定为 Go + Bubble Tea�
 
 - [x] 技术栈与关键决策定稿（[ADR-0001](./adr/0001-go-bubbletea-stack.md)、[ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)、[ADR-0006](./adr/0006-field-spec-single-source.md)、[ADR-0007](./adr/0007-specgen-dev-tool.md)）
 - [x] 依赖批准（OQ-1）
-- [ ] `go mod init`，module path 暂用 `XrayForge`（OQ-2），并精确锁定依赖版本（OQ-7）
+- [ ] `go mod init`（module path `XrayForge`，OQ-2），并精确锁定依赖版本（OQ-7）
 - [ ] `golangci-lint` 配置就位
 - [ ] 记录 `reference/` 的版本与获取日期到 [reference.md](./reference.md)
 

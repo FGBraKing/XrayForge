@@ -13,6 +13,8 @@
 | ID | 问题 | 类型 | 结论 | 详细出处 |
 |---|---|---|---|---|
 | OQ-1 | 运行时与开发期依赖是否批准 | 决策 | 2026-12-07 业主批准，清单见 architecture.md §1.1 | [architecture.md](./architecture.md) §1.1 |
+| OQ-2 | module path 用什么 | 决策 | 2026-12-07 决定：用 `XrayForge`。本地 `go build` / `go vet` / `go test` 均正常，**开发不需要 GitHub 账户**；只有将来需要 `go install` 远程安装、`go get` 拉取或发布时，才需改成可解析路径（如 `github.com/<账号>/XrayForge`）并同步修改 `go.mod` 与全部 import | [architecture.md](./architecture.md) §1.1 |
+| OQ-3 | 分发渠道 | 决策 | 2026-12-07 决定：**默认不分发，分发暂不排期**。将来若要分发再决策渠道，届时可能需要调整 module path（见 OQ-2） | [architecture.md](./architecture.md) §1.1 |
 | OQ-4 | 最低 Go 版本 | 决策 | `go 1.27`（本机 go1.27.4） | [architecture.md](./architecture.md) §1.1 |
 | OQ-5 | `vmess` / `shadowsocks` 是否降为 P1 | 决策 | 保留 P0，实现顺序排在最后 | [roadmap.md](./roadmap.md) §5 |
 | OQ-6 | 是否需要记录 `reference/` 的上游提交号 | 决策 | 不需要核实 git 历史；改为记录版本与获取日期 | [reference.md](./reference.md) §1.1 |
@@ -22,8 +24,6 @@
 
 | ID | 问题 | 类型 | 下一步 / 触发条件 | 详细出处 |
 |---|---|---|---|---|
-| OQ-2 | module path 用什么 | 决策 | 暂用 `XrayForge`：本地 `go build` / `go vet` / `go test` 均可用，但 `go install` 与远程拉取不可用。仓库建立后改为 `github.com/<账号>/XrayForge`，需同步修改 `go.mod` 与全部 import | [architecture.md](./architecture.md) §4 |
-| OQ-3 | 分发渠道 | 决策 | 建议首版 GitHub Release 二进制；待仓库建立后确认 | [architecture.md](./architecture.md) §1.1 |
 | OQ-7 | Charm 系依赖的具体版本 | 评估 | `go mod` 落地时确定并**精确锁定**；v2 迁移后 API 与既有资料不一致，不锁版本会漂移 | [architecture.md](./architecture.md) §1.1 |
 | OQ-8 | 注释保留成本过高时是否降级 | 评估 | 触发条件：M2 评估。若降级必须先提 ADR 修订 [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)，不得在实现中静默降级 | [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md) |
 | OQ-9 | `certificateFile` 是否在 Build 阶段读取 | 实测 | M4 开始前实测；若确实读取，`xray.env_missing` 的关键词表要补上证书相关项 | [design/xray-integration.md](./design/xray-integration.md) §5 |
