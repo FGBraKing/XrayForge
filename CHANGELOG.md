@@ -8,6 +8,13 @@
 
 ## 未发布
 
+### M2 领域模型与序列化（B5）
+
+- 98 个官方 `.jsonc` 样本复制为 `go:embed` 测试资产，测试不再依赖本机 `reference/`；96 个可解析样本经两次 decode/encode 保持值树等价，2 个上游尾逗号样本继续明确断言为语法错误。
+- 新增手工边界样本：未知协议、已移除段、空数组/对象、深层嵌套、字符串转义，以及 `log/routing/dns/policy: null` 等显式空值；修复已知对象指针为 `null` 时写回丢键的问题。
+- 新增 `PortList`、`StringList`、`NetworkList`、`Duration`、`Address` 只读解析视图（保留 Raw）及反例测试；新增共享 `domain.Cursor`，统一校验与表单的 JSON 路径。
+- 六条模型不变式均有对应测试：往返等价、未设置键不写出、数组/对象顺序、extra/Invalid 原样保留、domain 依赖边界、声明表与结构体双向一致。
+
 ### M1 其余规范（B4）
 
 - 补齐 vmess / shadowsocks 入站与出站顶层声明，P0 协议无需降级；新增对应正例。

@@ -176,28 +176,14 @@ func (f *inboundForm) View(width int) string {
 }
 
 func issueMatchesField(path string, index int, key string) bool {
-	prefix := "$.inbounds[" + itoa(index) + "]"
-	if path == prefix+"."+key {
+	cur := (&domain.Cursor{}).Field("inbounds").Index(index)
+	if path == cur.Field(key).String() {
 		return true
 	}
-	if key == "decryption" && path == prefix+".settings.decryption" {
+	if key == "decryption" && path == cur.Field("settings").Field("decryption").String() {
 		return true
 	}
 	return false
-}
-
-func itoa(i int) string {
-	if i == 0 {
-		return "0"
-	}
-	var buf [20]byte
-	pos := len(buf)
-	for i > 0 {
-		pos--
-		buf[pos] = byte('0' + i%10)
-		i /= 10
-	}
-	return string(buf[pos:])
 }
 
 func fieldTitle(spec domain.FieldSpec) string {

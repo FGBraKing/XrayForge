@@ -1,0 +1,166 @@
+package domain
+
+import (
+	"strconv"
+	"strings"
+	"time"
+
+	"XrayForge/internal/jsonx"
+)
+
+// ValueKind 是通用值类型的合法形态。
+type ValueKind uint8
+
+const (
+	KindString ValueKind = iota
+	KindNumber
+	KindArray
+)
+
+// PortList 保存原始 JSON 值与解析后的端口区间视图。
+// 合法形态：整数、"80"、"80-90"、逗号分隔的上述项；不接受 JSON 数组（common.go:246-278）。
+type PortList struct {
+	Raw    jsonx.Value
+	Ranges []PortRange
+}
+
+type PortRange struct {
+	From int
+	To   int
+}
+
+func ParsePortList(v jsonx.Value) (PortList, error) {
+	p := PortList{Raw: v}
+	switch x := v.(type) {
+	case *jsonx.Number:
+		n, err := parsePortNumber(x.Raw)
+		if err != nil {
+			return p, err
+		}
+		p.Ranges = append(p.Ranges, PortRange{From: n, To: n})
+	case *jsonx.String:
+		for _, part := range strings.Split(x.Decoded, ",") {
+			part = strings.TrimSpace(part)
+			if part == "" {
+				continue
+			}
+			if strings.Contains(part, "-") {
+				bounds := strings.SplitN(part, "-", 2)
+				from, err1 := parsePortNumber(strings.TrimSpace(bounds[0]))
+				to, err2 := parsePortNumber(strings.TrimSpace(bounds[1]))
+				if err1 != nil || err2 != nil || from > to {
+					return p, &ValueError{Field: "port", Reason: "无效端口区间 " + part}
+				}
+				p.Ranges = append(p.Ranges, PortRange{From: from, To: to})
+				continue
+			}
+			n, err := parsePortNumber(part)
+			if err != nil {
+				return p, err
+			}
+			p.Ranges = append(p.Ranges, PortRange{From: n, To: n})
+		}
+	default:
+		return p, &ValueError{Field: "port", Reason: "应为端口数字或逗号分隔的端口/区间字符串"}
+	}
+	return p, nil
+}
+
+func parsePortNumber(s string) (int, error) {
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 1 || n > 65535 {
+		return 0, &ValueError{Field: "port", Reason: "端口必须是 1..65535 的整数：" + s}
+	}
+	return n, nil
+}
+
+// StringList 接受字符串数组或逗号分隔字符串；Raw 保留原始形态。
+type StringList struct {
+	Raw    jsonx.Value
+	Values []string
+}
+
+func ParseStringList(v jsonx.Value) (StringList, error) {
+	l := StringList{Raw: v}
+	switch x := v.(type) {
+	case *jsonx.String:
+		l.Values = strings.Split(x.Decoded, ",")
+	case *jsonx.Array:
+		for _, item := range x.Items {
+			s, ok := item.(*jsonx.String)
+			if !ok {
+				return l, &ValueError{Field: "stringList", Reason: "数组元素必须是字符串"}
+			}
+			l.Values = append(l.Values, s.Decoded)
+		}
+	default:
+		return l, &ValueError{Field: "stringList", Reason: "应为字符串或字符串数组"}
+	}
+	return l, nil
+}
+
+// NetworkList 与 StringList 形态相同，元素仅允许 tcp/udp/unix（大小写不敏感）。
+type NetworkList struct {
+	Raw      jsonx.Value
+	Networks []string
+}
+
+func ParseNetworkList(v jsonx.Value) (NetworkList, error) {
+	l := NetworkList{Raw: v}
+	parsed, err := ParseStringList(v)
+	if err != nil {
+		return l, err
+	}
+	for _, value := range parsed.Values {
+		switch strings.ToLower(strings.TrimSpace(value)) {
+		case "tcp", "udp", "unix":
+			l.Networks = append(l.Networks, strings.ToLower(strings.TrimSpace(value)))
+		default:
+			return l, &ValueError{Field: "network", Reason: "未知网络 " + value}
+		}
+	}
+	return l, nil
+}
+
+// Duration 只接受 Go duration 字符串（duration.go:17-34）。
+type Duration struct {
+	Raw jsonx.Value
+	D   time.Duration
+}
+
+func ParseDuration(v jsonx.Value) (Duration, error) {
+	d := Duration{Raw: v}
+	s, ok := v.(*jsonx.String)
+	if !ok {
+		return d, &ValueError{Field: "duration", Reason: "应为带单位的时长字符串，如 30s"}
+	}
+	parsed, err := time.ParseDuration(s.Decoded)
+	if err != nil {
+		return d, &ValueError{Field: "duration", Reason: err.Error()}
+	}
+	d.D = parsed
+	return d, nil
+}
+
+// Address 只接受字符串；不提前对 IP/域名/Unix socket 做形态假设。
+type Address struct {
+	Raw     jsonx.Value
+	Address string
+}
+
+func ParseAddress(v jsonx.Value) (Address, error) {
+	a := Address{Raw: v}
+	s, ok := v.(*jsonx.String)
+	if !ok {
+		return a, &ValueError{Field: "address", Reason: "地址必须是字符串"}
+	}
+	a.Address = s.Decoded
+	return a, nil
+}
+
+type ValueError struct {
+	Field  string
+	Reason string
+}
+
+func (e *ValueError) Error() string { return e.Field + ": " + e.Reason }

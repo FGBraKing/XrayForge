@@ -20,12 +20,13 @@
 | OQ-6 | 是否需要记录 `reference/` 的上游提交号 | 决策 | 不需要核实 git 历史；改为记录版本与获取日期 | [reference.md](./reference.md) §1.1 |
 | OQ-7 | Charm 系依赖的具体版本 | 评估 | 2026-12-07 已在 `go.mod` 精确锁定：bubbletea/v2 v2.2.0、bubbles/v2 v2.2.2、lipgloss/v2 v2.1.1、huh/v2 v2.0.3、go-cmp v0.7.0；间接依赖由 `go.sum` 锁定。已按 v2 API 验证 `View() tea.View`、`KeyPressMsg`、`tea.Quit` | [architecture.md](./architecture.md) §1.1 |
 | OQ-13 | 是否支持 Windows | 决策 | 首版不支持（目标平台 macOS / Linux；假 `xray` 测试脚本为 shell） | [design/xray-integration.md](./design/xray-integration.md) §7 |
+| OQ-8 | 注释保留成本过高时是否降级 | 评估 | 2026-12-07 M2 结论：**不降级**。已保留段前/行尾/数组元素间/容器闭合前注释；96 个可解析官方样本和手工边界样本往返值树等价。空行仍不保证、注释写回采用规范化缩进，作为已知限制由 OQ-18⑧ 跟踪 | [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md) |
+| OQ-17 | 界面测试工具用什么 | 决策 | 2026-12-07 选定方案 A：直接驱动 `App.Update(tea.Msg)` / `App.View()`，标准 `testing` 断言；暂不引入 golden 依赖。已覆盖导航、草稿、还原、跳转、三选一、缩放。真实终端冒烟仍用伪终端人工/脚本走查。结论同步 [test.md](./test.md)、[architecture.md](./architecture.md) §1.1、[design/tui.md](./design/tui.md) §8 | [design/tui.md](./design/tui.md) §8 |
 
 ## 2. 开放
 
 | ID | 问题 | 类型 | 下一步 / 触发条件 | 详细出处 |
 |---|---|---|---|---|
-| OQ-8 | 注释保留成本过高时是否降级 | 评估 | 触发条件：M2 评估。若降级必须先提 ADR 修订 [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)，不得在实现中静默降级 | [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md) |
 | OQ-9 | `certificateFile` 是否在 Build 阶段读取 | 实测 | 2026-12-07 M0.5 已提前实测确认：会。真实 `xray run -test` 校验含 `certificateFile: /etc/ssl/private/fullchain.cer` 的官方示例时，在 TLS Build 阶段因文件不存在失败，输出 `failed to parse certificate … no such file or directory`；现有 `certificate` 关键词已将其归为 `xray.env_missing`。M4 仍需补自动化回归用例并更新 [xray-integration.md](./design/xray-integration.md) §5 的「未实测」表述 | [design/xray-integration.md](./design/xray-integration.md) §5 |
 | OQ-10 | 是否实施 `tools/specgen` | 评估 | M1 评估后决定；不实施不影响其他设计 | [ADR-0007](./adr/0007-specgen-dev-tool.md) |
 | OQ-11 | 是否需要「显式写 `null`」的表单入口 | 核实 | 取决于是否存在「必须显式写 `null` 才有意义」的字段；当前倾向不提供入口，只保留导入的 `null` | [design/serialization.md](./design/serialization.md) §9、[design/tui.md](./design/tui.md) §4.4 |
@@ -33,8 +34,7 @@
 | OQ-14 | 诊断日志轮转参数（3 份 × 1 MB）是否合适 | 评估 | 低优先；M6 走查后确认 | [architecture.md](./architecture.md) §7.4 |
 | OQ-15 | 回收站保留策略（最近 50 份 / 90 天）是否合适 | 评估 | 低优先；M5 走查后确认 | [design/storage.md](./design/storage.md) §3.3 |
 | OQ-16 | 导出覆盖时 `.bak` 只保留一份是否够用 | 评估 | 低优先；M5 走查后确认 | [design/storage.md](./design/storage.md) §3.1 |
-| OQ-17 | 界面测试工具用什么 | 决策 | 2026-12-07 选定方案 A：直接驱动 `App.Update(tea.Msg)` / `App.View()`，标准 `testing` 断言；暂不引入 golden 依赖。已覆盖导航、草稿、还原、跳转、三选一、缩放。真实终端冒烟仍用伪终端人工/脚本走查。结论同步 [test.md](./test.md)、[architecture.md](./architecture.md) §1.1、[design/tui.md](./design/tui.md) §8 | [design/tui.md](./design/tui.md) §8 |
-| OQ-18 | M0.5 遗留实现债务何时清偿 | 评估 | 不阻塞 B3/B4 规范整理，B5~B9 按对应模块清偿：① `domain.ProtocolExists` 只是示例协议子集，M1 必须以 26.11.9 loader 全量清单替换；② 引用校验目前仅扫描未建模的 `routing.rules[].inboundTag/outboundTag` 原始值，balancer/selector 等待 routing 正式建模（B6）；③ 入站快照使用「条目指针 + 值树」，列表 J/K 排序后需迁移键（B9）；④ `port` 表单仅接受整数，PortList 的字符串/区间/数组形态待通用值类型（B5）；⑤ `users/clients` 只读透传，协议表单在 B9 完善；⑥ 原生校验版本探测尚未接入设置页（B8/B9）；⑦ 当前无配置文件列表/导入对话框，启动参数导入仅为切片入口（B8/B9）；⑧ `jsonx` 注释保留了段前/行尾位置，但空行不保证、数组元素间注释挂在元素上，M2 全量样本需继续验证 | [roadmap.md](./roadmap.md) M0.5 结论 |
+| OQ-18 | M0.5 遗留实现债务何时清偿 | 评估 | 剩余项按模块清偿：② 引用校验目前仅扫描 `routing.rules[].inboundTag/outboundTag` 原始值，balancer/selector 等待 B6；③ 入站快照使用「条目指针 + 值树」，列表 J/K 排序后需迁移键（B9）；④ PortList 等解析视图已在 B5 落地，但 `port` 表单仍只接受整数，B9 接入；⑤ `users/clients` 只读透传，协议表单在 B9 完善；⑥ 原生校验版本探测尚未接入设置页（B8/B9）；⑦ 当前无配置文件列表/导入对话框，启动参数导入仅为切片入口（B8/B9）；⑧ B5 已验证官方与手工样本的注释往返，剩余限制是空行不保证、写回缩进规范化，若用户反馈再评估 | [roadmap.md](./roadmap.md) M0.5 结论 |
 
 ## 3. 维护规则
 

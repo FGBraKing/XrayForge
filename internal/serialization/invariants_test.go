@@ -1,0 +1,136 @@
+package serialization
+
+import (
+	"testing"
+
+	"XrayForge/internal/domain"
+	"XrayForge/internal/jsonx"
+)
+
+func TestInvariantUnsetKeysNotWrittenAndNullPreserved(t *testing.T) {
+	cfg := &domain.Config{Inbounds: []*domain.Inbound{{Protocol: "socks"}}}
+	cfg.Inbounds[0].Tag.SetNull()
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	obj := out.(*jsonx.Object)
+	inbound := obj.Keys[0].Value.(*jsonx.Array).Items[0].(*jsonx.Object)
+	if findKey(inbound, "listen") != nil || findKey(inbound, "port") != nil || findKey(inbound, "settings") != nil {
+		t.Fatalf("unset 键不应写出: %s", jsonx.Stringify(inbound))
+	}
+	if k := findKey(inbound, "tag"); k == nil {
+		t.Fatal("显式 null 的 tag 应写出")
+	} else if _, ok := k.Value.(*jsonx.Null); !ok {
+		t.Fatalf("tag 应为 null，实际 %T", k.Value)
+	}
+}
+
+func TestInvariantExplicitNullForKnownObjectPointers(t *testing.T) {
+	src := `{"log":null,"routing":null,"dns":null,"policy":null,"outbounds":[]}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("显式 null 丢失\n--- 原始 ---\n%s\n--- 写出 ---\n%s", jsonx.Stringify(v), jsonx.Stringify(out))
+	}
+}
+
+func TestInvariantManualBoundarySamples(t *testing.T) {
+	samples := []string{
+		// 未知协议与未展开 settings 必须原样保留。
+		`{"inbounds":[{"protocol":"future-protocol","settings":{"deep":[{"a":[1,2]}]}}],"outbounds":[{"protocol":"dns","settings":{}}]}`,
+		// 已移除段仍作为未知顶层段保留，由校验层报错。
+		`{"transport":{"kcpSettings":{}},"reverse":{},"outbounds":[]}`,
+		// 空数组、空对象、深层嵌套与字符串转义。
+		`{"inbounds":[],"outbounds":[],"routing":{"rules":[],"balancers":[]},"future":{"empty":[],"object":{},"deep":[[[{"text":"中 \\/ \\\" \\\\ \n"}]]]}}`,
+		// 已知原始嵌套字段中的数字、转义与注释。
+		"{\"inbounds\":[{\"protocol\":\"vless\",\"port\":443,\"settings\":{\"decryption\":\"none\"},\"streamSettings\":{\"tlsSettings\":{\"certificates\":[{\"certificate\":[\"-----BEGIN\\\\n...\"]}]}}}],\"outbounds\":[]}",
+	}
+	for i, src := range samples {
+		v := parseSrc(t, src)
+		cfg, err := Decode(v)
+		if err != nil {
+			t.Fatalf("sample %d decode: %v", i, err)
+		}
+		out, err := Encode(cfg)
+		if err != nil {
+			t.Fatalf("sample %d encode: %v", i, err)
+		}
+		if !jsonx.Equal(v, out) {
+			t.Fatalf("sample %d 往返不等价\n--- 原始 ---\n%s\n--- 写出 ---\n%s", i, jsonx.Stringify(v), jsonx.Stringify(out))
+		}
+	}
+}
+
+func TestInvariantArrayOrderAndUnknownExtra(t *testing.T) {
+	src := `{"inbounds":[{"protocol":"socks","tag":"b"},{"protocol":"http","tag":"a"}],"outbounds":[],"future":{"z":1,"a":2}}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := Encode(cfg)
+	obj := out.(*jsonx.Object)
+	inbounds := findKey(obj, "inbounds").Value.(*jsonx.Array)
+	if len(inbounds.Items) != 2 {
+		t.Fatal("数组元素丢失")
+	}
+	first := inbounds.Items[0].(*jsonx.Object)
+	if got := findKey(first, "tag").Value.(*jsonx.String).Decoded; got != "b" {
+		t.Fatalf("数组顺序变化: %s", got)
+	}
+	future := findKey(obj, "future")
+	if future == nil || !jsonx.Equal(future.Value, findKey(v.(*jsonx.Object), "future").Value) {
+		t.Fatal("未知段未原样保留")
+	}
+}
+
+func TestInvariantInvalidRawSurvives(t *testing.T) {
+	src := `{"inbounds":{"not":"an array"},"outbounds":[]}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, ok := cfg.Raw("inbounds")
+	if !ok || !raw.Invalid {
+		t.Fatalf("无效值未标记: %#v", cfg.Extra)
+	}
+	out, _ := Encode(cfg)
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("无效值未原样保留: %s", jsonx.Stringify(out))
+	}
+}
+
+func TestInvariantSpecCoversAllRegisteredStructs(t *testing.T) {
+	// MustRegister 在 init 阶段已完成双向校验；这里额外断言关键表存在且字段只读副本可用。
+	specs := []*domain.TypeSpec{
+		domain.ConfigSpec, domain.InboundSpec, domain.OutboundSpec,
+		domain.VLESSInboundSpec, domain.VLESSOutboundSpec,
+		domain.VMessInboundSpec, domain.VMessOutboundSpec,
+		domain.ShadowsocksInboundSpec, domain.ShadowsocksOutboundSpec,
+		domain.StreamSettingsSpec, domain.SniffingSpec,
+		domain.LogSpec, domain.APISpec, domain.PolicySpec, domain.DNSSpec, domain.RoutingSpec,
+	}
+	for _, spec := range specs {
+		if spec == nil || len(spec.Fields()) == 0 {
+			t.Errorf("声明表为空: %v", spec)
+		}
+	}
+}
+
+func parseSrc(t *testing.T, src string) jsonx.Value {
+	t.Helper()
+	v, err := jsonx.Parse([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}

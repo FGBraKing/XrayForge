@@ -503,6 +503,10 @@ func encodeKnownField(name string, fv reflect.Value, field domain.FieldSpec, met
 		return k, true, nil
 	case reflect.Pointer:
 		if fv.IsNil() {
+			if _, ok := meta.OriginalValue.(*jsonx.Null); ok {
+				k.Value = &jsonx.Null{}
+				return k, true, nil
+			}
 			return k, false, nil
 		}
 		if settings, ok := fv.Interface().(*domain.InboundSettings); ok {

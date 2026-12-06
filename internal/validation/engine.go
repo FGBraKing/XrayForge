@@ -3,6 +3,7 @@ package validation
 import (
 	"context"
 	"sort"
+	"strconv"
 	"strings"
 
 	"XrayForge/internal/domain"
@@ -42,7 +43,7 @@ func (e *Engine) ValidateLocal(cfg *domain.Config) []Issue {
 
 func structural(cfg *domain.Config) []Issue {
 	var issues []Issue
-	root := &Cursor{}
+	root := &domain.Cursor{}
 	for _, raw := range cfg.Extra {
 		if is, ok := duplicateIssue(raw, "$."+raw.Key); ok {
 			issues = append(issues, is)
@@ -156,14 +157,16 @@ func duplicateIssue(raw domain.RawField, path string) (Issue, bool) {
 
 func fieldRules(cfg *domain.Config) []Issue {
 	var issues []Issue
+	root := &domain.Cursor{}
 	for i, in := range cfg.Inbounds {
 		if in.Protocol == "" {
 			continue
 		}
+		cur := root.Field("inbounds").Index(i)
 		if in.Settings == nil && domain.KnownInboundProtocol(in.Protocol) {
 			issues = append(issues, Issue{
 				Severity: SeverityError, Code: "field.required",
-				Path: "$.inbounds[" + itoa(i) + "].settings", Source: SourceField,
+				Path: cur.Field("settings").String(), Source: SourceField,
 				Message: "缺少 settings", Suggestion: "填写协议设置；不需要时写入空对象 {}",
 			})
 		}
@@ -172,7 +175,7 @@ func fieldRules(cfg *domain.Config) []Issue {
 			if !set || dec == "" {
 				issues = append(issues, Issue{
 					Severity: SeverityError, Code: "field.required",
-					Path: "$.inbounds[" + itoa(i) + "].settings.decryption", Source: SourceField,
+					Path: cur.Field("settings").Field("decryption").String(), Source: SourceField,
 					Message: "VLESS 入站需要显式填写 decryption", Suggestion: "通常填写 none",
 				})
 			}
@@ -183,6 +186,7 @@ func fieldRules(cfg *domain.Config) []Issue {
 
 func semanticRules(cfg *domain.Config) []Issue {
 	var issues []Issue
+	root := &domain.Cursor{}
 	seen := map[string]int{}
 	for i, in := range cfg.Inbounds {
 		tag, _ := in.Tag.Value()
@@ -192,8 +196,8 @@ func semanticRules(cfg *domain.Config) []Issue {
 		if first, ok := seen["in:"+tag]; ok {
 			issues = append(issues, Issue{
 				Severity: SeverityError, Code: "semantic.duplicate_tag",
-				Path: "$.inbounds[" + itoa(i) + "].tag", Source: SourceSemantic,
-				Message: "入站标签 " + tag + " 与 inbounds[" + itoa(first) + "] 重复",
+				Path: root.Field("inbounds").Index(i).Field("tag").String(), Source: SourceSemantic,
+				Message: "入站标签 " + tag + " 与 inbounds[" + strconv.Itoa(first) + "] 重复",
 			})
 		} else {
 			seen["in:"+tag] = i
@@ -208,8 +212,8 @@ func semanticRules(cfg *domain.Config) []Issue {
 		if first, ok := seen["out:"+tag]; ok {
 			issues = append(issues, Issue{
 				Severity: SeverityError, Code: "semantic.duplicate_tag",
-				Path: "$.outbounds[" + itoa(i) + "].tag", Source: SourceSemantic,
-				Message: "出站标签 " + tag + " 与 outbounds[" + itoa(first) + "] 重复",
+				Path: root.Field("outbounds").Index(i).Field("tag").String(), Source: SourceSemantic,
+				Message: "出站标签 " + tag + " 与 outbounds[" + strconv.Itoa(first) + "] 重复",
 			})
 		} else {
 			seen["out:"+tag] = i
@@ -252,9 +256,10 @@ func collectRoutingRefs(value jsonx.Value, inboundTags, outboundTags map[string]
 }
 
 func referenceIssue(code string, ruleIndex int, field, tag string) Issue {
+	path := (&domain.Cursor{}).Field("routing").Field("rules").Index(ruleIndex).Field(field).String()
 	return Issue{
 		Severity: SeverityError, Code: code,
-		Path:   "$.routing.rules[" + itoa(ruleIndex) + "]." + field,
+		Path:   path,
 		Source: SourceReference, Message: "引用的标签不存在：" + tag,
 		Suggestion: "检查标签拼写，或先创建对应标签的入站/出站",
 	}
@@ -315,7 +320,7 @@ func nativeIssue(cfg *domain.Config, result NativeResult) []Issue {
 	}
 	message := redact(cfg, result.Message)
 	if strings.TrimSpace(message) == "" {
-		message = "原生校验未通过（退出码 " + itoa(result.ExitCode) + "）"
+		message = "原生校验未通过（退出码 " + strconv.Itoa(result.ExitCode) + "）"
 	}
 	return []Issue{{
 		Severity: severity, Code: code, Path: "$", Source: SourceXray,
