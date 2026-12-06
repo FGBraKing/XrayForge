@@ -42,9 +42,9 @@ func inboundInfo(name string) (ProtocolInfo, bool) {
 	case "tunnel":
 		info.SettingsGo, info.Source, info.Supported = "DokodemoConfig", "infra/conf/xray.go:29", true
 	case "vmess":
-		info.SettingsGo, info.Source = "VMessInboundConfig", "infra/conf/xray.go:36"
+		info.SettingsGo, info.Source, info.Supported = "VMessInboundConfig", "infra/conf/xray.go:36", true
 	case "shadowsocks":
-		info.SettingsGo, info.Source = "ShadowsocksServerConfig", "infra/conf/xray.go:32"
+		info.SettingsGo, info.Source, info.Supported = "ShadowsocksServerConfig", "infra/conf/xray.go:32", true
 	case "wireguard":
 		info.SettingsGo, info.Source = "WireGuardConfig", "infra/conf/xray.go:38"
 	case "hysteria":
@@ -79,9 +79,9 @@ func outboundInfo(name string) (ProtocolInfo, bool) {
 	case "trojan":
 		info.SettingsGo, info.Source, info.Supported = "TrojanClientConfig", "infra/conf/xray.go:55", true
 	case "vmess":
-		info.SettingsGo, info.Source = "VMessOutboundConfig", "infra/conf/xray.go:54"
+		info.SettingsGo, info.Source, info.Supported = "VMessOutboundConfig", "infra/conf/xray.go:54", true
 	case "shadowsocks":
-		info.SettingsGo, info.Source = "ShadowsocksClientConfig", "infra/conf/xray.go:51"
+		info.SettingsGo, info.Source, info.Supported = "ShadowsocksClientConfig", "infra/conf/xray.go:51", true
 	case "loopback":
 		info.SettingsGo, info.Source = "LoopbackConfig", "infra/conf/xray.go:47"
 	case "dns":

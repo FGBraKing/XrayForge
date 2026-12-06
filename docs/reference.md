@@ -36,6 +36,11 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 在注释掉最后一个字段后留下尾逗号，真实 Xray 26.11.9 也以 `invalid character '}' looking for beginning of object key string`
 拒绝。因此无损往返语料为 **96 个可解析样本 + 2 个上游无效语法样本**；后者用于语法错误测试，不计入往返通过数。
 
+语法可解析不等于配置可通过 Build：`Shadowsocks-TCP/client.jsonc` 使用 `settings.servers[]`，
+但 26.11.9 的 `ShadowsocksClientConfig` 只有顶层 `address/port/method/password`（`infra/conf/shadowsocks.go:180-187`），
+真实 `xray run -test` 以 `cannot unmarshal string into ... servers.0.port` 拒绝。
+这类样本仍可用于「无损往返」，但不能作为协议正例或语义合法依据；协议正例以源码结构和手工构造为准。
+
 结论：
 
 - 往返样本必须按 `*.jsonc` 收集，不能按 `config.json` 收集。

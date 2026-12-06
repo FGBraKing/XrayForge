@@ -65,8 +65,11 @@ func TestRoundTripPreservesCommentsAndOrder(t *testing.T) {
 	if len(cfg.Outbounds) != 1 || cfg.Outbounds[0].Settings == nil || cfg.Outbounds[0].Settings.Raw == nil {
 		t.Fatal("freedom settings 应透传")
 	}
-	if len(cfg.Extra) != 3 { // loglevel、routing、reverse
-		t.Errorf("顶层 extra = %d, want 3", len(cfg.Extra))
+	if len(cfg.Extra) != 2 { // loglevel、reverse；routing 已建模
+		t.Errorf("顶层 extra = %d, want 2", len(cfg.Extra))
+	}
+	if cfg.Routing == nil {
+		t.Error("routing 未解码")
 	}
 }
 

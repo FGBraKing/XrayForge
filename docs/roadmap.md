@@ -18,7 +18,7 @@
 
 ## 2. 当前状态
 
-M0、M0.5 已完成（2026-12-07）：工程骨架、JSONC 有序值树、声明表编解码、四级校验、xray 子进程、最小存储、会话与切片 TUI 均已落地；96 个 Xray 可解析的官方 `.jsonc` 样本经 `parse → decode → encode → parse` 值树等价（另 2 个上游尾逗号样本被 Xray 同样拒绝，不计入），真实 xray 26.11.9 原生校验与伪终端交互通过。M1 进行中，其余里程碑未开始。技术栈见 [ADR-0001](./adr/0001-go-bubbletea-stack.md)。
+M0、M0.5 已完成（2026-12-07）：工程骨架、JSONC 有序值树、声明表编解码、四级校验、xray 子进程、最小存储、会话与切片 TUI 均已落地；96 个 Xray 可解析的官方 `.jsonc` 样本经 `parse → decode → encode → parse` 值树等价（另 2 个上游尾逗号样本被 Xray 同样拒绝，不计入），真实 xray 26.11.9 原生校验与伪终端交互通过。M1 主体（B3/B4）完成：P0 协议与段顶层声明、通用类型/枚举/标签/凭据清单已核实，嵌套子结构的剩余核实项已在 config-spec §3 登记并随 M2/M3 关闭。M2 进行中，其余里程碑未开始。技术栈见 [ADR-0001](./adr/0001-go-bubbletea-stack.md)。
 
 ## 3. 前置条件
 
@@ -70,7 +70,7 @@ M0、M0.5 已完成（2026-12-07）：工程骨架、JSONC 有序值树、声明
 
 ### M1 · 规范整理
 
-范围：[design/config-spec.md](./design/config-spec.md) §3 的 M1-1 ~ M1-15。
+范围：[design/config-spec.md](./design/config-spec.md) §3 的 M1-1 ~ M1-12、M1-14、M1-15；M1-13 为实测项，随 M4 完成（已提前实测）。
 
 交付物：各协议与段的字段定义，带 `Source` 与 `Verified`；每个协议至少一个正例样本。
 

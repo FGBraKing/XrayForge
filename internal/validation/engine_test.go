@@ -130,6 +130,17 @@ func TestReferenceUnknownTagsInRawRouting(t *testing.T) {
 	}
 }
 
+func TestRedactTransparentProtocolAndRealitySecrets(t *testing.T) {
+	cfg := decodeCfg(t, `{"inbounds":[{"protocol":"wireguard","settings":{"privateKey":"abcdefghijk-secret","peers":[{"presharedKey":"psk-value"}]},
+	  "streamSettings":{"security":"reality","realitySettings":{"privateKey":"reality-private-secret","shortId":"0123456789abcdef"}}}],"outbounds":[]}`)
+	out := Redact(cfg, `privateKey=abcdefghijk-secret psk-value reality-private-secret 0123456789abcdef`)
+	for _, secret := range []string{"abcdefghijk-secret", "psk-value", "reality-private-secret", "0123456789abcdef"} {
+		if contains(out, secret) {
+			t.Errorf("敏感值 %q 未脱敏: %s", secret, out)
+		}
+	}
+}
+
 func TestRedactSecretValueAndKey(t *testing.T) {
 	cfg := decodeCfg(t, `{"inbounds":[{"protocol":"vless","settings":{"decryption":"none","users":[{"id":"12345678-abcd"}]}}],"outbounds":[]}`)
 	text := `user 12345678-abcd rejected; config {"password":"supersecret"}`

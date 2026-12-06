@@ -274,6 +274,10 @@ func decodeSettings(v jsonx.Value, fv reflect.Value, protocol string) error {
 			target, spec, field = &domain.TrojanInboundSettings{}, domain.TrojanInboundSpec, "Trojan"
 		case "dokodemo-door", "tunnel":
 			target, spec, field = &domain.DokodemoSettings{}, domain.DokodemoSpec, "Dokodemo"
+		case "vmess":
+			target, spec, field = &domain.VMessInboundSettings{}, domain.VMessInboundSpec, "VMess"
+		case "shadowsocks":
+			target, spec, field = &domain.ShadowsocksInboundSettings{}, domain.ShadowsocksInboundSpec, "Shadowsocks"
 		}
 	} else {
 		switch protocol {
@@ -283,6 +287,12 @@ func decodeSettings(v jsonx.Value, fv reflect.Value, protocol string) error {
 			target, spec, field = &domain.HTTPOutboundSettings{}, domain.HTTPOutboundSpec, "HTTP"
 		case "trojan":
 			target, spec, field = &domain.TrojanOutboundSettings{}, domain.TrojanOutboundSpec, "Trojan"
+		case "vless":
+			target, spec, field = &domain.VLESSOutboundSettings{}, domain.VLESSOutboundSpec, "VLESS"
+		case "vmess":
+			target, spec, field = &domain.VMessOutboundSettings{}, domain.VMessOutboundSpec, "VMess"
+		case "shadowsocks":
+			target, spec, field = &domain.ShadowsocksOutboundSettings{}, domain.ShadowsocksOutboundSpec, "Shadowsocks"
 		case "freedom", "direct":
 			target, spec, field = &domain.FreedomSettings{}, domain.FreedomSpec, "Freedom"
 		case "blackhole", "block":

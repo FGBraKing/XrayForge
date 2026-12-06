@@ -8,6 +8,14 @@
 
 ## 未发布
 
+### M1 其余规范（B4）
+
+- 补齐 vmess / shadowsocks 入站与出站顶层声明，P0 协议无需降级；新增对应正例。
+- 建立 log/api/policy/dns/routing 顶层声明表；定位 policy levels、DNS servers、routing rules/balancers 的结构与必填条件。
+- 确认 `expectedIPs` 优先于 `expectIPs`、routing 规则必须有目标、balancer tag/selector 必填、数字字段只接受整数。
+- 凭据脱敏扩展到任意透传 settings、TLS/REALITY 与 `privateKey/shortId/mldsa65Seed/psk` 等键。
+- 记录上游示例与 26.11.9 的差异：Shadowsocks `servers[]`、VMess `vnext` 旧形态无法通过当前 Build，正例改为按源码手工构造。
+
 ### M1 核心链路规范（B3）
 
 - 按 26.11.9 源码核实并登记 socks/mixed、http、vless、trojan、dokodemo/tunnel 入站与 socks/http/vless/trojan/freedom/direct/blackhole/block 出站的顶层 settings 字段、Source、必填/枚举/敏感标记。

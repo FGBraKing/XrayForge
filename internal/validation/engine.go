@@ -222,37 +222,33 @@ func referenceRules(cfg *domain.Config) []Issue {
 	var issues []Issue
 	inboundTags := tagSet(cfg.InboundTags())
 	outboundTags := tagSet(cfg.OutboundTags())
-	for _, raw := range cfg.Extra {
-		if !strings.EqualFold(raw.Key, "routing") {
-			continue
-		}
-		obj, ok := raw.Value.(*jsonx.Object)
+	if cfg.Routing != nil {
+		collectRoutingRefs(cfg.Routing.Rules, inboundTags, outboundTags, &issues)
+	}
+	return issues
+}
+
+func collectRoutingRefs(value jsonx.Value, inboundTags, outboundTags map[string]bool, issues *[]Issue) {
+	arr, ok := value.(*jsonx.Array)
+	if !ok {
+		return
+	}
+	for i, item := range arr.Items {
+		rule, ok := item.(*jsonx.Object)
 		if !ok {
 			continue
 		}
-		rules := objectValue(obj, "rules")
-		arr, ok := rules.(*jsonx.Array)
-		if !ok {
-			continue
+		for _, tag := range stringArrayField(rule, "inboundTag") {
+			if _, exists := inboundTags[tag]; !exists {
+				*issues = append(*issues, referenceIssue("reference.unknown_inbound_tag", i, "inboundTag", tag))
+			}
 		}
-		for i, item := range arr.Items {
-			rule, ok := item.(*jsonx.Object)
-			if !ok {
-				continue
-			}
-			for _, tag := range stringArrayField(rule, "inboundTag") {
-				if _, exists := inboundTags[tag]; !exists {
-					issues = append(issues, referenceIssue("reference.unknown_inbound_tag", i, "inboundTag", tag))
-				}
-			}
-			for _, tag := range stringArrayField(rule, "outboundTag") {
-				if _, exists := outboundTags[tag]; !exists {
-					issues = append(issues, referenceIssue("reference.unknown_outbound_tag", i, "outboundTag", tag))
-				}
+		for _, tag := range stringArrayField(rule, "outboundTag") {
+			if _, exists := outboundTags[tag]; !exists {
+				*issues = append(*issues, referenceIssue("reference.unknown_outbound_tag", i, "outboundTag", tag))
 			}
 		}
 	}
-	return issues
 }
 
 func referenceIssue(code string, ruleIndex int, field, tag string) Issue {

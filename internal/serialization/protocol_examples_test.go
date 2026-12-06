@@ -64,6 +64,7 @@ func TestProtocolPositiveExamples(t *testing.T) {
 		"inbound:dokodemo-door", "inbound:mixed", "inbound:tunnel",
 		"outbound:freedom", "outbound:direct", "outbound:blackhole", "outbound:block",
 		"outbound:socks", "outbound:http", "outbound:vless", "outbound:trojan",
+		"inbound:vmess", "outbound:vmess", "inbound:shadowsocks", "outbound:shadowsocks",
 	}
 	for _, id := range required {
 		if !seen[id] {

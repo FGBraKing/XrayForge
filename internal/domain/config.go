@@ -10,8 +10,13 @@ import (
 // Config 是顶层配置。未建模的段进 Base.Extra 原样保留。
 type Config struct {
 	Base
+	Log       *LogConfig
+	API       *APIConfig
 	Inbounds  []*Inbound
 	Outbounds []*Outbound
+	Routing   *RoutingConfig
+	DNS       *DNSConfig
+	Policy    *PolicyConfig
 }
 
 type Inbound struct {
@@ -39,22 +44,27 @@ type Outbound struct {
 // InboundSettings 按协议分派；Raw 始终保留完整 settings 值，强类型子结构只覆盖已整理协议。
 type InboundSettings struct {
 	Base
-	VLESS    *VLESSInboundSettings
-	Socks    *SocksInboundSettings
-	HTTP     *HTTPInboundSettings
-	Trojan   *TrojanInboundSettings
-	Dokodemo *DokodemoSettings
-	Raw      jsonx.Value
+	VLESS       *VLESSInboundSettings
+	Socks       *SocksInboundSettings
+	HTTP        *HTTPInboundSettings
+	Trojan      *TrojanInboundSettings
+	Dokodemo    *DokodemoSettings
+	VMess       *VMessInboundSettings
+	Shadowsocks *ShadowsocksInboundSettings
+	Raw         jsonx.Value
 }
 
 type OutboundSettings struct {
 	Base
-	Socks     *SocksOutboundSettings
-	HTTP      *HTTPOutboundSettings
-	Trojan    *TrojanOutboundSettings
-	Freedom   *FreedomSettings
-	Blackhole *BlackholeSettings
-	Raw       jsonx.Value
+	Socks       *SocksOutboundSettings
+	HTTP        *HTTPOutboundSettings
+	Trojan      *TrojanOutboundSettings
+	VLESS       *VLESSOutboundSettings
+	VMess       *VMessOutboundSettings
+	Shadowsocks *ShadowsocksOutboundSettings
+	Freedom     *FreedomSettings
+	Blackhole   *BlackholeSettings
+	Raw         jsonx.Value
 }
 
 type VLESSInboundSettings struct {
@@ -113,8 +123,13 @@ var (
 
 func init() {
 	ConfigSpec = MustRegister[Config]("Config", []FieldSpec{
+		{Name: "log", GoName: "Log", Shape: ShapeObject, Source: "infra/conf/xray.go:454；字段见 log.go:18-24", Verified: true},
+		{Name: "api", GoName: "API", Shape: ShapeObject, Source: "infra/conf/api.go:16-20", Verified: true},
 		{Name: "inbounds", GoName: "Inbounds", Shape: ShapeArray, Source: "infra/conf/xray.go", Verified: true},
 		{Name: "outbounds", GoName: "Outbounds", Shape: ShapeArray, Source: "infra/conf/xray.go", Verified: true},
+		{Name: "routing", GoName: "Routing", Shape: ShapeObject, Source: "infra/conf/router.go:71-76", Verified: true},
+		{Name: "dns", GoName: "DNS", Shape: ShapeObject, Source: "infra/conf/dns.go:164-178", Verified: true},
+		{Name: "policy", GoName: "Policy", Shape: ShapeObject, Source: "infra/conf/policy.go:73-76", Verified: true},
 	})
 	InboundSpec = MustRegister[Inbound]("Inbound", []FieldSpec{
 		{Name: "listen", GoName: "Listen", Shape: ShapeScalar, Source: "infra/conf/xray.go", Verified: true},
@@ -140,12 +155,17 @@ func init() {
 		{Name: "http", GoName: "HTTP", Shape: ShapeObject},
 		{Name: "trojan", GoName: "Trojan", Shape: ShapeObject},
 		{Name: "dokodemo", GoName: "Dokodemo", Shape: ShapeObject},
+		{Name: "vmess", GoName: "VMess", Shape: ShapeObject},
+		{Name: "shadowsocks", GoName: "Shadowsocks", Shape: ShapeObject},
 		{Name: "raw", GoName: "Raw", Shape: ShapeRaw},
 	})
 	OutboundSettingsSpec = MustRegister[OutboundSettings]("OutboundSettings", []FieldSpec{
 		{Name: "socks", GoName: "Socks", Shape: ShapeObject},
 		{Name: "http", GoName: "HTTP", Shape: ShapeObject},
 		{Name: "trojan", GoName: "Trojan", Shape: ShapeObject},
+		{Name: "vless", GoName: "VLESS", Shape: ShapeObject},
+		{Name: "vmess", GoName: "VMess", Shape: ShapeObject},
+		{Name: "shadowsocks", GoName: "Shadowsocks", Shape: ShapeObject},
 		{Name: "freedom", GoName: "Freedom", Shape: ShapeObject},
 		{Name: "blackhole", GoName: "Blackhole", Shape: ShapeObject},
 		{Name: "raw", GoName: "Raw", Shape: ShapeRaw},
@@ -187,6 +207,7 @@ func init() {
 		{Name: "routeOnly", GoName: "RouteOnly", Shape: ShapeScalar, Source: "infra/conf/xray.go:69", Verified: true},
 	})
 	registerCoreSettings()
+	registerSegments()
 }
 
 func TransportNetworks() []string {

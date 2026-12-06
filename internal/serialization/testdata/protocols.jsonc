@@ -254,5 +254,67 @@
         "headers": {"X-Example": "1"}
       }
     }
+  },
+
+  {
+    "kind": "inbound",
+    "protocol": "vmess",
+    "source": "reference/Xray-examples/VMess-TCP/config_server.jsonc",
+    "value": {
+      "protocol": "vmess",
+      "port": 10086,
+      "settings": {
+        "clients": [
+          {
+            "id": "b831381d-6324-4d53-ad4f-8cda48b30811",
+            "level": 0,
+            "security": "auto"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "outbound",
+    "protocol": "vmess",
+    "source": "infra/conf/vmess.go:105-114 手工构造（官方旧 vnext 形态不被 26.11.9 接受）",
+    "value": {
+      "protocol": "vmess",
+      "settings": {
+        "address": "1.2.3.4",
+        "port": 10086,
+        "id": "b831381d-6324-4d53-ad4f-8cda48b30811",
+        "security": "auto",
+        "level": 0
+      }
+    }
+  },
+  {
+    "kind": "inbound",
+    "protocol": "shadowsocks",
+    "source": "reference/Xray-examples/Shadowsocks-TCP/server.jsonc",
+    "value": {
+      "protocol": "shadowsocks",
+      "port": 8388,
+      "settings": {
+        "method": "aes-128-gcm",
+        "password": "example-password",
+        "network": "tcp,udp"
+      }
+    }
+  },
+  {
+    "kind": "outbound",
+    "protocol": "shadowsocks",
+    "source": "infra/conf/shadowsocks.go:180-187 手工构造（官方 servers[] 示例不被 26.11.9 接受）",
+    "value": {
+      "protocol": "shadowsocks",
+      "settings": {
+        "address": "1.2.3.4",
+        "port": 8388,
+        "method": "chacha20-ietf-poly1305",
+        "password": "example-password"
+      }
+    }
   }
 ]

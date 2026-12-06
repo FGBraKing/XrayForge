@@ -8,7 +8,7 @@ import (
 	"XrayForge/internal/jsonx"
 )
 
-var secretKeyPattern = regexp.MustCompile(`(?i)("(?:id|password|privateKey|publicKey|shortId|seed|auth)"\s*:\s*")[^"]*(")`)
+var secretKeyPattern = regexp.MustCompile(`(?i)("(?:id|password|privateKey|publicKey|shortId|shortIds|seed|mldsa65Seed|psk|auth|apiKey|token)"\s*:\s*")[^"]*(")`)
 
 // Redact 对文本中的敏感值与常见凭据键做脱敏。
 func Redact(cfg *domain.Config, text string) string {
@@ -29,9 +29,18 @@ func redact(cfg *domain.Config, text string) string {
 func collectSecrets(cfg *domain.Config) []string {
 	var values []string
 	for _, in := range cfg.Inbounds {
-		if in.Settings != nil && in.Settings.VLESS != nil {
-			values = append(values, secretsInValue(in.Settings.VLESS.Users)...)
-			values = append(values, secretsInValue(in.Settings.VLESS.Clients)...)
+		if in.Settings != nil {
+			values = append(values, secretsInValue(in.Settings.Raw)...)
+		}
+		if in.Stream.IsSet() && !in.Stream.IsNull() {
+			stream, _ := in.Stream.Value()
+			values = append(values, secretsInValue(stream.TLSSettings)...)
+			values = append(values, secretsInValue(stream.REALITYSettings)...)
+		}
+	}
+	for _, out := range cfg.Outbounds {
+		if out.Settings != nil {
+			values = append(values, secretsInValue(out.Settings.Raw)...)
 		}
 	}
 	return values
@@ -59,7 +68,8 @@ func secretsInValue(v jsonx.Value) []string {
 
 func isSecretKey(name string) bool {
 	switch strings.ToLower(name) {
-	case "id", "password", "privatekey", "publickey", "shortid", "seed", "auth":
+	case "id", "password", "privatekey", "publickey", "shortid", "shortids",
+		"seed", "mldsa65seed", "psk", "presharedkey", "auth", "apikey", "token":
 		return true
 	default:
 		return false

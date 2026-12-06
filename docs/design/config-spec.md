@@ -78,7 +78,7 @@
 | `dns` | `servers`、`script`、`hosts`、`clientIp`、`tag`、`queryStrategy`、`disableCache`、`serveStale`，其余见 M1-15 |
 | `dns.servers[]` | `address`、`port`、`domains`、`expectedIPs`、`expectIPs`、`queryStrategy`、`skipFallback`、`clientIp`、`tag`、`timeoutMs`、`disableCache`、`serveStale`、`serveExpiredTTL`、`finalQuery`、`unexpectedIPs` |
 
-`expectedIPs` / `expectIPs` 两个键同时存在于结构体，哪个是现行写法见 M1-15。
+`expectedIPs` 与 `expectIPs` **均仍被接受**（`dns.go:26-27`）：先使用 `expectedIPs`，为空时回退到 `expectIPs`（`dns.go:97-99`）；新配置应写 `expectedIPs`，工具保留两个原始键，不做静默改名。
 
 ### 2.4 已移除的顶层段
 
@@ -102,8 +102,8 @@
 
 | 编号 | 范围 | 状态与结论 |
 |---|---|---|
-| M1-1 | 入站表单协议 `settings` | **核心字段已核实**：socks/mixed、http、vless、trojan、dokodemo/tunnel 的顶层键、类型与已确认约束见 `domain/settings.go`、`domain/config.go`，Source 精确到行。vless `users/clients/fallbacks` 内部字段仍未展开（B4）；trojan user 的空密码是否报错未在 Build 中显式检查，保持 `Verified=false` |
-| M1-2 | 出站表单协议 `settings` | **核心字段已核实**：socks、http、vless、trojan、freedom/direct、blackhole/block 顶层字段同上。vless `multiplex/reverse/testseed` 与 freedom `fragment/noise/firewall` 等嵌套结构仅以原始值保留，子字段待 B4/B6 |
+| M1-1 | 入站表单协议 `settings` | **P0 顶层字段已核实**：socks/mixed、http、vless、vmess、trojan、shadowsocks、dokodemo/tunnel 的顶层键见 `domain/settings.go`、`domain/config.go`，Source 精确到行。vless/vmess `users/clients` 与 fallbacks 内部字段仍以原始值保留，B5/B9 展开；trojan user 空密码未在 Build 中显式检查，保持未核实 |
+| M1-2 | 出站表单协议 `settings` | **P0 顶层字段已核实**：socks、http、vless、vmess、trojan、shadowsocks、freedom/direct、blackhole/block。vless `multiplex/reverse/testseed` 与 freedom `fragment/noise/firewall` 等嵌套结构仅以原始值保留，子字段待 B5/B6 |
 | M1-3 | `streamSettings` | **顶层键与 network/security 已核实**（`transport_internet.go:18-71,94-134`）；各 `*Settings` 子结构的字段仍只保留原始值，B4 继续 |
 | M1-4 | `sniffing` | **已核实**：6 个键与 `destOverride` 取值（`xray.go:63-87`）；`domainsExcluded`/`ipsExcluded` 的规则语法待 B6 |
 | M1-5 | `mux`、`proxySettings` | **已核实顶层事实**：出站 `mux` 是已废弃且被忽略的原始字段（`xray.go:210,368-370`）；VLESS 现行 multiplex 位于 `settings.multiplex`（`vless.go:240-257`）。`proxySettings` 原始保留，具体语义随 B6 |
@@ -111,12 +111,12 @@
 | M1-7 | 枚举 | **已核实**：logLevel 识别 debug/info/error/none，其余落为 warning（`log.go:49-62`）；queryStrategy 别名见 `dns.go:398-410`，未知值默认 UseIP；domainStrategy 仅 IPIfNonMatch/IPOnDemand 有特判，其余 AsIs（`router.go:78-92`）；transport 枚举见 `transport_internet.go:18-47`。注意：后两者的未知值被 Xray **静默回退**，不能直接当作 `field.enum` error，B6 需按 warning/info 处理 |
 | M1-8 | 标签规则 | **已核实**：tag 可省略；非空 tag 在 inbound/outbound Manager 中重复会报 `existing tag found`（`app/proxyman/inbound/inbound.go:43-47`、`outbound/outbound.go:109-121`）；首个出站成为默认 handler。重复标签规则应为 error；路由无匹配时的实际回退行为待 B6 结合 dispatcher 复核 |
 | M1-9 | `Config.Build()` 前置校验 | **首轮完成**：入站端口条件见 `xray.go:131-159`；协议 Build 的已确认必填项已写入对应 FieldSpec（如 trojan 出站 address/port/password、vless 出站 address/id）。路由 target、balancer、端口冲突等细分随 B6 逐条补 Source |
-| M1-10 | 凭据字段清单 | 进行中：已标记 socks/http `pass`、trojan `password`、vless 出站 `id/seed`；完整清单 B4 |
-| M1-11 | `api`、`stats` 段 | 待 B4 |
+| M1-10 | 凭据字段清单 | **首轮完成**：声明表标记 socks/http `pass`、trojan/vmess/vless/shadowsocks 的 `id/password/seed`；`validation.redact` 递归扫描 settings 与 TLS/REALITY 原始值，并按键名兜底 `privateKey/publicKey/shortId(s)/mldsa65Seed/psk/apiKey/token`。B9 表单继续复用 `FieldSpec.Secret`；wireguard 等透传协议由通用键名兜底 |
+| M1-11 | `api`、`stats` 段 | **已核实**：api 为 `tag/listen/services`，tag 必填（`api.go:16-25`）；`stats` 是空结构 `{}`（`xray.go:433-438`），保留原样。`metrics` 另有 `tag/listen`，至少一项非空（`metrics.go:8-20`） |
 | M1-12 | 数字形态 | **已核实**：Go 结构使用 `uint16/uint32/int16` 等整数反序列化（如 `common.go:125-131`、`vless.go:240-244`）；浮点/指数不能作为整型字段。`jsonx` 保留字面量，B6 按目标类型校验；对应 D-1 可关闭 |
-| M1-13 | 证书文件 | **已实测确认会读取**，见 OQ-9；B4 更新正式清单，M4 补回归 |
+| M1-13 | 证书文件 | **执行时机：M4**。已提前实测确认会读取，见 OQ-9 与 [xray-integration.md](./xray-integration.md) §5；M4 补自动化回归 |
 | M1-14 | 别名协议 | **已核实**：loader 中 `mixed → SocksServerConfig`、`tunnel → DokodemoConfig`、`direct → FreedomConfig`、`block → BlackholeConfig`（`xray.go:28-60`），Build 不依赖协议名字符串；编解码按同一结构处理，协议名原样保留 |
-| M1-15 | 段级字段约束 | 待 B4（log/policy/dns/routing） |
+| M1-15 | 段级字段约束 | **首轮完成**：log 5 键、policy levels/system（level 8 键、system 4 键）、dns 顶层 13 键与 server 17 键、routing 4 键、rule 字段与 balancer 4 键均已定位源码；顶层与 system 已建声明表，levels/servers/rules/balancers 暂以原始值保留，B6 随校验规则展开。`expectedIPs` 优先、空则回退 `expectIPs`；routing 规则必须有 `outboundTag` 或 `balancerTag`（`router.go:169-180`），balancer tag/selector 必填（`router.go:29-35`） |
 
 ## 4. M1 的工作方法
 
