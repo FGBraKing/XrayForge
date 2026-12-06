@@ -19,22 +19,31 @@ const (
 
 // Condition 描述条件依赖；仅在 Verified=true 时参与校验。
 type Condition struct {
-	When    string
-	Is      []string
-	Require []string
-	Forbid  []string
-	Source  string
+	When string
+	Is   []string
+	// UnlessPresent 中任一字段存在且非 null 时，条件不成立（如 clients 覆盖 users）。
+	UnlessPresent []string
+	Require       []string
+	Forbid        []string
+	Source        string
 }
 
 // FieldSpec 是键名与约束的唯一事实来源。约束只在 Verified 时生效。
 type FieldSpec struct {
-	Name      string
-	GoName    string
-	Shape     Shape
-	Required  bool
-	Enum      []string
-	Min       *float64
-	Max       *float64
+	Name     string
+	GoName   string
+	Shape    Shape
+	Required bool
+	Enum     []string
+	// EnumFold 表示 Xray 比较前会 strings.ToLower；否则大小写敏感。
+	EnumFold bool
+	// EnumFallback 表示未知值不会让 Build 失败，而是回退到默认行为；校验给 warning。
+	EnumFallback bool
+	// RemovedEnum 列出仍能在旧文档/样本中见到、但 26.11.9 明确报错的取值。
+	RemovedEnum []string
+	Min         *float64
+	Max         *float64
+	// Pattern 目前支持 "xray-uuid"（common/uuid.ParseString 的宽松规则）。
 	Pattern   string
 	Condition *Condition
 	Secret    bool
@@ -77,6 +86,7 @@ func (s *TypeSpec) Field(name string) (FieldSpec, bool) {
 
 func cloneField(f FieldSpec) FieldSpec {
 	f.Enum = append([]string(nil), f.Enum...)
+	f.RemovedEnum = append([]string(nil), f.RemovedEnum...)
 	if f.Min != nil {
 		v := *f.Min
 		f.Min = &v
@@ -88,6 +98,7 @@ func cloneField(f FieldSpec) FieldSpec {
 	if f.Condition != nil {
 		c := *f.Condition
 		c.Is = append([]string(nil), c.Is...)
+		c.UnlessPresent = append([]string(nil), c.UnlessPresent...)
 		c.Require = append([]string(nil), c.Require...)
 		c.Forbid = append([]string(nil), c.Forbid...)
 		f.Condition = &c

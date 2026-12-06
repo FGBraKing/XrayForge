@@ -66,16 +66,26 @@ var (
 	RoutingSpec *TypeSpec
 )
 
+func DNSQueryStrategies() []string {
+	return []string{
+		"", "useip", "use_ip", "use-ip",
+		"useip4", "useipv4", "use_ip4", "use_ipv4", "use_ip_v4", "use-ip4", "use-ipv4", "use-ip-v4",
+		"useip6", "useipv6", "use_ip6", "use_ipv6", "use_ip_v6", "use-ip6", "use-ipv6", "use-ip-v6",
+		"usesys", "usesystem", "use_sys", "use_system", "use-sys", "use-system",
+	}
+}
+
 func registerSegments() {
 	LogSpec = MustRegister[LogConfig]("LogConfig", []FieldSpec{
 		{Name: "access", GoName: "Access", Shape: ShapeScalar, Source: "infra/conf/log.go:19,36-41", Verified: true},
 		{Name: "error", GoName: "Error", Shape: ShapeScalar, Source: "infra/conf/log.go:20,42-47", Verified: true},
-		{Name: "logLevel", GoName: "LogLevel", Shape: ShapeScalar, Enum: []string{"debug", "info", "error", "none", "warning"}, Source: "infra/conf/log.go:21,49-62；未知值回退 warning，不应报 error", Verified: true},
+		{Name: "logLevel", GoName: "LogLevel", Shape: ShapeScalar, Enum: []string{"debug", "info", "error", "none", "warning"}, EnumFold: true, EnumFallback: true, Source: "infra/conf/log.go:21,49-62；未知值回退 warning", Verified: true},
 		{Name: "dnsLog", GoName: "DNSLog", Shape: ShapeScalar, Source: "infra/conf/log.go:22", Verified: true},
 		{Name: "maskAddress", GoName: "MaskAddress", Shape: ShapeScalar, Source: "infra/conf/log.go:23", Verified: true},
 	})
 	APISpec = MustRegister[APIConfig]("APIConfig", []FieldSpec{
 		{Name: "tag", GoName: "Tag", Shape: ShapeScalar, Required: true, Source: "infra/conf/api.go:17,23-25", Verified: true},
+		// services 的合法值见 api.go:28-42；未知服务被静默忽略，不在此报错。
 		{Name: "listen", GoName: "Listen", Shape: ShapeScalar, Source: "infra/conf/api.go:18", Verified: true},
 		{Name: "services", GoName: "Services", Shape: ShapeRaw, Source: "infra/conf/api.go:19,28-42", Verified: true},
 	})
@@ -95,7 +105,7 @@ func registerSegments() {
 		{Name: "hosts", GoName: "Hosts", Shape: ShapeRaw, Source: "infra/conf/dns.go:167", Verified: true},
 		{Name: "clientIp", GoName: "ClientIP", Shape: ShapeRaw, Source: "infra/conf/dns.go:168", Verified: true},
 		{Name: "tag", GoName: "Tag", Shape: ShapeScalar, Source: "infra/conf/dns.go:169", Verified: true},
-		{Name: "queryStrategy", GoName: "QueryStrategy", Shape: ShapeScalar, Source: "infra/conf/dns.go:170,398-410；别名众多且未知值回退 UseIP", Verified: true},
+		{Name: "queryStrategy", GoName: "QueryStrategy", Shape: ShapeScalar, Enum: DNSQueryStrategies(), EnumFold: true, EnumFallback: true, Source: "infra/conf/dns.go:170,398-410；未知值回退 UseIP", Verified: true},
 		{Name: "disableCache", GoName: "DisableCache", Shape: ShapeScalar, Source: "infra/conf/dns.go:171", Verified: true},
 		{Name: "serveStale", GoName: "ServeStale", Shape: ShapeScalar, Source: "infra/conf/dns.go:172", Verified: true},
 		{Name: "serveExpiredTTL", GoName: "ServeExpiredTTL", Shape: ShapeScalar, Source: "infra/conf/dns.go:173", Verified: true},
@@ -106,7 +116,7 @@ func registerSegments() {
 	})
 	RoutingSpec = MustRegister[RoutingConfig]("RoutingConfig", []FieldSpec{
 		{Name: "rules", GoName: "Rules", Shape: ShapeRaw, Source: "infra/conf/router.go:72；rule 键见 :140-160", Verified: true},
-		{Name: "domainStrategy", GoName: "DomainStrategy", Shape: ShapeScalar, Source: "infra/conf/router.go:73,78-92；未知值回退 AsIs", Verified: true},
+		{Name: "domainStrategy", GoName: "DomainStrategy", Shape: ShapeScalar, Enum: []string{"", "AsIs", "IPIfNonMatch", "IPOnDemand"}, EnumFold: true, EnumFallback: true, Source: "infra/conf/router.go:73,78-92；未知值回退 AsIs", Verified: true},
 		{Name: "balancers", GoName: "Balancers", Shape: ShapeRaw, Source: "infra/conf/router.go:74；字段见 :21-25", Verified: true},
 		{Name: "script", GoName: "Script", Shape: ShapeScalar, Source: "infra/conf/router.go:75,97-99", Verified: true},
 	})

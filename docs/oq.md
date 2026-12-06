@@ -30,11 +30,13 @@
 | OQ-9 | `certificateFile` 是否在 Build 阶段读取 | 实测 | 2026-12-07 M0.5 已提前实测确认：会。真实 `xray run -test` 校验含 `certificateFile: /etc/ssl/private/fullchain.cer` 的官方示例时，在 TLS Build 阶段因文件不存在失败，输出 `failed to parse certificate … no such file or directory`；现有 `certificate` 关键词已将其归为 `xray.env_missing`。M4 仍需补自动化回归用例并更新 [xray-integration.md](./design/xray-integration.md) §5 的「未实测」表述 | [design/xray-integration.md](./design/xray-integration.md) §5 |
 | OQ-10 | 是否实施 `tools/specgen` | 评估 | M1 评估后决定；不实施不影响其他设计 | [ADR-0007](./adr/0007-specgen-dev-tool.md) |
 | OQ-11 | 是否需要「显式写 `null`」的表单入口 | 核实 | 取决于是否存在「必须显式写 `null` 才有意义」的字段；当前倾向不提供入口，只保留导入的 `null` | [design/serialization.md](./design/serialization.md) §9、[design/tui.md](./design/tui.md) §4.4 |
-| OQ-12 | 字段级规范待核实清单 | 核实 | 逐项见 [design/config-spec.md](./design/config-spec.md) §3（M1-1 ~ M1-15），**本表不复制内容**；语义、引用、凭据、段级约束相关的待核实项也归入该清单 | [design/config-spec.md](./design/config-spec.md) §3 |
+| OQ-12 | 字段级规范待核实清单 | 核实 | 逐项见 [design/config-spec.md](./design/config-spec.md) §3（M1-1 ~ M1-15），**本表不复制内容**；B6 后剩余主要是传输子结构、policy levels、DNS hosts、routing 匹配条件与旧 `servers/vnext` 形态，继续随表单/原生校验需要展开 | [design/config-spec.md](./design/config-spec.md) §3 |
 | OQ-14 | 诊断日志轮转参数（3 份 × 1 MB）是否合适 | 评估 | 低优先；M6 走查后确认 | [architecture.md](./architecture.md) §7.4 |
 | OQ-15 | 回收站保留策略（最近 50 份 / 90 天）是否合适 | 评估 | 低优先；M5 走查后确认 | [design/storage.md](./design/storage.md) §3.3 |
 | OQ-16 | 导出覆盖时 `.bak` 只保留一份是否够用 | 评估 | 低优先；M5 走查后确认 | [design/storage.md](./design/storage.md) §3.1 |
-| OQ-18 | M0.5 遗留实现债务何时清偿 | 评估 | 剩余项按模块清偿：② 引用校验目前仅扫描 `routing.rules[].inboundTag/outboundTag` 原始值，balancer/selector 等待 B6；③ 入站快照使用「条目指针 + 值树」，列表 J/K 排序后需迁移键（B9）；④ PortList 等解析视图已在 B5 落地，但 `port` 表单仍只接受整数，B9 接入；⑤ `users/clients` 只读透传，协议表单在 B9 完善；⑥ 原生校验版本探测尚未接入设置页（B8/B9）；⑦ 当前无配置文件列表/导入对话框，启动参数导入仅为切片入口（B8/B9）；⑧ B5 已验证官方与手工样本的注释往返，剩余限制是空行不保证、写回缩进规范化，若用户反馈再评估 | [roadmap.md](./roadmap.md) M0.5 结论 |
+| OQ-18 | M0.5 遗留实现债务何时清偿 | 评估 | 剩余项按模块清偿：③ 入站快照使用「条目指针 + 值树」，列表 J/K 排序后需迁移键（B9）；④ PortList 等解析视图已在 B5 落地，但 `port` 表单仍只接受整数，B9 接入；⑤ `users/clients` 只读透传，协议表单在 B9 完善；⑥ 原生校验版本探测尚未接入设置页（B8/B9）；⑦ 当前无配置文件列表/导入对话框，启动参数导入仅为切片入口（B8/B9）；⑧ B5 已验证官方与手工样本的注释往返，剩余限制是空行不保证、写回缩进规范化，若用户反馈再评估 | [roadmap.md](./roadmap.md) M0.5 结论 |
+| OQ-19 | 内部 handler 与 DNS 标签引用如何完整建模 | 核实 | B6 已把 `api.tag`、`dns.tag`、`reverse.bridges/portals[].tag` 纳入可路由目标；但官方样本存在引用未声明 `api` 段的情况（如 VLESS-gRPC-REALITY client），当前对 `api` 内置名放行，交由原生校验。`dns.servers[].tag` 是 DNS 客户端发起查询时使用的 inbound 标签，可被 routing.inboundTag 匹配（`app/dns/dns.go:143-146,224-226`），B6 已纳入；`reference.dangling_dns_tag` 的「无引用 info」仍待实现 | [design/validation.md](./design/validation.md) §4.4 |
+| OQ-20 | DNS 单栈 queryStrategy 的组合校验是否需要 | 核实 | `app/dns/dns.go:148-151` 在所有 server 的策略都只启用 IPv4 或都只启用 IPv6 时返回 `no QueryStrategy available`。B6 只校验未知策略的回退 warning，不推断多 server 组合；后续结合 `dns.queryStrategy` 顶层继承与 `queryStrategy` 别名补规则 | [design/validation.md](./design/validation.md) §4.2 |
 
 ## 3. 维护规则
 

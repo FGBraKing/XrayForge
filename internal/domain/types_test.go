@@ -30,8 +30,10 @@ func TestPortListFormsAndInvalid(t *testing.T) {
 		{`"8000-8010"`, 1, true},
 		{`"80,443,8000-8010"`, 3, true},
 		{`["443"]`, 0, false},
-		{`"0"`, 0, false},
-		{`"9000-8000"`, 0, false},
+		{`"0"`, 1, true},
+		{`"9000-8000"`, 1, true},
+		{`70000`, 1, true}, // 数字形态由 encoding/json 解到 uint32，Xray 不检查上界
+		{`"70000"`, 0, false},
 		{`1.5`, 0, false},
 	}
 	for _, tc := range cases {
@@ -63,6 +65,27 @@ func TestStringAndNetworkListForms(t *testing.T) {
 	}
 	if _, err := ParseNetworkList(parseValue(t, `"quic"`)); err == nil {
 		t.Error("quic 不是 NetworkList 的合法网络")
+	}
+}
+
+func TestValidXrayUUIDMatchesUpstreamLooseParser(t *testing.T) {
+	cases := []struct {
+		value string
+		want  bool
+	}{
+		{"", false},
+		{"abc", true}, // Xray 会派生 UUID
+		{"12345678-1234-1234-1234-123456789012", true},
+		{"12345678123412341234123456789012", true},
+		{"12345678-1234-1234-1234-12345678901", false},
+		{"12345678-1234-1234-1234-1234567890123", false},
+		{"zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz", false},
+		{"12345678-1234-1234-1234-123456789012-extra-long", false},
+	}
+	for _, tc := range cases {
+		if got := ValidXrayUUID(tc.value); got != tc.want {
+			t.Errorf("ValidXrayUUID(%q) = %v, want %v", tc.value, got, tc.want)
+		}
 	}
 }
 

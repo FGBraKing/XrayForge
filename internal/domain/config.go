@@ -73,6 +73,8 @@ type VLESSInboundSettings struct {
 	Clients    jsonx.Value
 	Decryption Optional[string]
 	Fallbacks  jsonx.Value
+	Flow       string
+	Testseed   jsonx.Value
 }
 
 // StreamSettings 只声明 M0.5 用到的字段；其余键进 Extra。
@@ -171,17 +173,19 @@ func init() {
 		{Name: "raw", GoName: "Raw", Shape: ShapeRaw},
 	})
 	VLESSInboundSpec = MustRegister[VLESSInboundSettings]("VLESSInboundSettings", []FieldSpec{
-		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/vless.go:30", Verified: false},
-		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/vless.go:31", Verified: false},
-		{Name: "decryption", GoName: "Decryption", Shape: ShapeScalar, Source: "infra/conf/vless.go:32", Verified: true},
-		{Name: "fallbacks", GoName: "Fallbacks", Shape: ShapeArray, Source: "infra/conf/vless.go:33", Verified: false},
+		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/vless.go:35,47-71；id 必填与 UUID 解析已核实，其余用户子字段未展开", Verified: true},
+		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/vless.go:36,47-71；clients 非 null 时覆盖 users，id 规则同上", Verified: true},
+		{Name: "decryption", GoName: "Decryption", Shape: ShapeScalar, Required: true, Source: "infra/conf/vless.go:37,151-155", Verified: true},
+		{Name: "fallbacks", GoName: "Fallbacks", Shape: ShapeArray, Source: "infra/conf/vless.go:38", Verified: false},
+		{Name: "flow", GoName: "Flow", Shape: ShapeScalar, Enum: []string{"", "xtls-rprx-vision"}, Source: "infra/conf/vless.go:39,51-55；入站不支持 -udp443", Verified: true},
+		{Name: "testseed", GoName: "Testseed", Shape: ShapeArray, Source: "infra/conf/vless.go:40", Verified: true},
 	})
 	StreamSettingsSpec = MustRegister[StreamSettings]("StreamSettings", []FieldSpec{
 		{Name: "address", GoName: "Address", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:51", Verified: true},
 		{Name: "port", GoName: "Port", Shape: ShapeScalar, Source: "infra/conf/transport_internet.go:52", Verified: true},
-		{Name: "method", GoName: "Method", Shape: ShapeScalar, Enum: TransportNetworks(), Source: "infra/conf/transport_internet.go:53,82-84", Verified: true},
-		{Name: "network", GoName: "Network", Shape: ShapeScalar, Enum: TransportNetworks(), Source: "infra/conf/transport_internet.go:54,18-47", Verified: true},
-		{Name: "security", GoName: "Security", Shape: ShapeScalar, Enum: []string{"", "none", "tls", "reality", "xtls"}, Source: "infra/conf/transport_internet.go:94-134；xtls 已移除并报错", Verified: true},
+		{Name: "method", GoName: "Method", Shape: ShapeScalar, Enum: TransportNetworks(), EnumFold: true, RemovedEnum: []string{"h2", "h3", "http", "quic"}, Source: "infra/conf/transport_internet.go:53,82-84,18-47", Verified: true},
+		{Name: "network", GoName: "Network", Shape: ShapeScalar, Enum: TransportNetworks(), EnumFold: true, RemovedEnum: []string{"h2", "h3", "http", "quic"}, Source: "infra/conf/transport_internet.go:54,18-47", Verified: true},
+		{Name: "security", GoName: "Security", Shape: ShapeScalar, Enum: []string{"", "none", "tls", "reality", "xtls"}, EnumFold: true, RemovedEnum: []string{"xtls"}, Condition: &Condition{When: "security", Is: []string{"reality"}, Require: []string{"realitySettings"}, Source: "infra/conf/transport_internet.go:117-124"}, Source: "infra/conf/transport_internet.go:94-134；xtls 已移除并报错", Verified: true},
 		{Name: "finalmask", GoName: "FinalMask", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:56", Verified: true},
 		{Name: "tlsSettings", GoName: "TLSSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:57", Verified: true},
 		{Name: "realitySettings", GoName: "REALITYSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:58", Verified: true},

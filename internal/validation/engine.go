@@ -2,6 +2,7 @@ package validation
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ func (e *Engine) Validate(ctx context.Context, cfg *domain.Config, opts Options)
 	issues = append(issues, fieldRules(cfg)...)
 	issues = append(issues, semanticRules(cfg)...)
 	issues = append(issues, referenceRules(cfg)...)
+	issues = append(issues, routingRules(cfg)...)
 	if opts.DetectedVersion != "" && opts.DetectedVersion != AlignedVersion {
 		issues = append(issues, Issue{
 			Severity: SeverityInfo, Code: "version.binary_mismatch", Path: "$", Source: SourceVersion,
@@ -155,38 +157,10 @@ func duplicateIssue(raw domain.RawField, path string) (Issue, bool) {
 	}, true
 }
 
-func fieldRules(cfg *domain.Config) []Issue {
-	var issues []Issue
-	root := &domain.Cursor{}
-	for i, in := range cfg.Inbounds {
-		if in.Protocol == "" {
-			continue
-		}
-		cur := root.Field("inbounds").Index(i)
-		if in.Settings == nil && domain.KnownInboundProtocol(in.Protocol) {
-			issues = append(issues, Issue{
-				Severity: SeverityError, Code: "field.required",
-				Path: cur.Field("settings").String(), Source: SourceField,
-				Message: "缺少 settings", Suggestion: "填写协议设置；不需要时写入空对象 {}",
-			})
-		}
-		if in.Settings != nil && in.Settings.VLESS != nil {
-			dec, set := in.Settings.VLESS.Decryption.Value()
-			if !set || dec == "" {
-				issues = append(issues, Issue{
-					Severity: SeverityError, Code: "field.required",
-					Path: cur.Field("settings").Field("decryption").String(), Source: SourceField,
-					Message: "VLESS 入站需要显式填写 decryption", Suggestion: "通常填写 none",
-				})
-			}
-		}
-	}
-	return issues
-}
-
 func semanticRules(cfg *domain.Config) []Issue {
 	var issues []Issue
 	root := &domain.Cursor{}
+	issues = append(issues, portConflicts(cfg)...)
 	seen := map[string]int{}
 	for i, in := range cfg.Inbounds {
 		tag, _ := in.Tag.Value()
@@ -227,9 +201,139 @@ func referenceRules(cfg *domain.Config) []Issue {
 	inboundTags := tagSet(cfg.InboundTags())
 	outboundTags := tagSet(cfg.OutboundTags())
 	if cfg.Routing != nil {
+		// api.tag、dns.tag 与 reverse 的 bridge/portal 也会注册为可路由的 handler 标签。
+		for _, extra := range auxiliaryHandlerTags(cfg) {
+			inboundTags[extra] = true
+		}
 		collectRoutingRefs(cfg.Routing.Rules, inboundTags, outboundTags, &issues)
 	}
 	return issues
+}
+
+func auxiliaryHandlerTags(cfg *domain.Config) []string {
+	var tags []string
+	if cfg.API != nil && cfg.API.Tag != "" {
+		tags = append(tags, cfg.API.Tag)
+	}
+	if cfg.DNS != nil {
+		if cfg.DNS.Tag != "" {
+			tags = append(tags, cfg.DNS.Tag)
+		}
+		// DNS server 的 tag 是 DNS 客户端发起查询时使用的 inbound 标签
+		// （app/dns/dns.go:143-146,224-226），可被 routing 的 inboundTag 匹配。
+		if arr, ok := cfg.DNS.Servers.(*jsonx.Array); ok {
+			for _, item := range arr.Items {
+				if server, ok := item.(*jsonx.Object); ok {
+					if tag := jsonStringField(server, "tag"); tag != "" {
+						tags = append(tags, tag)
+					}
+				}
+			}
+		}
+	}
+	// 官方样本存在引用 api 但未声明 api 段的配置；作为可能的内部 handler 名放行，
+	// 是否真正可路由由原生校验判定（OQ-19）。
+	tags = append(tags, "api")
+	if raw, ok := cfg.Raw("reverse"); ok {
+		if obj, ok := raw.Value.(*jsonx.Object); ok {
+			for _, key := range []string{"bridges", "portals"} {
+				if arr, ok := objectValue(obj, key).(*jsonx.Array); ok {
+					for _, item := range arr.Items {
+						if entry, ok := item.(*jsonx.Object); ok {
+							if tag := jsonStringField(entry, "tag"); tag != "" {
+								tags = append(tags, tag)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return tags
+}
+
+func portConflicts(cfg *domain.Config) []Issue {
+	type listener struct {
+		index  int
+		addr   string
+		ranges []domain.PortRange
+		path   string
+	}
+	var listeners []listener
+	for i, in := range cfg.Inbounds {
+		if strings.EqualFold(in.Protocol, "tun") {
+			continue
+		}
+		listen, _ := in.Listen.Value()
+		if strings.HasPrefix(listen, "/") || strings.HasPrefix(listen, "@") {
+			continue
+		}
+		portValue, ok := in.Port.Value()
+		if !ok || portValue == nil {
+			continue
+		}
+		parsed, err := domain.ParsePortList(portValue)
+		if err != nil {
+			continue
+		}
+		addr := listen
+		if addr == "" {
+			addr = "0.0.0.0"
+		}
+		cur := (&domain.Cursor{}).Field("inbounds").Index(i)
+		listeners = append(listeners, listener{index: i, addr: addr, ranges: parsed.Ranges, path: cur.Field("port").String()})
+	}
+	var issues []Issue
+	for i := 0; i < len(listeners); i++ {
+		for j := i + 1; j < len(listeners); j++ {
+			a, b := listeners[i], listeners[j]
+			if !listenAddressesMayOverlap(a.addr, b.addr) || !rangesOverlap(a.ranges, b.ranges) {
+				continue
+			}
+			issues = append(issues, Issue{
+				Severity: SeverityWarning, Code: "semantic.port_conflict", Path: b.path, Source: SourceSemantic,
+				Message:    fmt.Sprintf("inbounds[%d] 与 inbounds[%d] 的监听地址和端口区间可能重叠", a.index, b.index),
+				Suggestion: "确认两个监听地址不同或端口不重叠；本工具不判断系统 SO_REUSEPORT 行为",
+			})
+		}
+	}
+	return issues
+}
+
+func listenAddressesMayOverlap(a, b string) bool {
+	if a == b || a == "0.0.0.0" || b == "0.0.0.0" || a == "::" || b == "::" ||
+		a == "" && b == "" {
+		return true
+	}
+	// localhost 可能解析到 127.0.0.1 或 ::1，保守地与 loopback 视为可能重叠。
+	if strings.EqualFold(a, "localhost") && isLoopbackListen(b) ||
+		strings.EqualFold(b, "localhost") && isLoopbackListen(a) {
+		return true
+	}
+	return false
+}
+
+func isLoopbackListen(addr string) bool {
+	return strings.HasPrefix(addr, "127.") || addr == "::1" || strings.EqualFold(addr, "localhost")
+}
+
+func rangesOverlap(a, b []domain.PortRange) bool {
+	for _, x := range a {
+		for _, y := range b {
+			lo, hi := x.From, x.To
+			if lo > hi {
+				lo, hi = hi, lo
+			}
+			ylo, yhi := y.From, y.To
+			if ylo > yhi {
+				ylo, yhi = yhi, ylo
+			}
+			if lo <= yhi && ylo <= hi {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func collectRoutingRefs(value jsonx.Value, inboundTags, outboundTags map[string]bool, issues *[]Issue) {
@@ -248,7 +352,15 @@ func collectRoutingRefs(value jsonx.Value, inboundTags, outboundTags map[string]
 			}
 		}
 		for _, tag := range stringArrayField(rule, "outboundTag") {
+			// 空字符串表示走 Xray 的默认（首个）出站，不是引用错误。
+			if tag == "" {
+				continue
+			}
 			if _, exists := outboundTags[tag]; !exists {
+				if _, isInternal := inboundTags[tag]; isInternal {
+					// api/dns/reverse 等内部 handler 可作为路由目标，不计为未知出站。
+					continue
+				}
 				*issues = append(*issues, referenceIssue("reference.unknown_outbound_tag", i, "outboundTag", tag))
 			}
 		}

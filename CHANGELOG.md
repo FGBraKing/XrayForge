@@ -8,6 +8,14 @@
 
 ## 未发布
 
+### M3 校验前四级（B6）
+
+- 声明表新增 `EnumFold/EnumFallback/RemovedEnum` 与 `Condition.UnlessPresent`；required/enum/range/pattern/condition 由声明驱动，只对 `Verified=true` 字段生效。
+- 覆盖主要出站 address/port/id/password/method、VLESS 入站 decryption/flow 与用户 id、shadowsocks 单用户条件、REALITY 依赖、整数位宽溢出、PortList/NetworkList/Address/DNS clientIp。
+- routing 规则目标缺失/冲突、script 互斥、balancer tag/selector/strategy/fallback、未知 balancer/outbound 引用；selector 按 Xray 的标签前缀匹配，内部 handler 与 DNS 客户端标签纳入引用索引。
+- 端口区间重叠按监听地址给出 warning；未知 logLevel/queryStrategy/domainStrategy/VMess security/socks auth 改为「将回退默认值」warning，不再误报 error。
+- 对照真实 Xray 修正：`inbound.settings` 可省略；UUID 不是严格 RFC 4122；PortList 数字与字符串边界不同；路由无匹配回退默认出站，但显式错误 outTag 不回退。
+
 ### M2 领域模型与序列化（B5）
 
 - 98 个官方 `.jsonc` 样本复制为 `go:embed` 测试资产，测试不再依赖本机 `reference/`；96 个可解析样本经两次 decode/encode 保持值树等价，2 个上游尾逗号样本继续明确断言为语法错误。

@@ -76,19 +76,20 @@ type NativeResult struct {
 | structural | `structure.removed_section` | 顶层 `transport` 或 `reverse` 存在（触发条件见 §4.1） | error |
 | structural | `structure.duplicate_key` | 同一对象内出现重复键 | warning |
 | structural | `structure.duplicate_key_ci` | 同一对象内出现仅大小写不同的键 | warning |
-| field | `field.required` | 必填字段缺失 | error |
-| field | `field.enum` | 取值不在允许集合内 | error |
+| field | `field.required` | 必填字段缺失（含显式空串/`null`） | error |
+| field | `field.enum` | 取值不在允许集合内，或命中 `RemovedEnum` | error |
+| field | `field.enum_fallback` | 未知值会被 Xray 静默回退（logLevel/queryStrategy/domainStrategy/vmess security/socks auth） | warning |
 | field | `field.range` | 数值越界 | error |
 | field | `field.pattern` | 字符串格式不符（如 UUID、端口范围） | error |
 | field | `field.condition` | 条件依赖不满足 | error |
 | semantic | `semantic.duplicate_tag` | 入站或出站非空 `tag` 重复 | error（[已核实] `app/proxyman/inbound/inbound.go:43-47`、`outbound/outbound.go:113-118`：`existing tag found`；空 tag 允许且不进入标签表） |
 | semantic | `semantic.port_conflict` | 同一监听地址上的端口区间重叠 | warning |
-| semantic | `semantic.target_conflict` | 路由规则同时写了 `outboundTag` 和 `balancerTag` | 见 M1-9 |
+| semantic | `semantic.target_conflict` | 路由规则同时写了 `outboundTag` 和 `balancerTag`，Xray 优先 outboundTag | warning |
 | reference | `reference.unknown_inbound_tag` | `inboundTag` 引用不存在的入站 | error |
 | reference | `reference.unknown_outbound_tag` | `outboundTag` 引用不存在的出站 | error |
 | reference | `reference.unknown_balancer_tag` | `balancerTag` 引用不存在的负载均衡器 | error |
-| reference | `reference.empty_selector` | 负载均衡器的 `selector` 为空或全部指向不存在的出站 | error |
-| reference | `reference.dangling_dns_tag` | `dns.servers[].tag` 无引用方 | info |
+| reference | `reference.empty_selector` | 负载均衡器 `selector` 为空，或没有任何前缀能匹配出站标签 | error |
+| reference | `reference.dangling_dns_tag` | DNS 客户端标签无路由引用（**未实现**，见 OQ-19） | info |
 | version | `version.binary_mismatch` | 二进制版本与 26.11.9 不一致 | info |
 | structural | `structure.inbound_port_required` | 入站监听 IP/AnyIP 但缺少 `port`（Unix socket 与 TUN 除外） | error（`infra/conf/xray.go:131-159`） |
 | version | `version.unsupported_field` | 字段超出 `since` / `until`（首版不会触发） | warning |
@@ -120,9 +121,19 @@ type NativeResult struct {
 
 读取声明表，逐字段执行。对通用值类型（`PortList` 等）校验其解析视图；解析失败即报错，原始值保留不动。条件依赖来自声明表的 `Condition`（见 [domain-model.md](./domain-model.md) §3.2），每条注明源码出处。
 
+26.11.9 实测/源码确认的例外：
+
+- `inbound.settings` 可省略、为 `null` 或 `{}`，Xray 以空对象载入，**不是必填**。
+- `PortList` 的 JSON 数字形态直接进入 `uint32`，不检查上界；字符串形态经 `PortFromString` 要求 0..65535。区间不要求 `From<=To`。本工具按这一实际行为校验，不把数字 `70000` 误报为 `field.pattern`（其是否可监听由 Xray/系统决定）。
+- Xray UUID 解析并非严格 RFC 4122：1~30 字符的字符串会派生 UUID；32/36 位按十六进制组解析；31 及 33~35 字符通常失败。`domain.ValidXrayUUID` 复刻该边界。
+- `routing.rules[].outboundTag` 是字符串而不是数组；引用扫描同时接受字符串与数组以兼容旧样本。空 `outboundTag` 表示默认出站，不报错。
+- `routing.balancers[].selector` 按 `strings.HasPrefix(出站 tag, selector)` 匹配（`app/proxyman/outbound/outbound.go:164-188`），不是精确匹配。
+- `api.tag`、`dns.tag`、`dns.servers[].tag`、`reverse.bridges/portals[].tag` 都可能作为路由标签；其中 DNS server tag 是 DNS 客户端查询时的 inbound 标签。未声明的内置 `api` 名暂时放行（OQ-19）。
+- 未展开的 `servers`/`vnext` 等旧形态仍按 Raw 原样保留；顶层单服务器必填规则只对相应强类型结构生效，避免对旧形态误报。
+
 ### 4.3 语义校验
 
-`semantic.port_conflict` 是 warning 而不是 error：端口重叠是否真的冲突取决于监听地址（`127.0.0.1` 与 `0.0.0.0` 同端口在多数系统上可以并存），本工具不做完整判断。
+`semantic.port_conflict` 是 warning 而不是 error：端口重叠是否真的冲突取决于监听地址（`127.0.0.1` 与 `0.0.0.0` 同端口在多数系统上可以并存），本工具只在监听地址相同、任一方为 AnyIP、或 loopback/localhost 之间提示「可能重叠」。Unix socket 与 TUN 不参与。
 
 ### 4.4 引用校验
 
@@ -134,8 +145,8 @@ type NativeResult struct {
 | `routing.rules[].outboundTag` | `outbounds[].tag` |
 | `routing.rules[].balancerTag` | `routing.balancers[].tag` |
 | `routing.balancers[].selector` | `outbounds[].tag` |
-| `routing.balancers[].fallbackTag` | `outbounds[].tag`（见 M1-9） |
-| `api.tag`、`dns.tag` 等带 `tag` 的段的被引用关系 | 见 M1-9 |
+| `routing.balancers[].fallbackTag` | `outbounds[].tag`（非空时校验） |
+| `api.tag`、`dns.tag`、`dns.servers[].tag`、`reverse.bridges/portals[].tag` | 可作为 `inboundTag`；部分也可作为路由目标（OQ-19） |
 
 规则不匹配任何目标时走哪个出站、是否要求存在 `direct` 之类的默认出站，见 M1-8。
 

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/hex"
 	"strconv"
 	"strings"
 	"time"
@@ -29,26 +30,30 @@ type PortRange struct {
 	To   int
 }
 
+// ParsePortList 按 Xray PortList 的实际行为解析（common.go:246-278）：
+// 数字原样接受（包括 0 与 >65535，不做范围检查）；字符串逐项调用 PortFromString，
+// 要求 0..65535；区间不要求 From<=To（运行时按范围匹配，反序等价空区间）。
+// "env:" 前缀由 Xray 从环境变量取值，本工具不展开，交给原生校验。
 func ParsePortList(v jsonx.Value) (PortList, error) {
 	p := PortList{Raw: v}
 	switch x := v.(type) {
 	case *jsonx.Number:
-		n, err := parsePortNumber(x.Raw)
+		n, err := strconv.ParseUint(x.Raw, 10, 32)
 		if err != nil {
-			return p, err
+			return p, &ValueError{Field: "port", Reason: "端口必须是 uint32 范围内的整数：" + x.Raw}
 		}
-		p.Ranges = append(p.Ranges, PortRange{From: n, To: n})
+		p.Ranges = append(p.Ranges, PortRange{From: int(n), To: int(n)})
 	case *jsonx.String:
 		for _, part := range strings.Split(x.Decoded, ",") {
 			part = strings.TrimSpace(part)
-			if part == "" {
+			if part == "" || strings.HasPrefix(part, "env:") {
 				continue
 			}
 			if strings.Contains(part, "-") {
 				bounds := strings.SplitN(part, "-", 2)
 				from, err1 := parsePortNumber(strings.TrimSpace(bounds[0]))
 				to, err2 := parsePortNumber(strings.TrimSpace(bounds[1]))
-				if err1 != nil || err2 != nil || from > to {
+				if err1 != nil || err2 != nil {
 					return p, &ValueError{Field: "port", Reason: "无效端口区间 " + part}
 				}
 				p.Ranges = append(p.Ranges, PortRange{From: from, To: to})
@@ -61,15 +66,15 @@ func ParsePortList(v jsonx.Value) (PortList, error) {
 			p.Ranges = append(p.Ranges, PortRange{From: n, To: n})
 		}
 	default:
-		return p, &ValueError{Field: "port", Reason: "应为端口数字或逗号分隔的端口/区间字符串"}
+		return p, &ValueError{Field: "port", Reason: "应为端口数字或逗号分隔的端口/区间字符串，不接受数组"}
 	}
 	return p, nil
 }
 
 func parsePortNumber(s string) (int, error) {
 	n, err := strconv.Atoi(s)
-	if err != nil || n < 1 || n > 65535 {
-		return 0, &ValueError{Field: "port", Reason: "端口必须是 1..65535 的整数：" + s}
+	if err != nil || n < 0 || n > 65535 {
+		return 0, &ValueError{Field: "port", Reason: "字符串形式的端口必须是 0..65535 的整数：" + s}
 	}
 	return n, nil
 }
@@ -156,6 +161,31 @@ func ParseAddress(v jsonx.Value) (Address, error) {
 	}
 	a.Address = s.Decoded
 	return a, nil
+}
+
+// ValidXrayUUID 复刻 common/uuid.ParseString 的宽松行为：
+// 1..31 字符会按任意字符串派生 UUID；32..36 字符按 8-4-4-4-12 的十六进制组解析；
+// 空串与超过 36 字符（且 >30）会被拒绝。不要把它误写成严格 RFC 4122 校验。
+func ValidXrayUUID(s string) bool {
+	l := len(s)
+	if l < 32 || l > 36 {
+		return l != 0 && l <= 30
+	}
+	text := []byte(s)
+	for _, size := range []int{8, 4, 4, 4, 12} {
+		if len(text) > 0 && text[0] == '-' {
+			text = text[1:]
+		}
+		if len(text) < size {
+			return false
+		}
+		dst := make([]byte, size/2)
+		if _, err := hex.Decode(dst, text[:size]); err != nil {
+			return false
+		}
+		text = text[size:]
+	}
+	return true
 }
 
 type ValueError struct {
