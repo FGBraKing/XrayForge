@@ -77,7 +77,7 @@ func structural(cfg *domain.Config) []Issue {
 		cur := root.Field("inbounds").Index(i)
 		if in.Protocol == "" {
 			issues = append(issues, Issue{Severity: SeverityError, Code: "field.required", Path: cur.Field("protocol").String(), Source: SourceStructural, Message: "缺少 protocol"})
-		} else if !domain.ProtocolExists(in.Protocol) {
+		} else if !domain.ProtocolExists(domain.ProtocolInbound, in.Protocol) {
 			issues = append(issues, Issue{
 				Severity: SeverityError, Code: "structure.unknown_protocol", Path: cur.Field("protocol").String(),
 				Source: SourceStructural, Message: "未知入站协议 " + in.Protocol,
@@ -92,6 +92,18 @@ func structural(cfg *domain.Config) []Issue {
 				issues = append(issues, Issue{
 					Severity: SeverityError, Code: "structure.type_mismatch", Path: cur.Field(raw.Key).String(),
 					Source: SourceStructural, Message: "字段类型与声明不符，原值已保留",
+				})
+			}
+		}
+		if in.Protocol != "tun" {
+			listen, hasListen := in.Listen.Value()
+			isUnixSocket := hasListen && (strings.HasPrefix(listen, "/") || strings.HasPrefix(listen, "@"))
+			if !isUnixSocket && !in.Port.IsSet() {
+				issues = append(issues, Issue{
+					Severity: SeverityError, Code: "structure.inbound_port_required",
+					Path: cur.Field("port").String(), Source: SourceStructural,
+					Message:    "监听 IP 或 AnyIP 的入站必须设置 port",
+					Suggestion: "填写端口；若监听 Unix domain socket 则使用绝对路径或 @ 开头的抽象地址",
 				})
 			}
 		}
@@ -115,7 +127,7 @@ func structural(cfg *domain.Config) []Issue {
 		cur := root.Field("outbounds").Index(i)
 		if out.Protocol == "" {
 			issues = append(issues, Issue{Severity: SeverityError, Code: "field.required", Path: cur.Field("protocol").String(), Source: SourceStructural, Message: "缺少 protocol"})
-		} else if !domain.ProtocolExists(out.Protocol) {
+		} else if !domain.ProtocolExists(domain.ProtocolOutbound, out.Protocol) {
 			issues = append(issues, Issue{
 				Severity: SeverityError, Code: "structure.unknown_protocol", Path: cur.Field("protocol").String(),
 				Source: SourceStructural, Message: "未知出站协议 " + out.Protocol,
@@ -179,7 +191,7 @@ func semanticRules(cfg *domain.Config) []Issue {
 		}
 		if first, ok := seen["in:"+tag]; ok {
 			issues = append(issues, Issue{
-				Severity: SeverityWarning, Code: "semantic.duplicate_tag",
+				Severity: SeverityError, Code: "semantic.duplicate_tag",
 				Path: "$.inbounds[" + itoa(i) + "].tag", Source: SourceSemantic,
 				Message: "入站标签 " + tag + " 与 inbounds[" + itoa(first) + "] 重复",
 			})
@@ -195,7 +207,7 @@ func semanticRules(cfg *domain.Config) []Issue {
 		}
 		if first, ok := seen["out:"+tag]; ok {
 			issues = append(issues, Issue{
-				Severity: SeverityWarning, Code: "semantic.duplicate_tag",
+				Severity: SeverityError, Code: "semantic.duplicate_tag",
 				Path: "$.outbounds[" + itoa(i) + "].tag", Source: SourceSemantic,
 				Message: "出站标签 " + tag + " 与 outbounds[" + itoa(first) + "] 重复",
 			})

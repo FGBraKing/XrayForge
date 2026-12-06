@@ -8,10 +8,18 @@
 
 ## 未发布
 
+### M1 核心链路规范（B3）
+
+- 按 26.11.9 源码核实并登记 socks/mixed、http、vless、trojan、dokodemo/tunnel 入站与 socks/http/vless/trojan/freedom/direct/blackhole/block 出站的顶层 settings 字段、Source、必填/枚举/敏感标记。
+- 核实并展开 `streamSettings` 顶层键、`sniffing`、出站 `mux/proxySettings/targetStrategy`；别名协议与 loader 全量协议清单落地。
+- 核实 PortList/Address/StringList/NetworkList/Duration 形态与 log/DNS/routing/transport 枚举的实际回退语义；重复非空 tag 与入站端口条件确认为 error 规则。
+- 新增 15 个协议正例样本及往返测试；修正官方样本路径曾导致跳过的问题：96 个有效官方样本通过，2 个上游尾逗号无效样本明确排除并登记。
+- 声明表访问返回深拷贝，注册表与协议清单不使用可变包级 map/slice；编解码补充 bool/整数、数组闭合前注释与零值处理。
+
 ### M0.5 垂直切片
 
-- `jsonx`：JSONC scanner 与有序值树，支持 `//`、`/* */`、`#`，保留键顺序/原始拼写/注释/数字与字符串字面量；98 个官方 `.jsonc` 样本往返通过。
-- `domain` / `serialization`：`Optional[T]` 三态、不可变声明表、反射编解码、协议 settings 透传分派、未知/无效/重复键完整保留；全部官方样本经领域模型往返通过。
+- `jsonx`：JSONC scanner 与有序值树，支持 `//`、`/* */`、`#`，保留键顺序/原始拼写/注释/数字与字符串字面量；有效官方样本往返通过（样本口径见 reference.md §2）。
+- `domain` / `serialization`：`Optional[T]` 三态、不可变声明表、反射编解码、协议 settings 透传分派、未知/无效/重复键完整保留；有效官方样本经领域模型往返通过。
 - `validation`：结构、必填、重复标签与 routing 标签引用等前四级最小规则，版本降级与凭据脱敏；`xray`：探测、版本解析、`run -test`、环境白名单、进程组超时与临时目录清理。
 - `storage` / `app`：0700/0600 目录与文件权限、原子写入、配置保存/加载、会话脏标记、条目快照还原、校验编排与 `UserError`。
 - `tui`：屏幕栈、总览/入站列表/声明表表单/问题列表/JSON 预览/帮助/退出三选一；问题可跳转到入站表单；界面测试采用直接驱动 `Update` / `View`。

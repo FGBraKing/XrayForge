@@ -3,6 +3,7 @@ package serialization
 import (
 	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"XrayForge/internal/domain"
@@ -55,6 +56,7 @@ func Encode(cfg *domain.Config) (jsonx.Value, error) {
 
 func decodeObject(obj *jsonx.Object, target reflect.Value, spec *domain.TypeSpec, protocol string) error {
 	base := baseOf(target)
+	base.BeforeClose = append(jsonx.Comments(nil), obj.BeforeClose...)
 	base.Trailing = append(jsonx.Comments(nil), obj.Trailing...)
 	positions := map[string]int{}
 
@@ -76,6 +78,9 @@ func decodeObject(obj *jsonx.Object, target reflect.Value, spec *domain.TypeSpec
 				meta.ValueBefore = append(meta.ValueBefore, k.ValueBefore...)
 				meta.After = append(meta.After, k.After...)
 				meta.OriginalValue = k.Value
+				if arr, ok := k.Value.(*jsonx.Array); ok {
+					meta.ArrayTrailing = append(jsonx.Comments(nil), arr.BeforeClose...)
+				}
 				meta.Pos = idx
 				base.Meta[canonical] = meta
 			}
@@ -140,6 +145,35 @@ func decodeField(v jsonx.Value, fv reflect.Value, field domain.FieldSpec) error 
 			return typeMismatch(v, "string")
 		}
 		fv.SetString(s.Decoded)
+		return nil
+	case reflect.Bool:
+		b, ok := v.(*jsonx.Bool)
+		if !ok {
+			return typeMismatch(v, "bool")
+		}
+		fv.SetBool(b.V)
+		return nil
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		n, ok := v.(*jsonx.Number)
+		if !ok {
+			return typeMismatch(v, "integer")
+		}
+		value, err := strconv.ParseInt(n.Raw, 10, 64)
+		if err != nil {
+			return fmt.Errorf("不是整数: %s", n.Raw)
+		}
+		fv.SetInt(value)
+		return nil
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		n, ok := v.(*jsonx.Number)
+		if !ok {
+			return typeMismatch(v, "integer")
+		}
+		value, err := strconv.ParseUint(n.Raw, 10, 64)
+		if err != nil {
+			return fmt.Errorf("不是非负整数: %s", n.Raw)
+		}
+		fv.SetUint(value)
 		return nil
 	case reflect.Slice:
 		arr, ok := v.(*jsonx.Array)
@@ -217,21 +251,69 @@ func decodeStructSlice(arr *jsonx.Array, fv reflect.Value) error {
 }
 
 func decodeSettings(v jsonx.Value, fv reflect.Value, protocol string) error {
-	if _, ok := v.(*jsonx.Object); !ok {
+	obj, ok := v.(*jsonx.Object)
+	if !ok {
 		return typeMismatch(v, "object")
 	}
 	wrapper := reflect.New(fv.Type().Elem())
-	if protocol == "vless" && fv.Type().Elem().Name() == "InboundSettings" {
-		settings := &domain.VLESSInboundSettings{}
-		if err := decodeObject(v.(*jsonx.Object), reflect.ValueOf(settings).Elem(), domain.VLESSInboundSpec, protocol); err != nil {
+	isInbound := fv.Type().Elem().Name() == "InboundSettings"
+	protocol = canonicalProtocol(protocol)
+
+	var target any
+	var spec *domain.TypeSpec
+	field := ""
+	if isInbound {
+		switch protocol {
+		case "vless":
+			target, spec, field = &domain.VLESSInboundSettings{}, domain.VLESSInboundSpec, "VLESS"
+		case "socks", "mixed":
+			target, spec, field = &domain.SocksInboundSettings{}, domain.SocksInboundSpec, "Socks"
+		case "http":
+			target, spec, field = &domain.HTTPInboundSettings{}, domain.HTTPInboundSpec, "HTTP"
+		case "trojan":
+			target, spec, field = &domain.TrojanInboundSettings{}, domain.TrojanInboundSpec, "Trojan"
+		case "dokodemo-door", "tunnel":
+			target, spec, field = &domain.DokodemoSettings{}, domain.DokodemoSpec, "Dokodemo"
+		}
+	} else {
+		switch protocol {
+		case "socks":
+			target, spec, field = &domain.SocksOutboundSettings{}, domain.SocksOutboundSpec, "Socks"
+		case "http":
+			target, spec, field = &domain.HTTPOutboundSettings{}, domain.HTTPOutboundSpec, "HTTP"
+		case "trojan":
+			target, spec, field = &domain.TrojanOutboundSettings{}, domain.TrojanOutboundSpec, "Trojan"
+		case "freedom", "direct":
+			target, spec, field = &domain.FreedomSettings{}, domain.FreedomSpec, "Freedom"
+		case "blackhole", "block":
+			target, spec, field = &domain.BlackholeSettings{}, domain.BlackholeSpec, "Blackhole"
+		}
+	}
+	if target != nil {
+		if err := decodeObject(obj, reflect.ValueOf(target).Elem(), spec, protocol); err != nil {
 			return err
 		}
-		wrapper.Elem().FieldByName("VLESS").Set(reflect.ValueOf(settings))
-	} else {
-		wrapper.Elem().FieldByName("Raw").Set(reflect.ValueOf(v))
+		wrapper.Elem().FieldByName(field).Set(reflect.ValueOf(target))
 	}
+	// Raw 保存完整值：强类型用于表单与规则，写回时未编辑字段复用原字面量。
+	wrapper.Elem().FieldByName("Raw").Set(reflect.ValueOf(v))
 	fv.Set(wrapper)
 	return nil
+}
+
+func canonicalProtocol(protocol string) string {
+	switch strings.ToLower(protocol) {
+	case "mixed":
+		return "socks"
+	case "tunnel":
+		return "dokodemo-door"
+	case "direct":
+		return "freedom"
+	case "block":
+		return "blackhole"
+	default:
+		return strings.ToLower(protocol)
+	}
 }
 
 func encodeStruct(target reflect.Value, spec *domain.TypeSpec, obj *jsonx.Object) error {
@@ -239,6 +321,7 @@ func encodeStruct(target reflect.Value, spec *domain.TypeSpec, obj *jsonx.Object
 		target = target.Elem()
 	}
 	base := baseOf(target)
+	obj.BeforeClose = append(jsonx.Comments(nil), base.BeforeClose...)
 	obj.Trailing = append(jsonx.Comments(nil), base.Trailing...)
 	written := map[string]bool{}
 
@@ -358,6 +441,9 @@ func encodeKnownField(name string, fv reflect.Value, field domain.FieldSpec, met
 		k.Value = meta.OriginalValue
 		return k, true, nil
 	}
+	if meta.OriginalValue == nil && isZeroScalar(fv) {
+		return k, false, nil
+	}
 
 	switch fv.Kind() {
 	case reflect.Interface:
@@ -369,11 +455,20 @@ func encodeKnownField(name string, fv reflect.Value, field domain.FieldSpec, met
 	case reflect.String:
 		k.Value = &jsonx.String{Decoded: fv.String()}
 		return k, true, nil
+	case reflect.Bool:
+		k.Value = &jsonx.Bool{V: fv.Bool()}
+		return k, true, nil
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		k.Value = &jsonx.Number{Raw: strconv.FormatInt(fv.Int(), 10)}
+		return k, true, nil
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		k.Value = &jsonx.Number{Raw: strconv.FormatUint(fv.Uint(), 10)}
+		return k, true, nil
 	case reflect.Slice:
 		if fv.IsNil() {
 			return k, false, nil
 		}
-		arr := &jsonx.Array{}
+		arr := &jsonx.Array{BeforeClose: append(jsonx.Comments(nil), meta.ArrayTrailing...)}
 		for i := 0; i < fv.Len(); i++ {
 			item := fv.Index(i)
 			if item.Kind() != reflect.Pointer || item.IsNil() {
@@ -404,11 +499,7 @@ func encodeKnownField(name string, fv reflect.Value, field domain.FieldSpec, met
 			return encodeSettings(name, settings, meta, k)
 		}
 		if settings, ok := fv.Interface().(*domain.OutboundSettings); ok {
-			if settings.Raw == nil {
-				return k, false, nil
-			}
-			k.Value = settings.Raw
-			return k, true, nil
+			return encodeSettings(name, settings, meta, k)
 		}
 		obj := &jsonx.Object{}
 		spec, ok := domain.SpecOf(fv.Elem().Type())
@@ -425,20 +516,34 @@ func encodeKnownField(name string, fv reflect.Value, field domain.FieldSpec, met
 	}
 }
 
-func encodeSettings(name string, settings *domain.InboundSettings, parentMeta domain.KeyMeta, k jsonx.Key) (jsonx.Key, bool, error) {
+func encodeSettings(name string, settings any, parentMeta domain.KeyMeta, k jsonx.Key) (jsonx.Key, bool, error) {
 	if settings == nil {
 		return k, false, nil
 	}
-	if settings.VLESS != nil {
+	value := reflect.ValueOf(settings).Elem()
+	for i := 0; i < value.NumField(); i++ {
+		field := value.Type().Field(i)
+		if field.Name == "Base" || field.Name == "Raw" {
+			continue
+		}
+		ptr := value.Field(i)
+		if ptr.Kind() != reflect.Pointer || ptr.IsNil() {
+			continue
+		}
+		spec, ok := domain.SpecOf(ptr.Elem().Type())
+		if !ok {
+			continue
+		}
 		obj := &jsonx.Object{}
-		if err := encodeStruct(reflect.ValueOf(settings.VLESS).Elem(), domain.VLESSInboundSpec, obj); err != nil {
+		if err := encodeStruct(ptr.Elem(), spec, obj); err != nil {
 			return k, false, err
 		}
 		k.Value = obj
 		return k, true, nil
 	}
-	if settings.Raw != nil {
-		k.Value = settings.Raw
+	raw := value.FieldByName("Raw")
+	if raw.IsValid() && !raw.IsNil() {
+		k.Value = raw.Interface().(jsonx.Value)
 		return k, true, nil
 	}
 	if obj, ok := parentMeta.OriginalValue.(*jsonx.Object); ok {
@@ -482,6 +587,21 @@ func sameOptionalScalar(v reflect.Value, original jsonx.Value) bool {
 	return sameScalar(v, original)
 }
 
+func isZeroScalar(v reflect.Value) bool {
+	switch v.Kind() {
+	case reflect.String:
+		return v.String() == ""
+	case reflect.Bool:
+		return !v.Bool()
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return v.Int() == 0
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return v.Uint() == 0
+	default:
+		return false
+	}
+}
+
 func sameScalar(v reflect.Value, original jsonx.Value) bool {
 	if original == nil {
 		return false
@@ -490,6 +610,15 @@ func sameScalar(v reflect.Value, original jsonx.Value) bool {
 	case reflect.String:
 		s, ok := original.(*jsonx.String)
 		return ok && s.Decoded == v.String()
+	case reflect.Bool:
+		b, ok := original.(*jsonx.Bool)
+		return ok && b.V == v.Bool()
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		n, ok := original.(*jsonx.Number)
+		return ok && n.Raw == strconv.FormatInt(v.Int(), 10)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		n, ok := original.(*jsonx.Number)
+		return ok && n.Raw == strconv.FormatUint(v.Uint(), 10)
 	default:
 		return false
 	}

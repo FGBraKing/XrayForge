@@ -6,11 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
+
 	"XrayForge/internal/jsonx"
 )
 
 func TestOfficialExamplesCodecRoundTrip(t *testing.T) {
-	root := filepath.Join("..", "..", "..", "reference", "Xray-examples")
+	root := filepath.Join("..", "..", "reference", "Xray-examples")
 	if _, err := os.Stat(root); err != nil {
 		t.Skipf("reference 样本不存在: %v", err)
 	}
@@ -27,8 +29,19 @@ func TestOfficialExamplesCodecRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// 这两个上游样本在注释掉最后一个字段后留下尾逗号，真实 Xray 26.11.9 同样拒绝。
+	// 解析器坚持「不支持尾逗号」，故从无损往返语料中排除；M3 另设非法样本断言语法错误。
+	invalidUpstream := map[string]bool{
+		filepath.Join("VLESS-GRPC", "client.jsonc"):               true,
+		filepath.Join("Trojan-gRPC-Caddy2／Nginx", "client.jsonc"): true,
+	}
 	failures := 0
+	checked := 0
 	for _, path := range files {
+		rel, _ := filepath.Rel(root, path)
+		if invalidUpstream[rel] {
+			continue
+		}
 		src, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
@@ -52,15 +65,13 @@ func TestOfficialExamplesCodecRoundTrip(t *testing.T) {
 			continue
 		}
 		if !jsonx.Equal(v, out) {
-			t.Errorf("%s 往返不等价", path)
+			t.Errorf("%s 往返不等价\n%s", path, cmp.Diff(v, out))
 			failures++
-			if failures <= 2 {
-				_ = os.WriteFile("/tmp/xrayforge-fail.jsonc", jsonx.Stringify(out), 0o600)
-			}
 		}
+		checked++
 	}
 	if failures > 0 {
-		t.Fatalf("%d/%d 个样本失败", failures, len(files))
+		t.Fatalf("%d/%d 个样本失败", failures, checked)
 	}
-	t.Logf("编解码往返样本 %d 个", len(files))
+	t.Logf("编解码往返样本 %d 个（排除 %d 个上游无效配置）", checked, len(files)-checked)
 }

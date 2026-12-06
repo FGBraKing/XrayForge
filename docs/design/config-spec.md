@@ -97,25 +97,26 @@
 
 ## 3. 待核实清单（M1 工作内容）
 
-以下各项只有「存在」，没有「约束」。M1 逐项补齐后才能打开对应字段的校验。
+> 2026-12-07：B3 已完成 M1-1/2/3/4/5/6/7/8/14 的核心链路核实并落入 `internal/domain` 声明表；
+> M1-9/12 完成首轮，剩余细分随 B6 规则实现复核。状态为「部分完成」的项，未展开的嵌套子结构仍需逐项核实。
 
-| 编号 | 范围 | 需要核实的内容 |
+| 编号 | 范围 | 状态与结论 |
 |---|---|---|
-| M1-1 | 入站表单的 7 个协议的 `settings` | 每个字段：类型、必填、默认值、条件依赖、敏感标记 |
-| M1-2 | 出站表单的 8 个协议的 `settings` | 同上 |
-| M1-3 | `streamSettings` | `network` 取值、`security` 取值、各 `*Settings` 子结构的键 |
-| M1-4 | `sniffing` | 全部键、`destOverride` 取值 |
-| M1-5 | `mux`、`proxySettings` | 全部键 |
-| M1-6 | 通用值类型的合法形态 | `PortList`、`Address`、`StringList`、`NetworkList`、`Duration` |
-| M1-7 | `log.logLevel`、`dns.queryStrategy`、`routing.domainStrategy` | 枚举取值 |
-| M1-8 | 标签规则 | 入站/出站是否必须有 `tag`、重复标签的处理、无匹配规则时的默认出站 |
-| M1-9 | `Config.Build()` 中的全部前置校验 | 这是「语义校验」规则的直接来源 |
-| M1-10 | 凭据字段清单 | 所有 `id`、`password`、`privateKey`、`psk` 之类的字段名 |
-| M1-11 | `api`、`stats` 段 | 全部键 |
-| M1-12 | 数字形态 | Xray 是否对整数与浮点有区分要求（对应 [serialization.md](./serialization.md) D-1） |
-| M1-13 | 证书文件 | `certificateFile` 是否在 Build 阶段读取（对应 [xray-integration.md](./xray-integration.md) §5 的未实测项） |
-| M1-14 | 别名协议 | `direct` / `block` / `tunnel` / `mixed` 是否与结构体行为无关（**优先**，见 §2.1） |
-| M1-15 | 段级字段约束 | `log` / `policy` / `dns` / `routing` 各段的字段级约束：必填、取值范围、默认值、条件依赖（§2.3 目前只确认了键名） |
+| M1-1 | 入站表单协议 `settings` | **核心字段已核实**：socks/mixed、http、vless、trojan、dokodemo/tunnel 的顶层键、类型与已确认约束见 `domain/settings.go`、`domain/config.go`，Source 精确到行。vless `users/clients/fallbacks` 内部字段仍未展开（B4）；trojan user 的空密码是否报错未在 Build 中显式检查，保持 `Verified=false` |
+| M1-2 | 出站表单协议 `settings` | **核心字段已核实**：socks、http、vless、trojan、freedom/direct、blackhole/block 顶层字段同上。vless `multiplex/reverse/testseed` 与 freedom `fragment/noise/firewall` 等嵌套结构仅以原始值保留，子字段待 B4/B6 |
+| M1-3 | `streamSettings` | **顶层键与 network/security 已核实**（`transport_internet.go:18-71,94-134`）；各 `*Settings` 子结构的字段仍只保留原始值，B4 继续 |
+| M1-4 | `sniffing` | **已核实**：6 个键与 `destOverride` 取值（`xray.go:63-87`）；`domainsExcluded`/`ipsExcluded` 的规则语法待 B6 |
+| M1-5 | `mux`、`proxySettings` | **已核实顶层事实**：出站 `mux` 是已废弃且被忽略的原始字段（`xray.go:210,368-370`）；VLESS 现行 multiplex 位于 `settings.multiplex`（`vless.go:240-257`）。`proxySettings` 原始保留，具体语义随 B6 |
+| M1-6 | 通用值类型形态 | **已核实**：`StringList` 接受字符串数组或逗号分隔字符串（`common.go:27-42`）；`Address` 只接受字符串，支持 `env:` 前缀（`common.go:53-65`）；`NetworkList` 同理且缺省 Build 为 TCP（`common.go:89-123`）；`PortList` 接受数字、字符串及逗号/区间，不接受数组（`common.go:246-278`）；`Duration` 只接受 Go duration 字符串（`cfgcommon/duration/duration.go:17-34`）。领域通用类型与表单校验在 B5/B6 实现 |
+| M1-7 | 枚举 | **已核实**：logLevel 识别 debug/info/error/none，其余落为 warning（`log.go:49-62`）；queryStrategy 别名见 `dns.go:398-410`，未知值默认 UseIP；domainStrategy 仅 IPIfNonMatch/IPOnDemand 有特判，其余 AsIs（`router.go:78-92`）；transport 枚举见 `transport_internet.go:18-47`。注意：后两者的未知值被 Xray **静默回退**，不能直接当作 `field.enum` error，B6 需按 warning/info 处理 |
+| M1-8 | 标签规则 | **已核实**：tag 可省略；非空 tag 在 inbound/outbound Manager 中重复会报 `existing tag found`（`app/proxyman/inbound/inbound.go:43-47`、`outbound/outbound.go:109-121`）；首个出站成为默认 handler。重复标签规则应为 error；路由无匹配时的实际回退行为待 B6 结合 dispatcher 复核 |
+| M1-9 | `Config.Build()` 前置校验 | **首轮完成**：入站端口条件见 `xray.go:131-159`；协议 Build 的已确认必填项已写入对应 FieldSpec（如 trojan 出站 address/port/password、vless 出站 address/id）。路由 target、balancer、端口冲突等细分随 B6 逐条补 Source |
+| M1-10 | 凭据字段清单 | 进行中：已标记 socks/http `pass`、trojan `password`、vless 出站 `id/seed`；完整清单 B4 |
+| M1-11 | `api`、`stats` 段 | 待 B4 |
+| M1-12 | 数字形态 | **已核实**：Go 结构使用 `uint16/uint32/int16` 等整数反序列化（如 `common.go:125-131`、`vless.go:240-244`）；浮点/指数不能作为整型字段。`jsonx` 保留字面量，B6 按目标类型校验；对应 D-1 可关闭 |
+| M1-13 | 证书文件 | **已实测确认会读取**，见 OQ-9；B4 更新正式清单，M4 补回归 |
+| M1-14 | 别名协议 | **已核实**：loader 中 `mixed → SocksServerConfig`、`tunnel → DokodemoConfig`、`direct → FreedomConfig`、`block → BlackholeConfig`（`xray.go:28-60`），Build 不依赖协议名字符串；编解码按同一结构处理，协议名原样保留 |
+| M1-15 | 段级字段约束 | 待 B4（log/policy/dns/routing） |
 
 ## 4. M1 的工作方法
 

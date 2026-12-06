@@ -1,0 +1,209 @@
+package domain
+
+import "XrayForge/internal/jsonx"
+
+// SocksAccount 同时用于 socks 与 http 的 users/accounts 元素。
+type SocksAccount struct {
+	Base
+	Username string
+	Password string
+}
+
+type SocksInboundSettings struct {
+	Base
+	AuthMethod string
+	Users      []*SocksAccount
+	Accounts   []*SocksAccount
+	UDP        bool
+	Host       Optional[jsonx.Value]
+	UserLevel  uint32
+}
+
+type HTTPInboundSettings struct {
+	Base
+	Users       []*SocksAccount
+	Accounts    []*SocksAccount
+	Transparent bool
+	UserLevel   uint32
+}
+
+type TrojanUser struct {
+	Base
+	Password string
+	Level    uint32
+	Email    string
+}
+
+type TrojanInboundSettings struct {
+	Base
+	Users     []*TrojanUser
+	Clients   []*TrojanUser
+	Fallbacks jsonx.Value
+}
+
+type DokodemoSettings struct {
+	Base
+	AllowedNetwork Optional[jsonx.Value]
+	RewriteAddress Optional[jsonx.Value]
+	RewritePort    uint16
+	Network        Optional[jsonx.Value]
+	Address        Optional[jsonx.Value]
+	Port           uint16
+	PortMap        jsonx.Value
+	FollowRedirect bool
+	UserLevel      uint32
+}
+
+// 出站 settings 中尚未展开的嵌套结构（fallbacks、fragment 等）用 jsonx.Value 原样保留。
+type SocksOutboundSettings struct {
+	Base
+	Address  Optional[jsonx.Value]
+	Port     uint16
+	Level    uint32
+	Email    string
+	Username string
+	Password string
+}
+
+type HTTPOutboundSettings struct {
+	Base
+	Address  Optional[jsonx.Value]
+	Port     uint16
+	Level    uint32
+	Email    string
+	Username string
+	Password string
+	Headers  jsonx.Value
+}
+
+type TrojanOutboundSettings struct {
+	Base
+	Address  Optional[jsonx.Value]
+	Port     uint16
+	Level    uint32
+	Email    string
+	Password string
+}
+
+type FreedomSettings struct {
+	Base
+	TargetStrategy string
+	DomainStrategy string
+	Redirect       string
+	UserLevel      uint32
+	Fragment       jsonx.Value
+	Noise          jsonx.Value
+	Noises         jsonx.Value
+	ProxyProtocol  uint32
+	IPsBlocked     jsonx.Value
+	Firewall       jsonx.Value
+	FinalRules     jsonx.Value
+}
+
+type BlackholeSettings struct {
+	Base
+	Response jsonx.Value
+}
+
+var (
+	SocksAccountSpec   *TypeSpec
+	SocksInboundSpec   *TypeSpec
+	HTTPInboundSpec    *TypeSpec
+	TrojanUserSpec     *TypeSpec
+	TrojanInboundSpec  *TypeSpec
+	DokodemoSpec       *TypeSpec
+	SocksOutboundSpec  *TypeSpec
+	HTTPOutboundSpec   *TypeSpec
+	TrojanOutboundSpec *TypeSpec
+	FreedomSpec        *TypeSpec
+	BlackholeSpec      *TypeSpec
+)
+
+func registerCoreSettings() {
+	SocksAccountSpec = MustRegister[SocksAccount]("SocksAccount", []FieldSpec{
+		{Name: "user", GoName: "Username", Shape: ShapeScalar, Source: "infra/conf/socks.go:11", Verified: true},
+		{Name: "pass", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/socks.go:12", Verified: true},
+	})
+	SocksInboundSpec = MustRegister[SocksInboundSettings]("SocksInboundSettings", []FieldSpec{
+		{Name: "auth", GoName: "AuthMethod", Shape: ShapeScalar, Enum: []string{"noauth", "password"}, Default: "noauth", Source: "infra/conf/socks.go:28,38-45", Verified: true},
+		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/socks.go:29", Verified: true},
+		{Name: "accounts", GoName: "Accounts", Shape: ShapeArray, Source: "infra/conf/socks.go:30,47-49", Verified: true},
+		{Name: "udp", GoName: "UDP", Shape: ShapeScalar, Source: "infra/conf/socks.go:31,58", Verified: true},
+		{Name: "ip", GoName: "Host", Shape: ShapeRaw, Source: "infra/conf/socks.go:32", Verified: true},
+		{Name: "userLevel", GoName: "UserLevel", Shape: ShapeScalar, Source: "infra/conf/socks.go:33", Verified: true},
+	})
+	HTTPInboundSpec = MustRegister[HTTPInboundSettings]("HTTPInboundSettings", []FieldSpec{
+		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/http.go:23", Verified: true},
+		{Name: "accounts", GoName: "Accounts", Shape: ShapeArray, Source: "infra/conf/http.go:24,35-37", Verified: true},
+		{Name: "allowTransparent", GoName: "Transparent", Shape: ShapeScalar, Source: "infra/conf/http.go:25", Verified: true},
+		{Name: "userLevel", GoName: "UserLevel", Shape: ShapeScalar, Source: "infra/conf/http.go:26", Verified: true},
+	})
+	TrojanUserSpec = MustRegister[TrojanUser]("TrojanUser", []FieldSpec{
+		{Name: "password", GoName: "Password", Shape: ShapeScalar, Required: true, Secret: true, Source: "infra/conf/trojan.go:72; Build 未显式检查空密码，故 Required 仅表示语义必填待 M3 复核", Verified: false},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/trojan.go:73", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/trojan.go:74", Verified: true},
+	})
+	TrojanInboundSpec = MustRegister[TrojanInboundSettings]("TrojanInboundSettings", []FieldSpec{
+		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/trojan.go:79", Verified: true},
+		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/trojan.go:80,88-90", Verified: true},
+		{Name: "fallbacks", GoName: "Fallbacks", Shape: ShapeRaw, Source: "infra/conf/trojan.go:81", Verified: true},
+	})
+	DokodemoSpec = MustRegister[DokodemoSettings]("DokodemoSettings", []FieldSpec{
+		{Name: "allowedNetwork", GoName: "AllowedNetwork", Shape: ShapeRaw, Source: "infra/conf/dokodemo.go:11", Verified: true},
+		{Name: "rewriteAddress", GoName: "RewriteAddress", Shape: ShapeRaw, Source: "infra/conf/dokodemo.go:12", Verified: true},
+		{Name: "rewritePort", GoName: "RewritePort", Shape: ShapeScalar, Source: "infra/conf/dokodemo.go:13", Verified: true},
+		{Name: "network", GoName: "Network", Shape: ShapeRaw, Source: "infra/conf/dokodemo.go:14,23-25", Verified: true},
+		{Name: "address", GoName: "Address", Shape: ShapeRaw, Source: "infra/conf/dokodemo.go:15,26-28", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Source: "infra/conf/dokodemo.go:16,29-31", Verified: true},
+		{Name: "portMap", GoName: "PortMap", Shape: ShapeRaw, Source: "infra/conf/dokodemo.go:17,39-43", Verified: true},
+		{Name: "followRedirect", GoName: "FollowRedirect", Shape: ShapeScalar, Source: "infra/conf/dokodemo.go:18", Verified: true},
+		{Name: "userLevel", GoName: "UserLevel", Shape: ShapeScalar, Source: "infra/conf/dokodemo.go:19", Verified: true},
+	})
+	SocksOutboundSpec = MustRegister[SocksOutboundSettings]("SocksOutboundSettings", []FieldSpec{
+		{Name: "address", GoName: "Address", Shape: ShapeRaw, Source: "infra/conf/socks.go:68", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Source: "infra/conf/socks.go:69", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/socks.go:70", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/socks.go:71", Verified: true},
+		{Name: "user", GoName: "Username", Shape: ShapeScalar, Source: "infra/conf/socks.go:72,83-94", Verified: true},
+		{Name: "pass", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/socks.go:73", Verified: true},
+	})
+	HTTPOutboundSpec = MustRegister[HTTPOutboundSettings]("HTTPOutboundSettings", []FieldSpec{
+		{Name: "address", GoName: "Address", Shape: ShapeRaw, Source: "infra/conf/http.go:50", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Source: "infra/conf/http.go:51", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/http.go:52", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/http.go:53", Verified: true},
+		{Name: "user", GoName: "Username", Shape: ShapeScalar, Source: "infra/conf/http.go:54", Verified: true},
+		{Name: "pass", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/http.go:55", Verified: true},
+		{Name: "headers", GoName: "Headers", Shape: ShapeRaw, Source: "infra/conf/http.go:56", Verified: true},
+	})
+	TrojanOutboundSpec = MustRegister[TrojanOutboundSettings]("TrojanOutboundSettings", []FieldSpec{
+		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/trojan.go:22,35-37", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Source: "infra/conf/trojan.go:23,38-40", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/trojan.go:24", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/trojan.go:25", Verified: true},
+		{Name: "password", GoName: "Password", Shape: ShapeScalar, Required: true, Secret: true, Source: "infra/conf/trojan.go:26,41-43", Verified: true},
+	})
+	FreedomSpec = MustRegister[FreedomSettings]("FreedomSettings", []FieldSpec{
+		{Name: "targetStrategy", GoName: "TargetStrategy", Shape: ShapeScalar, Enum: FreedomStrategies(), Source: "infra/conf/freedom.go:21,90-119", Verified: true},
+		{Name: "domainStrategy", GoName: "DomainStrategy", Shape: ShapeScalar, Enum: FreedomStrategies(), Source: "infra/conf/freedom.go:22,91-93", Verified: true},
+		{Name: "redirect", GoName: "Redirect", Shape: ShapeScalar, Source: "infra/conf/freedom.go:23", Verified: true},
+		{Name: "userLevel", GoName: "UserLevel", Shape: ShapeScalar, Source: "infra/conf/freedom.go:24", Verified: true},
+		{Name: "fragment", GoName: "Fragment", Shape: ShapeRaw, Source: "infra/conf/freedom.go:25", Verified: true},
+		{Name: "noise", GoName: "Noise", Shape: ShapeRaw, Source: "infra/conf/freedom.go:26", Verified: true},
+		{Name: "noises", GoName: "Noises", Shape: ShapeRaw, Source: "infra/conf/freedom.go:27", Verified: true},
+		{Name: "proxyProtocol", GoName: "ProxyProtocol", Shape: ShapeScalar, Source: "infra/conf/freedom.go:28", Verified: true},
+		{Name: "ipsBlocked", GoName: "IPsBlocked", Shape: ShapeRaw, Source: "infra/conf/freedom.go:29", Verified: true},
+		{Name: "firewall", GoName: "Firewall", Shape: ShapeRaw, Source: "infra/conf/freedom.go:30", Verified: true},
+		{Name: "finalRules", GoName: "FinalRules", Shape: ShapeRaw, Source: "infra/conf/freedom.go:31", Verified: true},
+	})
+	BlackholeSpec = MustRegister[BlackholeSettings]("BlackholeSettings", []FieldSpec{
+		{Name: "response", GoName: "Response", Shape: ShapeRaw, Source: "infra/conf/blackhole.go:19,29-44", Verified: true},
+	})
+}
+
+func FreedomStrategies() []string {
+	return []string{
+		"asis", "useip", "useipv4", "useipv6", "useipv4v6", "useipv6v4",
+		"forceip", "forceipv4", "forceipv6", "forceipv4v6", "forceipv6v4",
+	}
+}

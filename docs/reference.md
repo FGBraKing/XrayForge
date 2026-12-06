@@ -32,6 +32,10 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 `reference/Xray-examples` 共 36 个场景目录、**98 个 `.jsonc` 配置文件，0 个 `.json`**。
 其中 14 个含 `//` 行注释（含行尾注释），无 `#`、无 `/* */`。
 
+2026-12-07 实测：`VLESS-GRPC/client.jsonc` 与 `Trojan-gRPC-Caddy2／Nginx/client.jsonc`
+在注释掉最后一个字段后留下尾逗号，真实 Xray 26.11.9 也以 `invalid character '}' looking for beginning of object key string`
+拒绝。因此无损往返语料为 **96 个可解析样本 + 2 个上游无效语法样本**；后者用于语法错误测试，不计入往返通过数。
+
 结论：
 
 - 往返样本必须按 `*.jsonc` 收集，不能按 `config.json` 收集。

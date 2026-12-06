@@ -81,7 +81,7 @@ type NativeResult struct {
 | field | `field.range` | 数值越界 | error |
 | field | `field.pattern` | 字符串格式不符（如 UUID、端口范围） | error |
 | field | `field.condition` | 条件依赖不满足 | error |
-| semantic | `semantic.duplicate_tag` | 入站或出站 `tag` 重复 | 见 M1-8 |
+| semantic | `semantic.duplicate_tag` | 入站或出站非空 `tag` 重复 | error（[已核实] `app/proxyman/inbound/inbound.go:43-47`、`outbound/outbound.go:113-118`：`existing tag found`；空 tag 允许且不进入标签表） |
 | semantic | `semantic.port_conflict` | 同一监听地址上的端口区间重叠 | warning |
 | semantic | `semantic.target_conflict` | 路由规则同时写了 `outboundTag` 和 `balancerTag` | 见 M1-9 |
 | reference | `reference.unknown_inbound_tag` | `inboundTag` 引用不存在的入站 | error |
@@ -90,6 +90,7 @@ type NativeResult struct {
 | reference | `reference.empty_selector` | 负载均衡器的 `selector` 为空或全部指向不存在的出站 | error |
 | reference | `reference.dangling_dns_tag` | `dns.servers[].tag` 无引用方 | info |
 | version | `version.binary_mismatch` | 二进制版本与 26.11.9 不一致 | info |
+| structural | `structure.inbound_port_required` | 入站监听 IP/AnyIP 但缺少 `port`（Unix socket 与 TUN 除外） | error（`infra/conf/xray.go:131-159`） |
 | version | `version.unsupported_field` | 字段超出 `since` / `until`（首版不会触发） | warning |
 | xray | `xray.config_rejected` | `run -test` 判定配置无效 | error |
 | xray | `xray.env_missing` | 环境缺失（geo 资产、证书文件等），非配置错误 | warning |

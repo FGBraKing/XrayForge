@@ -120,7 +120,7 @@ func TestSyntaxErrorPosition(t *testing.T) {
 }
 
 func TestOfficialExamplesRoundTrip(t *testing.T) {
-	root := filepath.Join("..", "..", "..", "reference", "Xray-examples")
+	root := filepath.Join("..", "..", "reference", "Xray-examples")
 	if _, err := os.Stat(root); err != nil {
 		t.Skipf("reference 样本不存在: %v", err)
 	}
@@ -142,6 +142,11 @@ func TestOfficialExamplesRoundTrip(t *testing.T) {
 	}
 	checked := 0
 	for _, path := range files {
+		rel, _ := filepath.Rel(root, path)
+		if rel == filepath.Join("VLESS-GRPC", "client.jsonc") ||
+			rel == filepath.Join("Trojan-gRPC-Caddy2／Nginx", "client.jsonc") {
+			continue // 上游无效尾逗号，真实 Xray 也拒绝；见 serialization 样本说明。
+		}
 		src, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)

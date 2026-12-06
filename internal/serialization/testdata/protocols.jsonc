@@ -1,0 +1,258 @@
+[
+  {
+    "kind": "inbound",
+    "protocol": "mixed",
+    "source": "Serverless-for-Iran/serverless_for_Iran.jsonc",
+    "value": {
+      "tag": "mixed-in",
+      // "listen": "127.0.0.1",
+      "port": 10808,
+      "protocol": "mixed",
+      "sniffing": {
+        "enabled": true,
+        "destOverride": [
+          "fakedns"
+        ],
+        "routeOnly": false
+      },
+      "settings": {
+        "udp": true,
+        "ip": "127.0.0.1"
+      },
+      "streamSettings": {
+        "sockopt": {
+          "tcpKeepAliveInterval": 1,
+          "tcpKeepAliveIdle": 46
+        }
+      }
+    }
+  },
+  {
+    "kind": "outbound",
+    "protocol": "direct",
+    "source": "Serverless-for-Iran/serverless_for_Iran.jsonc",
+    "value": {
+      "tag": "udp-direct-out",
+      "protocol": "direct",
+      "settings": {
+        "targetStrategy": "ForceIPv6v4"
+      }
+    }
+  },
+  {
+    "kind": "outbound",
+    "protocol": "trojan",
+    "source": "Trojan-TCP-TLS (minimal)/config_client.jsonc",
+    "value": {
+      "protocol": "trojan",
+      "settings": {
+        "servers": [
+          {
+            "address": "example.com",
+            "port": 443,
+            "password": "your password"
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "tls"
+      }
+    }
+  },
+  {
+    "kind": "outbound",
+    "protocol": "vless",
+    "source": "VLESS-TCP/config_client.jsonc",
+    "value": {
+      "protocol": "vless",
+      "settings": {
+        "address": "1.2.3.4",
+        "port": 1234,
+        "id": "",
+        "encryption": "none",
+        "level": 0
+      },
+      "streamSettings": {
+        "network": "tcp"
+      },
+      "tag": "proxy"
+    }
+  },
+  {
+    "kind": "outbound",
+    "protocol": "socks",
+    "source": "Socks5-TLS/config_client.jsonc",
+    "value": {
+      "protocol": "socks",
+      "settings": {
+        "servers": [
+          {
+            "address": "",
+            "port": 1234,
+            "users": [
+              {
+                "user": "",
+                "pass": ""
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "example.domain",
+          "allowInsecure": false
+        }
+      },
+      "tag": "proxy"
+    }
+  },
+  {
+    "kind": "outbound",
+    "protocol": "blackhole",
+    "source": "Trojan-gRPC-Caddy2／Nginx/server.jsonc",
+    "value": {
+      "tag": "blocked",
+      "protocol": "blackhole",
+      "settings": {}
+    }
+  },
+  {
+    "kind": "inbound",
+    "protocol": "http",
+    "source": "VLESS-HTTP-Caddy/VLESS-H2C-Caddy/client.jsonc",
+    "value": {
+      "port": "1081",
+      "protocol": "http",
+      "settings": {}
+    }
+  },
+  {
+    "kind": "inbound",
+    "protocol": "socks",
+    "source": "VLESS-XHTTP3-Nginx/client.jsonc",
+    "value": {
+      "port": "1080",
+      "listen": "::1",
+      "protocol": "socks",
+      "settings": {
+        "udp": true
+      }
+    }
+  },
+  {
+    "kind": "inbound",
+    "protocol": "dokodemo-door",
+    "source": "Serverless-for-Iran/serverless_with_mitm_for_Iran.jsonc",
+    "value": {
+      "tag": "dns-in",
+      "port": 10853,
+      "protocol": "dokodemo-door",
+      "settings": {
+        "address": "1.1.1.1",
+        "port": 53,
+        "network": "tcp,udp"
+      }
+    }
+  },
+  {
+    "kind": "inbound",
+    "protocol": "vless",
+    "source": "VLESS-GRPC/server.jsonc",
+    "value": {
+      "listen": "/dev/shm/Xray-VLESS-gRPC.socket,0666",
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "id": "" // 填写你的 UUID
+          }
+        ],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "grpc",
+        "grpcSettings": {
+          "serviceName": "" // 填写你的 ServiceName
+        }
+      }
+    }
+  },
+  {
+    "kind": "inbound",
+    "protocol": "trojan",
+    "source": "Trojan-gRPC-Caddy2／Nginx/server.jsonc",
+    "value": {
+      "listen": "/dev/shm/Xray-Trojan-gRPC.socket,0666",
+      "protocol": "trojan",
+      "settings": {
+        "clients": [
+          {
+            "password": "" // 填写你的 password
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "grpc",
+        "grpcSettings": {
+          "serviceName": "" // 填写你的 ServiceName
+        }
+      }
+    }
+  },
+  {
+    "kind": "outbound",
+    "protocol": "freedom",
+    "source": "All-in-One-fallbacks-Nginx/server.jsonc",
+    "value": {
+      "protocol": "freedom",
+      "settings": {}
+    }
+  },
+  {
+    "kind": "inbound",
+    "protocol": "tunnel",
+    "source": "Serverless-for-Iran/serverless_for_Iran.jsonc",
+    "value": {
+      "tag": "dns-in",
+      // "listen": "127.0.0.1",
+      "port": 10853,
+      "protocol": "tunnel",
+      "settings": {
+        "address": "127.0.0.1",
+        "port": 53,
+        "network": "tcp,udp"
+      },
+      "streamSettings": {
+        "sockopt": {
+          "tcpKeepAliveInterval": 1,
+          "tcpKeepAliveIdle": 46
+        }
+      }
+    }
+  },
+  {
+    "kind": "outbound",
+    "protocol": "block",
+    "source": "Serverless-for-Iran/serverless_for_Iran.jsonc（省略 settings 的正例）",
+    "value": {"tag": "block-out", "protocol": "block"}
+  },
+  {
+    "kind": "outbound",
+    "protocol": "http",
+    "source": "infra/conf/http.go:49-57 手工构造正例",
+    "value": {
+      "protocol": "http",
+      "settings": {
+        "address": "127.0.0.1",
+        "port": 8080,
+        "user": "example",
+        "pass": "example-pass",
+        "headers": {"X-Example": "1"}
+      }
+    }
+  }
+]

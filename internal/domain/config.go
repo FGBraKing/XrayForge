@@ -22,26 +22,39 @@ type Inbound struct {
 	Settings *InboundSettings
 	Stream   Optional[*StreamSettings]
 	Tag      Optional[string]
+	Sniffing Optional[*Sniffing]
 }
 
 type Outbound struct {
 	Base
-	Protocol string
-	Settings *OutboundSettings
-	Tag      Optional[string]
-	Stream   Optional[*StreamSettings]
+	Protocol       string
+	Settings       *OutboundSettings
+	Tag            Optional[string]
+	Stream         Optional[*StreamSettings]
+	ProxySettings  jsonx.Value
+	Mux            jsonx.Value
+	TargetStrategy string
 }
 
-// InboundSettings 按协议分派；Known=false 时 Raw 保存完整 settings 值。
+// InboundSettings 按协议分派；Raw 始终保留完整 settings 值，强类型子结构只覆盖已整理协议。
 type InboundSettings struct {
 	Base
-	VLESS *VLESSInboundSettings
-	Raw   jsonx.Value
+	VLESS    *VLESSInboundSettings
+	Socks    *SocksInboundSettings
+	HTTP     *HTTPInboundSettings
+	Trojan   *TrojanInboundSettings
+	Dokodemo *DokodemoSettings
+	Raw      jsonx.Value
 }
 
 type OutboundSettings struct {
 	Base
-	Raw jsonx.Value
+	Socks     *SocksOutboundSettings
+	HTTP      *HTTPOutboundSettings
+	Trojan    *TrojanOutboundSettings
+	Freedom   *FreedomSettings
+	Blackhole *BlackholeSettings
+	Raw       jsonx.Value
 }
 
 type VLESSInboundSettings struct {
@@ -55,8 +68,36 @@ type VLESSInboundSettings struct {
 // StreamSettings 只声明 M0.5 用到的字段；其余键进 Extra。
 type StreamSettings struct {
 	Base
-	Network  Optional[string]
-	Security Optional[string]
+	Address             Optional[jsonx.Value]
+	Port                uint16
+	Method              Optional[string]
+	Network             Optional[string]
+	Security            Optional[string]
+	FinalMask           jsonx.Value
+	TLSSettings         jsonx.Value
+	REALITYSettings     jsonx.Value
+	RAWSettings         jsonx.Value
+	TCPSettings         jsonx.Value
+	XHTTPSettings       jsonx.Value
+	SplitHTTPSettings   jsonx.Value
+	KCPSettings         jsonx.Value
+	GRPCSettings        jsonx.Value
+	WSSettings          jsonx.Value
+	HTTPUPGRADESettings jsonx.Value
+	HysteriaSettings    jsonx.Value
+	MASQUESettings      jsonx.Value
+	XDRIVESettings      jsonx.Value
+	SocketSettings      jsonx.Value
+}
+
+type Sniffing struct {
+	Base
+	Enabled         bool
+	DestOverride    jsonx.Value
+	DomainsExcluded jsonx.Value
+	IPsExcluded     jsonx.Value
+	MetadataOnly    bool
+	RouteOnly       bool
 }
 
 var (
@@ -67,6 +108,7 @@ var (
 	OutboundSettingsSpec *TypeSpec
 	VLESSInboundSpec     *TypeSpec
 	StreamSettingsSpec   *TypeSpec
+	SniffingSpec         *TypeSpec
 )
 
 func init() {
@@ -80,19 +122,32 @@ func init() {
 		{Name: "protocol", GoName: "Protocol", Shape: ShapeScalar, Required: true, Source: "infra/conf/xray.go", Verified: true},
 		{Name: "settings", GoName: "Settings", Shape: ShapeSettings, Source: "infra/conf/xray.go", Verified: true},
 		{Name: "streamSettings", GoName: "Stream", Shape: ShapeObject, Source: "infra/conf/xray.go", Verified: true},
-		{Name: "tag", GoName: "Tag", Shape: ShapeScalar, Source: "infra/conf/xray.go", Verified: true},
+		{Name: "tag", GoName: "Tag", Shape: ShapeScalar, Source: "infra/conf/xray.go:112", Verified: true},
+		{Name: "sniffing", GoName: "Sniffing", Shape: ShapeObject, Source: "infra/conf/xray.go:114", Verified: true},
 	})
 	OutboundSpec = MustRegister[Outbound]("Outbound", []FieldSpec{
 		{Name: "protocol", GoName: "Protocol", Shape: ShapeScalar, Required: true, Source: "infra/conf/xray.go", Verified: true},
 		{Name: "settings", GoName: "Settings", Shape: ShapeSettings, Source: "infra/conf/xray.go", Verified: true},
-		{Name: "tag", GoName: "Tag", Shape: ShapeScalar, Source: "infra/conf/xray.go", Verified: true},
-		{Name: "streamSettings", GoName: "Stream", Shape: ShapeObject, Source: "infra/conf/xray.go", Verified: true},
+		{Name: "tag", GoName: "Tag", Shape: ShapeScalar, Source: "infra/conf/xray.go:207", Verified: true},
+		{Name: "streamSettings", GoName: "Stream", Shape: ShapeObject, Source: "infra/conf/xray.go:208", Verified: true},
+		{Name: "proxySettings", GoName: "ProxySettings", Shape: ShapeRaw, Source: "infra/conf/xray.go:209", Verified: true},
+		{Name: "mux", GoName: "Mux", Shape: ShapeRaw, Source: "infra/conf/xray.go:210,368-370：已废弃且被忽略", Verified: true},
+		{Name: "targetStrategy", GoName: "TargetStrategy", Shape: ShapeScalar, Source: "infra/conf/xray.go:211", Verified: true},
 	})
 	InboundSettingsSpec = MustRegister[InboundSettings]("InboundSettings", []FieldSpec{
 		{Name: "vless", GoName: "VLESS", Shape: ShapeObject},
+		{Name: "socks", GoName: "Socks", Shape: ShapeObject},
+		{Name: "http", GoName: "HTTP", Shape: ShapeObject},
+		{Name: "trojan", GoName: "Trojan", Shape: ShapeObject},
+		{Name: "dokodemo", GoName: "Dokodemo", Shape: ShapeObject},
 		{Name: "raw", GoName: "Raw", Shape: ShapeRaw},
 	})
 	OutboundSettingsSpec = MustRegister[OutboundSettings]("OutboundSettings", []FieldSpec{
+		{Name: "socks", GoName: "Socks", Shape: ShapeObject},
+		{Name: "http", GoName: "HTTP", Shape: ShapeObject},
+		{Name: "trojan", GoName: "Trojan", Shape: ShapeObject},
+		{Name: "freedom", GoName: "Freedom", Shape: ShapeObject},
+		{Name: "blackhole", GoName: "Blackhole", Shape: ShapeObject},
 		{Name: "raw", GoName: "Raw", Shape: ShapeRaw},
 	})
 	VLESSInboundSpec = MustRegister[VLESSInboundSettings]("VLESSInboundSettings", []FieldSpec{
@@ -102,24 +157,42 @@ func init() {
 		{Name: "fallbacks", GoName: "Fallbacks", Shape: ShapeArray, Source: "infra/conf/vless.go:33", Verified: false},
 	})
 	StreamSettingsSpec = MustRegister[StreamSettings]("StreamSettings", []FieldSpec{
-		{Name: "network", GoName: "Network", Shape: ShapeScalar, Source: "infra/conf/transport_internet.go", Verified: true},
-		{Name: "security", GoName: "Security", Shape: ShapeScalar, Source: "infra/conf/transport_internet.go", Verified: true},
+		{Name: "address", GoName: "Address", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:51", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Source: "infra/conf/transport_internet.go:52", Verified: true},
+		{Name: "method", GoName: "Method", Shape: ShapeScalar, Enum: TransportNetworks(), Source: "infra/conf/transport_internet.go:53,82-84", Verified: true},
+		{Name: "network", GoName: "Network", Shape: ShapeScalar, Enum: TransportNetworks(), Source: "infra/conf/transport_internet.go:54,18-47", Verified: true},
+		{Name: "security", GoName: "Security", Shape: ShapeScalar, Enum: []string{"", "none", "tls", "reality", "xtls"}, Source: "infra/conf/transport_internet.go:94-134；xtls 已移除并报错", Verified: true},
+		{Name: "finalmask", GoName: "FinalMask", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:56", Verified: true},
+		{Name: "tlsSettings", GoName: "TLSSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:57", Verified: true},
+		{Name: "realitySettings", GoName: "REALITYSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:58", Verified: true},
+		{Name: "rawSettings", GoName: "RAWSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:59", Verified: true},
+		{Name: "tcpSettings", GoName: "TCPSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:60", Verified: true},
+		{Name: "xhttpSettings", GoName: "XHTTPSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:61", Verified: true},
+		{Name: "splithttpSettings", GoName: "SplitHTTPSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:62", Verified: true},
+		{Name: "kcpSettings", GoName: "KCPSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:63", Verified: true},
+		{Name: "grpcSettings", GoName: "GRPCSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:64", Verified: true},
+		{Name: "wsSettings", GoName: "WSSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:65", Verified: true},
+		{Name: "httpupgradeSettings", GoName: "HTTPUPGRADESettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:66", Verified: true},
+		{Name: "hysteriaSettings", GoName: "HysteriaSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:67", Verified: true},
+		{Name: "masqueSettings", GoName: "MASQUESettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:68", Verified: true},
+		{Name: "xdriveSettings", GoName: "XDRIVESettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:69", Verified: true},
+		{Name: "sockopt", GoName: "SocketSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:70", Verified: true},
 	})
+	SniffingSpec = MustRegister[Sniffing]("Sniffing", []FieldSpec{
+		{Name: "enabled", GoName: "Enabled", Shape: ShapeScalar, Source: "infra/conf/xray.go:64", Verified: true},
+		{Name: "destOverride", GoName: "DestOverride", Shape: ShapeRaw, Enum: []string{"http", "tls", "https", "ssl", "quic", "fakedns", "fakedns+others"}, Source: "infra/conf/xray.go:65,75-87", Verified: true},
+		{Name: "domainsExcluded", GoName: "DomainsExcluded", Shape: ShapeRaw, Source: "infra/conf/xray.go:66", Verified: true},
+		{Name: "ipsExcluded", GoName: "IPsExcluded", Shape: ShapeRaw, Source: "infra/conf/xray.go:67", Verified: true},
+		{Name: "metadataOnly", GoName: "MetadataOnly", Shape: ShapeScalar, Source: "infra/conf/xray.go:68", Verified: true},
+		{Name: "routeOnly", GoName: "RouteOnly", Shape: ShapeScalar, Source: "infra/conf/xray.go:69", Verified: true},
+	})
+	registerCoreSettings()
 }
 
-// KnownInboundProtocol 判断协议是否已建立表单模型。
-func KnownInboundProtocol(protocol string) bool { return protocol == "vless" }
-
-// ProtocolExists 判断协议名是否存在于 26.11.9 的 loader 清单。
-// 切片只覆盖已核实会在示例中出现的协议，M1 必须补全清单。
-func ProtocolExists(protocol string) bool {
-	switch protocol {
-	case "vless", "vmess", "trojan", "shadowsocks", "socks", "http", "dokodemo-door",
-		"freedom", "blackhole", "wireguard", "hysteria", "masque", "tun", "loopback",
-		"dns", "shadowsocks2022":
-		return true
-	default:
-		return false
+func TransportNetworks() []string {
+	return []string{
+		"raw", "tcp", "xhttp", "splithttp", "kcp", "mkcp", "grpc", "ws", "websocket",
+		"httpupgrade", "h2", "h3", "http", "quic", "hysteria", "masque", "xdrive",
 	}
 }
 

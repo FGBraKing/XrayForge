@@ -28,11 +28,12 @@ type KeyMeta struct {
 // Base 嵌入所有已知结构，保存原始键顺序、未知内容与容器注释。
 // RawOrder 记录每个原始位置对应的键：已知键指向规范名，未知/重复键指向 Extra 下标。
 type Base struct {
-	Extra    []RawField
-	Order    []string
-	RawOrder []RawRef
-	Meta     map[string]KeyMeta
-	Trailing jsonx.Comments
+	Extra       []RawField
+	Order       []string
+	RawOrder    []RawRef
+	Meta        map[string]KeyMeta
+	BeforeClose jsonx.Comments
+	Trailing    jsonx.Comments
 
 	// 数组元素的前后注释挂在元素自身，避免下标变化后错位。
 	ItemBefore jsonx.Comments

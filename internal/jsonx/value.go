@@ -10,8 +10,9 @@ type Comments []string
 
 // Object 的 Keys 保持源码顺序；Trailing 保存对象结束花括号之后的注释。
 type Object struct {
-	Keys     []Key
-	Trailing Comments
+	Keys        []Key
+	BeforeClose Comments
+	Trailing    Comments
 }
 
 // Key 保存键的原始拼写及其前后注释。
@@ -24,10 +25,11 @@ type Key struct {
 }
 
 type Array struct {
-	Items    []Value
-	Before   []Comments
-	After    []Comments
-	Trailing Comments
+	Items       []Value
+	Before      []Comments
+	After       []Comments
+	BeforeClose Comments
+	Trailing    Comments
 }
 
 // String 同时保留原始字面量与解码值；未编辑时写回 Raw。
@@ -61,7 +63,10 @@ func Clone(v Value) Value {
 		if x == nil {
 			return (*Object)(nil)
 		}
-		out := &Object{Trailing: append(Comments(nil), x.Trailing...)}
+		out := &Object{
+			BeforeClose: append(Comments(nil), x.BeforeClose...),
+			Trailing:    append(Comments(nil), x.Trailing...),
+		}
 		for _, k := range x.Keys {
 			out.Keys = append(out.Keys, Key{
 				Name:        k.Name,
@@ -73,7 +78,10 @@ func Clone(v Value) Value {
 		}
 		return out
 	case *Array:
-		out := &Array{Trailing: append(Comments(nil), x.Trailing...)}
+		out := &Array{
+			BeforeClose: append(Comments(nil), x.BeforeClose...),
+			Trailing:    append(Comments(nil), x.Trailing...),
+		}
 		for _, c := range x.Before {
 			out.Before = append(out.Before, append(Comments(nil), c...))
 		}
@@ -105,12 +113,12 @@ func CountComments(v Value) int {
 	n := 0
 	switch x := v.(type) {
 	case *Object:
-		n += len(x.Trailing)
+		n += len(x.BeforeClose) + len(x.Trailing)
 		for _, k := range x.Keys {
 			n += len(k.Before) + len(k.ValueBefore) + len(k.After) + CountComments(k.Value)
 		}
 	case *Array:
-		n += len(x.Trailing)
+		n += len(x.BeforeClose) + len(x.Trailing)
 		for _, c := range x.Before {
 			n += len(c)
 		}

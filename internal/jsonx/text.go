@@ -38,7 +38,14 @@ func writeValue(b *strings.Builder, v Value, depth int) {
 
 func writeObject(b *strings.Builder, o *Object, depth int) {
 	if len(o.Keys) == 0 {
-		b.WriteString("{}")
+		if len(o.BeforeClose) > 0 {
+			b.WriteString("{\n")
+			writeComments(b, o.BeforeClose, depth+1)
+			indent(b, depth)
+			b.WriteByte('}')
+		} else {
+			b.WriteString("{}")
+		}
 		writeTrailing(b, o.Trailing, depth)
 		return
 	}
@@ -64,6 +71,7 @@ func writeObject(b *strings.Builder, o *Object, depth int) {
 		}
 		b.WriteByte('\n')
 	}
+	writeComments(b, o.BeforeClose, depth+1)
 	indent(b, depth)
 	b.WriteByte('}')
 	writeTrailing(b, o.Trailing, depth)
@@ -71,7 +79,14 @@ func writeObject(b *strings.Builder, o *Object, depth int) {
 
 func writeArray(b *strings.Builder, a *Array, depth int) {
 	if len(a.Items) == 0 {
-		b.WriteString("[]")
+		if len(a.BeforeClose) > 0 {
+			b.WriteString("[\n")
+			writeComments(b, a.BeforeClose, depth+1)
+			indent(b, depth)
+			b.WriteByte(']')
+		} else {
+			b.WriteString("[]")
+		}
 		writeTrailing(b, a.Trailing, depth)
 		return
 	}
@@ -91,6 +106,7 @@ func writeArray(b *strings.Builder, a *Array, depth int) {
 		}
 		b.WriteByte('\n')
 	}
+	writeComments(b, a.BeforeClose, depth+1)
 	indent(b, depth)
 	b.WriteByte(']')
 	writeTrailing(b, a.Trailing, depth)
@@ -180,7 +196,8 @@ func Equal(a, b Value) bool {
 	switch x := a.(type) {
 	case *Object:
 		y, ok := b.(*Object)
-		if !ok || len(x.Keys) != len(y.Keys) || !commentsEqual(x.Trailing, y.Trailing) {
+		if !ok || len(x.Keys) != len(y.Keys) ||
+			!commentsEqual(x.BeforeClose, y.BeforeClose) || !commentsEqual(x.Trailing, y.Trailing) {
 			return false
 		}
 		for i := range x.Keys {
@@ -196,7 +213,8 @@ func Equal(a, b Value) bool {
 		return true
 	case *Array:
 		y, ok := b.(*Array)
-		if !ok || len(x.Items) != len(y.Items) || !commentsEqual(x.Trailing, y.Trailing) {
+		if !ok || len(x.Items) != len(y.Items) ||
+			!commentsEqual(x.BeforeClose, y.BeforeClose) || !commentsEqual(x.Trailing, y.Trailing) {
 			return false
 		}
 		for i := range x.Items {

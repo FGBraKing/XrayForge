@@ -70,7 +70,7 @@ func (p *parser) parseObject() (Value, error) {
 	obj := &Object{}
 	p.skipLayout()
 	if p.consume('}') {
-		obj.Trailing = p.takePending()
+		obj.BeforeClose = p.takePending()
 		return obj, nil
 	}
 	for {
@@ -124,7 +124,7 @@ func (p *parser) parseObject() (Value, error) {
 
 		p.skipLayout()
 		if p.consume('}') {
-			obj.Trailing = p.takePending()
+			obj.BeforeClose = append(obj.BeforeClose, p.takePending()...)
 			return obj, nil
 		}
 		return nil, p.errorAt("对象成员之间应为 ','，或对象应以 '}' 结束")
@@ -136,7 +136,7 @@ func (p *parser) parseArray() (Value, error) {
 	arr := &Array{}
 	p.skipLayout()
 	if p.consume(']') {
-		arr.Trailing = p.takePending()
+		arr.BeforeClose = p.takePending()
 		return arr, nil
 	}
 	for {
@@ -173,7 +173,7 @@ func (p *parser) parseArray() (Value, error) {
 
 		p.skipLayout()
 		if p.consume(']') {
-			arr.Trailing = p.takePending()
+			arr.BeforeClose = p.takePending()
 			return arr, nil
 		}
 		return nil, p.errorAt("数组元素之间应为 ','，或数组应以 ']' 结束")
