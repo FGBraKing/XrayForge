@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"path/filepath"
 
 	"XrayForge/internal/domain"
 	"XrayForge/internal/jsonx"
@@ -21,11 +22,12 @@ type Session struct {
 	Working *domain.Config
 	Dirty   bool
 
-	source    jsonx.Value
-	snapshots map[ItemID]jsonx.Value
-	engine    *validation.Engine
-	native    validation.NativeChecker
-	version   string
+	source     jsonx.Value
+	sourcePath string
+	snapshots  map[ItemID]jsonx.Value
+	engine     *validation.Engine
+	native     validation.NativeChecker
+	version    string
 }
 
 func NewSession(id string, cfg *domain.Config, source jsonx.Value) *Session {
@@ -80,6 +82,18 @@ func (s *Session) RestoreInbound(index int) bool {
 
 // MarkDirty 由表单在用户修改后调用。
 func (s *Session) MarkDirty() { s.Dirty = true }
+
+func (s *Session) SetSourcePath(path string) { s.sourcePath = path }
+
+func (s *Session) defaultName() string {
+	if s.sourcePath != "" {
+		return filepath.Base(s.sourcePath)
+	}
+	if s.ID != "" {
+		return s.ID
+	}
+	return "未命名配置"
+}
 
 func (s *Session) JSON() ([]byte, error) {
 	v, err := serialization.Encode(s.Working)

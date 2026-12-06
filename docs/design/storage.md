@@ -95,7 +95,7 @@
 
 `trash/` 只进不出会无限增长。策略：
 
-- 保留**最近 50 份**，且**不超过 90 天**；超出部分在下次启动时清理（参数见 OQ-15）。
+- 保留**最近 50 份**，且**不超过 90 天**；超出部分在下次启动时清理（参数见 OQ-15）。实现按「一次删除」为一份，将 `<base>.json` 与 `<base>.meta.json` 同组计数/删除，而不是按文件个数。
 - 设置页提供「清空回收站」（不可逆，需确认）。
 
 ## 4. 原子写入
@@ -138,7 +138,7 @@ write_atomic(path, data []byte, perm):
 
 ## 6. 存储层的接口边界
 
-`storage` 提供：`Create / ImportText / Load / Save / Copy / Rename / MoveToTrash / List / ReadSettings / WriteSettings / PurgeTrash`。
+`storage` 提供：`Create / ImportText / Load / Save / SaveWithMeta / Copy / Rename / MoveToTrash / List / ReadMeta / PurgeTrash / EmptyTrash / ExportFile`；设置由独立的 `SettingsStore.Read/Write` 提供。`ID` 固定 12 位小写十六进制，所有读写都校验以避免路径穿越。
 
 以下规则**不在**存储层，而在 `app` 层：
 

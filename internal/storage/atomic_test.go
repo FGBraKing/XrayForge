@@ -48,7 +48,7 @@ func TestConfigStoreRoundTripAndMissing(t *testing.T) {
 	if err != nil || string(got) != "{}" {
 		t.Fatalf("Load = %q, %v", got, err)
 	}
-	if _, err := store.Load("missing"); err != ErrNotFound {
+	if _, err := store.Load("000000000000"); err != ErrNotFound {
 		t.Fatalf("missing err = %v", err)
 	}
 	if runtime.GOOS != "windows" {

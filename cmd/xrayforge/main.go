@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -14,12 +15,41 @@ import (
 )
 
 func main() {
-	store, err := openStore()
+	dataDir, err := storage.DataDir()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "xrayforge: %v\n", err)
 		os.Exit(1)
 	}
+	layout := storage.NewLayout(dataDir)
+	if err := layout.Ensure(); err != nil {
+		fmt.Fprintf(os.Stderr, "xrayforge: %v\n", err)
+		os.Exit(1)
+	}
+	store := storage.NewConfigStore(layout)
+	if _, err := store.PurgeTrash(50, 90*24*time.Hour); err != nil {
+		fmt.Fprintf(os.Stderr, "xrayforge: 清理回收站失败: %v\n", err)
+	}
 	configs := app.NewConfigService(store)
+	settingsStore := storage.NewSettingsStore(layout)
+	settings, settingsErr := settingsStore.Read()
+	if settingsErr != nil {
+		fmt.Fprintf(os.Stderr, "xrayforge: %v\n", settingsErr)
+	}
+	binary := os.Getenv("XRAYFORGE_XRAY_BINARY")
+	if binary == "" && settings.XrayBinary != nil {
+		binary = *settings.XrayBinary
+	}
+	assetDir := os.Getenv("XRAYFORGE_XRAY_ASSET_DIR")
+	if assetDir == "" && settings.XrayAssetDir != nil {
+		assetDir = *settings.XrayAssetDir
+	}
+	certDir := os.Getenv("XRAYFORGE_XRAY_CERT_DIR")
+	if certDir == "" && settings.XrayCertDir != nil {
+		certDir = *settings.XrayCertDir
+	}
+	runner := xray.NewRunner(binary)
+	runner.AssetDir = assetDir
+	runner.CertDir = certDir
 
 	var session *app.Session
 	if len(os.Args) > 1 {
@@ -35,13 +65,9 @@ func main() {
 		root = tui.NewEmptyApp()
 	} else {
 		root = tui.NewApp(session)
-		binary := os.Getenv("XRAYFORGE_XRAY_BINARY")
-		runner := xray.NewRunner(binary)
 		detected := ""
 		if probe := xray.Probe(context.Background(), binary); probe.State == xray.StateReady {
 			detected = probe.Version.String()
-			runner.AssetDir = os.Getenv("XRAYFORGE_XRAY_ASSET_DIR")
-			runner.CertDir = os.Getenv("XRAYFORGE_XRAY_CERT_DIR")
 		}
 		session.SetNativeChecker(app.NewNativeAdapter(runner), detected)
 	}
@@ -54,16 +80,4 @@ func main() {
 		fmt.Fprintf(os.Stderr, "xrayforge: %v\n", err)
 		os.Exit(1)
 	}
-}
-
-func openStore() (*storage.ConfigStore, error) {
-	dir, err := storage.DataDir()
-	if err != nil {
-		return nil, err
-	}
-	layout := storage.NewLayout(dir)
-	if err := layout.Ensure(); err != nil {
-		return nil, err
-	}
-	return storage.NewConfigStore(layout), nil
 }

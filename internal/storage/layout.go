@@ -25,7 +25,7 @@ func DataDir() (string, error) {
 	return filepath.Join(dir, "XrayForge"), nil
 }
 
-// Layout 管理最小存储布局；元数据与回收站在 B8 实现。
+// Layout 管理配置、元数据、回收站与设置文件的位置。
 type Layout struct {
 	Root string
 }
@@ -35,9 +35,13 @@ func NewLayout(root string) *Layout {
 }
 
 func (l *Layout) ConfigsDir() string { return filepath.Join(l.Root, "configs") }
+func (l *Layout) TrashDir() string   { return filepath.Join(l.Root, "trash") }
+func (l *Layout) SettingsPath() string {
+	return filepath.Join(l.Root, "settings.json")
+}
 
 func (l *Layout) Ensure() error {
-	for _, dir := range []string{l.Root, l.ConfigsDir()} {
+	for _, dir := range []string{l.Root, l.ConfigsDir(), l.TrashDir()} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}
@@ -50,4 +54,8 @@ func (l *Layout) Ensure() error {
 
 func (l *Layout) ConfigPath(id string) string {
 	return filepath.Join(l.ConfigsDir(), id+".json")
+}
+
+func (l *Layout) MetaPath(id string) string {
+	return filepath.Join(l.ConfigsDir(), id+".meta.json")
 }

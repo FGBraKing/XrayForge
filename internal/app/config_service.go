@@ -3,11 +3,15 @@ package app
 import (
 	"errors"
 	"os"
+	"path/filepath"
+	"strings"
+	"time"
 
 	"XrayForge/internal/domain"
 	"XrayForge/internal/jsonx"
 	"XrayForge/internal/serialization"
 	"XrayForge/internal/storage"
+	"XrayForge/internal/validation"
 )
 
 type ConfigService struct {
@@ -49,6 +53,10 @@ func (s *ConfigService) ParseSession(text []byte) (*Session, error) {
 }
 
 func (s *ConfigService) ImportPath(path string) (*Session, error) {
+	ext := strings.ToLower(filepath.Ext(path))
+	if ext != ".json" && ext != ".jsonc" {
+		return nil, &UserError{Path: path, Cause: errors.New("首版只支持 JSON / JSONC 文件"), Hint: "请先将 YAML/TOML 转为 Xray JSON 配置"}
+	}
 	text, err := os.ReadFile(path)
 	if err != nil {
 		return nil, &UserError{Path: path, Cause: err, Hint: "检查文件是否存在及是否有读权限"}
@@ -57,7 +65,45 @@ func (s *ConfigService) ImportPath(path string) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewSession("", cfg, source), nil
+	session := NewSession("", cfg, source)
+	session.sourcePath = path
+	return session, nil
+}
+
+// ImportAndStore 解析外部文件并复制进配置库；原文件保持不动。
+func (s *ConfigService) ImportAndStore(path, name string) (*Session, error) {
+	session, err := s.ImportPath(path)
+	if err != nil {
+		return nil, err
+	}
+	text, err := session.JSON()
+	if err != nil {
+		return nil, &UserError{Path: path, Cause: err}
+	}
+	if name == "" {
+		name = filepath.Base(path)
+	}
+	id, _, err := s.store.ImportText(name, path, text)
+	if err != nil {
+		return nil, &UserError{Path: "配置文件", Cause: err}
+	}
+	session.ID = id
+	return session, nil
+}
+
+func (s *ConfigService) Create(name string) (*Session, error) {
+	text := []byte("{\n  \"inbounds\": [],\n  \"outbounds\": []\n}\n")
+	cfg, source, err := s.Parse(text)
+	if err != nil {
+		return nil, err
+	}
+	id, _, err := s.store.Create(name, text)
+	if err != nil {
+		return nil, &UserError{Path: "配置文件", Cause: err}
+	}
+	session := NewSession(id, cfg, source)
+	session.Dirty = false
+	return session, nil
 }
 
 func (s *ConfigService) Save(session *Session) error {
@@ -75,7 +121,15 @@ func (s *ConfigService) Save(session *Session) error {
 		}
 		session.ID = id
 	}
-	if err := s.store.Save(session.ID, text); err != nil {
+	counts := countIssues(session.ValidateLocal())
+	_, err = s.store.SaveWithMeta(session.ID, text, func(meta *storage.Meta) {
+		if meta.Name == "" {
+			meta.Name = session.defaultName()
+		}
+		meta.SourcePath = session.sourcePath
+		meta.LastValidation = counts
+	})
+	if err != nil {
 		return &UserError{Path: "配置文件", Cause: err, Hint: "检查磁盘空间与目录权限"}
 	}
 	session.markSaved()
@@ -92,5 +146,69 @@ func (s *ConfigService) Load(id string) (*Session, error) {
 		return nil, err
 	}
 	session := NewSession(id, cfg, source)
+	if meta, err := s.store.ReadMeta(id); err == nil {
+		session.sourcePath = meta.SourcePath
+	}
 	return session, nil
+}
+
+func (s *ConfigService) List() ([]storage.Summary, error) {
+	return s.store.List()
+}
+
+func (s *ConfigService) Rename(id, name string) error {
+	_, err := s.store.Rename(id, name)
+	return err
+}
+
+func (s *ConfigService) Copy(id string) (string, error) {
+	newID, _, err := s.store.Copy(id)
+	return newID, err
+}
+
+func (s *ConfigService) MoveToTrash(id string) error {
+	return s.store.MoveToTrash(id)
+}
+
+func (s *ConfigService) Export(session *Session, path string, overwrite bool) (storage.ExportResult, error) {
+	text, err := session.JSON()
+	if err != nil {
+		return storage.ExportResult{}, err
+	}
+	result, err := storage.ExportFile(path, text, overwrite)
+	if errors.Is(err, storage.ErrExportConfirmation) {
+		return result, err
+	}
+	return result, err
+}
+
+func (s *ConfigService) RecordValidation(id string, issues []validation.Issue) error {
+	if id == "" {
+		return nil
+	}
+	data, err := s.store.Load(id)
+	if err != nil {
+		return err
+	}
+	counts := countIssues(issues)
+	_, err = s.store.SaveWithMeta(id, data, func(m *storage.Meta) {
+		m.LastValidation = counts
+	})
+	return err
+}
+
+func countIssues(issues []validation.Issue) storage.ValidationCounts {
+	now := time.Now()
+	counts := storage.ValidationCounts{At: &now}
+	for _, issue := range issues {
+		switch issue.Severity {
+		case validation.SeverityError:
+			counts.Error++
+		case validation.SeverityWarning:
+			counts.Warning++
+		default:
+			counts.Info++
+		}
+	}
+	return counts
 }
