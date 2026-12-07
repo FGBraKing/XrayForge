@@ -2,7 +2,9 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -16,7 +18,7 @@ import (
 const testUUIDA = "aaaaaaaabbbbccccddddeeeeffff0000"
 const testUUIDB = "11112222333344445555666677778888"
 
-func openVLESSProtocolForm(t *testing.T, cfg string) (*App, *protocolForm) {
+func openProtocolForm(t *testing.T, cfg string) (*App, *protocolForm) {
 	t.Helper()
 	session, err := (&app.ConfigService{}).ParseSession([]byte(cfg))
 	if err != nil {
@@ -34,7 +36,7 @@ func pressCtrl(a *App, letter rune) {
 }
 
 func TestProtocolFormExposesTypedLists(t *testing.T) {
-	a, form := openVLESSProtocolForm(t, `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
+	a, form := openProtocolForm(t, `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
 		"settings":{"decryption":"none","users":[{"id":"aaaaaaaabbbbccccddddeeeeffff0000"}],
 		"fallbacks":[{"dest":"80"}]}}],"outbounds":[]}`)
 	if len(form.lists) != 2 || form.lists[0].spec.Name != "users" || form.lists[1].spec.Name != "clients" {
@@ -55,10 +57,45 @@ func TestProtocolFormExposesTypedLists(t *testing.T) {
 	_ = a
 }
 
+func TestProtocolFormListsAcrossProtocols(t *testing.T) {
+	cases := []struct {
+		protocol string
+		settings string
+		want     []string
+	}{
+		{"vless", `{"decryption":"none"}`, []string{"users", "clients"}},
+		{"vmess", `{}`, []string{"users", "clients"}},
+		{"trojan", `{}`, []string{"users", "clients"}},
+		{"shadowsocks", `{"method":"aes-256-gcm"}`, []string{"users", "clients"}},
+		{"socks", `{"auth":"noauth"}`, []string{"users", "accounts"}},
+		{"http", `{}`, []string{"users", "accounts"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.protocol, func(t *testing.T) {
+			cfg := fmt.Sprintf(`{"inbounds":[{"protocol":%q,"listen":"127.0.0.1","port":443,"settings":%s}],"outbounds":[]}`,
+				tc.protocol, tc.settings)
+			_, form := openProtocolForm(t, cfg)
+			var got []string
+			for _, field := range form.lists {
+				got = append(got, field.spec.Name)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("列表字段 = %v，期望 %v", got, tc.want)
+			}
+			view := form.View(100)
+			for _, name := range tc.want {
+				if !strings.Contains(view, name) {
+					t.Errorf("表单未显示 %s:\n%s", name, view)
+				}
+			}
+		})
+	}
+}
+
 func TestEntryListAddEditReorderDelete(t *testing.T) {
 	cfg := `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
 		"settings":{"decryption":"none","users":[{"id":"` + testUUIDA + `"},{"id":"` + testUUIDB + `"}]}}],"outbounds":[]}`
-	a, form := openVLESSProtocolForm(t, cfg)
+	a, form := openProtocolForm(t, cfg)
 	pressCtrl(a, 'g')
 	list, ok := a.stack[len(a.stack)-1].(*entryListScreen)
 	if !ok || list.count() != 2 {
@@ -112,7 +149,7 @@ func TestEntryListAddEditReorderDelete(t *testing.T) {
 func TestEntryFormSecretRevealToggle(t *testing.T) {
 	cfg := `{"inbounds":[{"protocol":"trojan","listen":"127.0.0.1","port":443,
 		"settings":{"users":[{"password":"secret01"}]}}],"outbounds":[]}`
-	a, _ := openVLESSProtocolForm(t, cfg)
+	a, _ := openProtocolForm(t, cfg)
 	pressCtrl(a, 'g')
 	pressKey(a, "enter")
 	entry, ok := a.stack[len(a.stack)-1].(*entryFormScreen)
@@ -138,7 +175,7 @@ func TestEntryFormSecretRevealToggle(t *testing.T) {
 func TestEntryListEmptyAndTabSwitch(t *testing.T) {
 	cfg := `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
 		"settings":{"decryption":"none","clients":[{"id":"` + testUUIDB + `"}]}}],"outbounds":[]}`
-	a, _ := openVLESSProtocolForm(t, cfg)
+	a, _ := openProtocolForm(t, cfg)
 	pressCtrl(a, 'g')
 	list := a.stack[len(a.stack)-1].(*entryListScreen)
 	if !strings.Contains(list.View(100), "1/2") {
@@ -159,7 +196,7 @@ func TestEntryListEmptyAndTabSwitch(t *testing.T) {
 func TestCtrlGCommitsScalarBeforeList(t *testing.T) {
 	cfg := `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
 		"settings":{"decryption":"none"}}],"outbounds":[]}`
-	a, form := openVLESSProtocolForm(t, cfg)
+	a, form := openProtocolForm(t, cfg)
 	*form.values["settings.decryption"] = "none"
 	*form.values["tag"] = "before-list"
 	pressCtrl(a, 'g')
