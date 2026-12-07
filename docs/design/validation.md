@@ -104,6 +104,16 @@ type NativeResult struct {
 
 `xray.unavailable` 与 `xray.timeout` 是 error 而不是 info：原生校验没有完成，就不能把配置标为「校验通过」。`xray.env_missing` 是 warning：配置本身可能完全正确，缺的是本机文件（见 §5）。
 
+**目录与实现的一致性**（2026-12-07 复核）：上表除标注「未实现 / 首版不会触发」的三项外，每个错误码均有实现与正反例测试（`internal/validation/engine_test.go`、`rules_test.go`、`native_test.go`）。三项例外保留在目录中作为设计意图，当前均不产生 Issue：
+
+| 错误码 | 不触发的原因 | 后续 |
+|---|---|---|
+| `structure.not_object` | 首版由 `structure.type_mismatch` 覆盖（见 §4.1） | 需要更细分的诊断时再实现 |
+| `reference.dangling_dns_tag` | DNS 客户端标签引用的 info 提示未实现 | 见 OQ-19 |
+| `version.unsupported_field` | `since` / `until` 字段级规则未实现（V-5） | 见 OQ-21④ |
+
+新增或移除错误码时，须同步更新本表与对应测试，避免目录漂移。
+
 ## 4. 各级细则
 
 ### 4.1 结构校验

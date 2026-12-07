@@ -8,6 +8,13 @@
 
 ## 未发布
 
+### 校验与存储退出条件补齐（B14）
+
+- M3 退出条件补齐：`field.type_mismatch`、`structure.type_mismatch`、`structure.inbound_port_required` 三个错误码补上正反例测试；错误码目录 `design/validation.md` §3 增加实现状态说明，三个「未实现 / 不会触发」项标注后续出处。
+- M5 退出条件补齐：`WriteAtomic` 补失败注入测试（rename 失败与父路径创建失败），断言原文件不变且无临时文件残留（spec CM-9）；`internal/app` 覆盖率由 13.3% 升至 78.7%。
+- 修复：`streamSettings` 读取非 Raw 字段时 `StreamRaw` 触发 `reflect.Value.IsNil` panic；现在按 `ShapeRaw` 过滤，与 `SetStreamRaw` 对称。
+- 验证：`go build ./...`、`go vet ./...`、真实 Xray 26.11.9 下 `go test -race ./...` 全绿；98 个官方样本逐字节一致；跨包覆盖率 72.1%。
+
 ### 界面契约补齐与测试加固（B13）
 
 - 头部新增面包屑（配置库 / 总览 / 段 / 条目 / 表单），帮助面板与校验面板底部提示从 `keys.go` 同一来源生成；`design/tui.md` §2 按键表同步实现。

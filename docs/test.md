@@ -155,7 +155,7 @@ go test -coverpkg=./internal/... -coverprofile=/tmp/xf-cover.out ./internal/... 
   && go tool cover -func=/tmp/xf-cover.out
 ```
 
-提交前下限：`app` / `tui` ≥ 50%，其余包 ≥ 70%（单包视角 `go test -cover ./...`）。当前已知未达标：`app` 13.4%、`tui` 45.2%，以及 `jsonx/value.go` 跨包 9.8%（见 [roadmap.md](./roadmap.md) §2 的 M3 / M5 / M6）。跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
+提交前下限：`app` / `tui` ≥ 50%，其余包 ≥ 70%（单包视角 `go test -cover ./...`）。2026-12-07 B14 后：`app` 78.7%、`tui` 56.8%，两个门槛均达标；跨包 `jsonx/value.go` 的 `isValue` 标记方法仍为 0%（纯接口标记，无语句可测），`Clone` 78.3%。跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
 
 ### 9.3 官方样本库完整性
 

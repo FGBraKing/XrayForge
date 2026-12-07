@@ -160,3 +160,61 @@ func contains(s, sub string) bool {
 		return false
 	})())
 }
+
+func TestStructuralTypeMismatchHasBothExamples(t *testing.T) {
+	clean := decodeCfg(t, `{"inbounds":[{"protocol":"socks","port":1080}],"outbounds":[]}`)
+	if issues := NewEngine().ValidateLocal(clean); hasCode(issues, "structure.type_mismatch") {
+		t.Fatalf("合法配置不应报 structure.type_mismatch: %#v", issues)
+	}
+
+	// protocol 声明为字符串，解码时形状不符 → 已知字段进 Extra.Invalid，原值保留。
+	cfg := decodeCfg(t, `{"inbounds":[{"protocol":123}],"outbounds":[]}`)
+	is, ok := issueAt(NewEngine().ValidateLocal(cfg), "structure.type_mismatch", "$.inbounds[0].protocol")
+	if !ok {
+		t.Fatalf("类型不符未报 structure.type_mismatch: %#v", NewEngine().ValidateLocal(cfg))
+	}
+	if is.Severity != SeverityError || is.Source != SourceStructural {
+		t.Errorf("severity/source = %v/%v", is.Severity, is.Source)
+	}
+}
+
+func TestFieldTypeMismatchHasBothExamples(t *testing.T) {
+	clean := decodeCfg(t, `{"inbounds":[{"protocol":"dokodemo-door","port":1080,"settings":{"address":"example.com"}}],"outbounds":[]}`)
+	if issues := NewEngine().ValidateLocal(clean); hasCode(issues, "field.type_mismatch") {
+		t.Fatalf("合法地址不应报 field.type_mismatch: %#v", issues)
+	}
+
+	cfg := decodeCfg(t, `{"inbounds":[{"protocol":"dokodemo-door","port":1080,"settings":{"address":42}}],"outbounds":[]}`)
+	is, ok := issueAt(NewEngine().ValidateLocal(cfg), "field.type_mismatch", "$.inbounds[0].settings.address")
+	if !ok {
+		t.Fatalf("数字地址未报 field.type_mismatch: %#v", NewEngine().ValidateLocal(cfg))
+	}
+	if is.Severity != SeverityError || is.Source != SourceField {
+		t.Errorf("severity/source = %v/%v", is.Severity, is.Source)
+	}
+}
+
+func TestInboundPortRequiredHasBothExamples(t *testing.T) {
+	cfg := decodeCfg(t, `{"inbounds":[{"protocol":"socks","listen":"127.0.0.1"}],"outbounds":[]}`)
+	is, ok := issueAt(NewEngine().ValidateLocal(cfg), "structure.inbound_port_required", "$.inbounds[0].port")
+	if !ok {
+		t.Fatalf("监听 IP 缺端口未报: %#v", NewEngine().ValidateLocal(cfg))
+	}
+	if is.Severity != SeverityError || is.Source != SourceStructural {
+		t.Errorf("severity/source = %v/%v", is.Severity, is.Source)
+	}
+
+	for _, tc := range []struct{ name, src string }{
+		{"有端口", `{"inbounds":[{"protocol":"socks","port":1080}],"outbounds":[]}`},
+		{"tun 免端口", `{"inbounds":[{"protocol":"tun"}],"outbounds":[]}`},
+		{"绝对路径 Unix socket", `{"inbounds":[{"protocol":"socks","listen":"/tmp/xray.sock"}],"outbounds":[]}`},
+		{"抽象 Unix socket", `{"inbounds":[{"protocol":"socks","listen":"@xray"}],"outbounds":[]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			issues := NewEngine().ValidateLocal(decodeCfg(t, tc.src))
+			if hasCode(issues, "structure.inbound_port_required") {
+				t.Fatalf("不应要求端口: %#v", issues)
+			}
+		})
+	}
+}

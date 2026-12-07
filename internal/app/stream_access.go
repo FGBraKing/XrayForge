@@ -111,7 +111,7 @@ func (s *Session) StreamRaw(kind domain.ProtocolKind, index int, field string) s
 		return ""
 	}
 	spec, ok := domain.StreamSettingsSpec.Field(field)
-	if !ok {
+	if !ok || spec.Shape != domain.ShapeRaw {
 		return ""
 	}
 	value := reflect.ValueOf(stream).Elem().FieldByName(spec.GoName)

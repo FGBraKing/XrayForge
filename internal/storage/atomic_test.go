@@ -34,6 +34,62 @@ func TestWriteAtomicReplacesAndLeavesNoTemp(t *testing.T) {
 	}
 }
 
+func TestWriteAtomicRenameFailureLeavesTargetIntact(t *testing.T) {
+	dir := t.TempDir()
+	// 目标是已存在的目录：os.Rename 文件到目录必然失败，可确定性注入失败。
+	target := filepath.Join(dir, "config.json")
+	if err := os.Mkdir(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	keep := filepath.Join(target, "keep.txt")
+	if err := os.WriteFile(keep, []byte("original"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := WriteAtomic(target, []byte("new"), 0o600); err == nil {
+		t.Fatal("rename 到已存在的目录应失败")
+	}
+	data, err := os.ReadFile(keep)
+	if err != nil || string(data) != "original" {
+		t.Fatalf("原文件被改动: data=%q err=%v", data, err)
+	}
+	info, err := os.Stat(target)
+	if err != nil || !info.IsDir() {
+		t.Fatalf("目标目录被破坏: info=%v err=%v", info, err)
+	}
+	assertNoAtomicTemp(t, dir)
+}
+
+func TestWriteAtomicMkdirFailureLeavesNoTemp(t *testing.T) {
+	dir := t.TempDir()
+	blocker := filepath.Join(dir, "not-a-dir")
+	if err := os.WriteFile(blocker, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(blocker, "config.json")
+	if err := WriteAtomic(target, []byte("new"), 0o600); err == nil {
+		t.Fatal("父路径是文件时创建目录应失败")
+	}
+	data, err := os.ReadFile(blocker)
+	if err != nil || string(data) != "keep" {
+		t.Fatalf("原文件被改动: data=%q err=%v", data, err)
+	}
+	assertNoAtomicTemp(t, dir)
+}
+
+func assertNoAtomicTemp(t *testing.T, dir string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if matched, _ := filepath.Match(".xrayforge-*.tmp", e.Name()); matched {
+			t.Errorf("残留临时文件 %s", e.Name())
+		}
+	}
+}
+
 func TestConfigStoreRoundTripAndMissing(t *testing.T) {
 	layout := NewLayout(filepath.Join(t.TempDir(), "data"))
 	store := NewConfigStore(layout)
