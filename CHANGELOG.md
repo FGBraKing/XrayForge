@@ -10,7 +10,7 @@
 
 ### 补丁修复
 
-- 条目表单凭据显隐（`Ctrl+B`）改为原地切换掩码，不再重置焦点；明文切换后仍停留在原字段。字段切换（Tab / Shift+Tab）补回归测试守护。此修复位于 `dev`，未随 0.1.1 发布（R3-03）。
+- 条目表单凭据显隐（`Ctrl+B`）改为原地切换掩码，不再重置焦点；明文切换后仍停留在原字段。字段切换（Tab / Shift+Tab）补回归测试守护。此修复（`e562e5a`）已合入 `main`（`cce1128`）并推送，但发布点 tag `v0.1.1`（`61d2f67`）早于它，未包含在 0.1.1 中，将随下一版本发布（2026-12-07 复核）。详见 [docs/reviews/2026-12-07-0.1.1-closure-review.md](./docs/reviews/2026-12-07-0.1.1-closure-review.md)。
 
 ## [0.1.1] - 2026-12-07
 
@@ -24,7 +24,7 @@
 - 提交前门禁补上 `gofmt -l internal cmd` 与 `golangci-lint fmt --diff`；清理未使用字段与格式漂移（D-06）。
 - 版本号同步为 `0.1.1`，新增 `TestVersionMatchesChangelog` 防止 `--version` 与 CHANGELOG 漂移（R2-01）。
 - 正式文档清除临时批次编号，统一改用里程碑或功能名表述（R2-03）。
-- 发布动作：已打 tag `v0.1.1`（指向 `61d2f67`）并推送；已合回 `main`（`--no-ff`，合并提交 `cce1128`）并推送。`git ls-remote --heads --tags origin` 复核：`origin/main` = `cce1128`，远端 tag 含 `v0.1.1` = `61d2f67`。评审记录见 `docs/reviews/2026-12-07-0.1.1-closure-review.md`。
+- 发布动作（2026-12-07 复核快照）：已打 tag `v0.1.1`（指向 `61d2f67`）并推送；已合回 `main`（`--no-ff`，合并提交 `cce1128`）并推送。当时记录的复核结果为 `origin/main` = `cce1128`、远端 tag 含 `v0.1.1` = `61d2f67`，与 `--version` 输出 `xrayforge 0.1.1` 一致；发布后主线继续前进，2026-12-07 再次复核 `origin/main` = `b8a6a7f`，`61d2f67` 与 `cce1128` 均为其祖先。tag 固定在发布点，不随主线移动；详见 [docs/reviews/2026-12-07-post-0.1.1-review.md](./docs/reviews/2026-12-07-post-0.1.1-review.md)。
 - 验证：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff`、`golangci-lint run` 0 issues、`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 全绿；界面新建用户后导出的配置经真实 Xray 26.11.9 `run -test` 通过。评审记录见 `docs/reviews/2026-12-07-0.1.0-review.md`。
 
 ## [0.1.0] - 2026-12-07
