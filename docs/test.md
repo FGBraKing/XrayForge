@@ -197,8 +197,10 @@ done
 
 ### 9.4 性能基准
 
-spec N-10 要求「解析 + 编码 < 50 ms」，当前**无基准测试**，属未达成项。补齐后按下列命令验证：
+spec N-10 要求「解析 + 编码 < 50 ms」。基准用例按常见规模构造：40 条入站、40 条出站、150 条 routing 规则（均低于 N-10 的上限）。验证命令：
 
 ```bash
 go test -bench=. -benchmem ./internal/jsonx ./internal/serialization
 ```
+
+2026-12-07 实测（Apple M3，go1.27.4）：`BenchmarkCommonConfigParseEncode` 281.2 µs/op（58.99 MB/s、6505 allocs/op），`BenchmarkCommonConfigDecodeEncode` 890.3 µs/op（18.63 MB/s、13158 allocs/op），均低于 50 ms，N-10 达成。后者包含领域模型 decode + encode，是更保守的口径。

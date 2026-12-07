@@ -1,11 +1,63 @@
 package serialization
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"XrayForge/internal/domain"
 	"XrayForge/internal/jsonx"
 )
+
+// benchCommonConfig 按 spec N-10 的「常见规模」构造配置：40 入站、40 出站、150 条规则。
+func benchCommonConfig() []byte {
+	var b strings.Builder
+	b.WriteString(`{"log":{"loglevel":"warning"},"inbounds":[`)
+	for i := 0; i < 40; i++ {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		fmt.Fprintf(&b, `{"tag":"in-%d","listen":"127.0.0.1","port":%d,"protocol":"socks","settings":{"auth":"noauth","udp":true}}`, i, 10000+i)
+	}
+	b.WriteString(`],"outbounds":[`)
+	for i := 0; i < 40; i++ {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		fmt.Fprintf(&b, `{"tag":"out-%d","protocol":"freedom","settings":{}}`, i)
+	}
+	b.WriteString(`],"routing":{"rules":[`)
+	for i := 0; i < 150; i++ {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		fmt.Fprintf(&b, `{"type":"field","domain":["example-%d.com"],"outboundTag":"out-0"}`, i)
+	}
+	b.WriteString(`]}}`)
+	return []byte(b.String())
+}
+
+func BenchmarkCommonConfigDecodeEncode(b *testing.B) {
+	src := benchCommonConfig()
+	b.SetBytes(int64(len(src)))
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		v, err := jsonx.Parse(src)
+		if err != nil {
+			b.Fatal(err)
+		}
+		cfg, err := Decode(v)
+		if err != nil {
+			b.Fatal(err)
+		}
+		out, err := Encode(cfg)
+		if err != nil {
+			b.Fatal(err)
+		}
+		_ = jsonx.Stringify(out)
+	}
+}
 
 func roundTrip(t *testing.T, src string) (*jsonx.Object, *domain.Config) {
 	t.Helper()

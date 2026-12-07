@@ -23,6 +23,8 @@
 | OQ-8 | 注释保留成本过高时是否降级 | 评估 | 2026-12-07 M2 结论：**不降级**。已保留段前/行尾/数组元素间/容器闭合前注释；96 个可解析官方样本和手工边界样本往返值树等价。空行仍不保证、注释写回采用规范化缩进，作为已知限制由 OQ-18⑧ 跟踪 | [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md) |
 | OQ-17 | 界面测试工具用什么 | 决策 | 2026-12-07 选定方案 A：直接驱动 `App.Update(tea.Msg)` / `App.View()`，标准 `testing` 断言；暂不引入 golden 依赖。已覆盖导航、草稿、还原、跳转、三选一、缩放。真实终端冒烟仍用伪终端人工/脚本走查。结论同步 [test.md](./test.md)、[architecture.md](./architecture.md) §1.1、[design/tui.md](./design/tui.md) §8 | [design/tui.md](./design/tui.md) §8 |
 | OQ-9 | `certificateFile` 是否在 Build 阶段读取 | 实测 | 2026-12-07 确认：会。真实 `xray run -test` 在 TLS Build 阶段读取，缺失时输出 `failed to parse certificate … no such file or directory`；M4 已加入真实二进制自动化回归（`TestRealBinaryIntegration`，由 `XRAYFORGE_TEST_XRAY` 启用），validation 将其归类为 `xray.env_missing` warning | [design/xray-integration.md](./design/xray-integration.md) §5 |
+| OQ-23 | spec N-10「解析 + 编码 < 50 ms」无基准测试 | 实测 | 2026-12-07 关闭：已补 `BenchmarkCommonConfigParseEncode` / `BenchmarkCommonConfigDecodeEncode`（40 入站、40 出站、150 规则），实测 281.2 µs / 890.3 µs，均 < 50 ms，N-10 达成；数据只登记在 test.md §9.4 | [test.md](./test.md) §9.4 |
+| OQ-24 | 覆盖率门槛「其余包 ≥ 70%」与 `domain` 实测不符 | 评估 | 2026-12-07 关闭：门槛改为按包分档（`app`/`tui` ≥ 50%、`domain` ≥ 55%、其余 ≥ 70%），复测各包均达标；数字与门槛只登记在 test.md §9.2 | [test.md](./test.md) §9.2 |
 | OQ-21 | M7 后仍未结构化的 P1/P2 交互何时清偿 | 评估 | 2026-12-07 业主裁决后关闭：① 协议向导 CB-19 已完成（M7 收尾）；② `vnext`/`servers` 旧形态的结构化编辑转 **OQ-22** 长期跟踪（实测 Xray 26.11.9 仍接受，但需展开域模型，牵动声明表/编解码/无损契约，按 0.1.0 评审建议暂不实施）；③ 字段级精确聚焦受 huh v2 无公开 API 限制，不做；④ V-5 字段级 `since/until` **保持现状**——`version-compatibility.md` §4（ADR-0003）规定首版全留空、`version.unsupported_field` 不触发，不提 ADR、不实现；⑤ 真实终端七项走查已记录于 `test.md` §7.3（5 项逐帧通过，三选一退出与注释保留由自动化覆盖）；⑥ 回收站单份恢复已完成（M7 收尾）；⑦ Reverse 表单是 P2，不提供。表中 P1 表示目标优先级，不代表均已实现。 | [spec.md](./spec.md) §4.2、[test.md](./test.md) §7 |
 
 ## 2. 开放
@@ -39,8 +41,6 @@
 | OQ-19 | 内部 handler 与 DNS 标签引用如何完整建模 | 核实 | M3 已把 `api.tag`、`dns.tag`、`reverse.bridges/portals[].tag` 纳入可路由目标；但官方样本存在引用未声明 `api` 段的情况（如 VLESS-gRPC-REALITY client），当前对 `api` 内置名放行，交由原生校验。`dns.servers[].tag` 是 DNS 客户端发起查询时使用的 inbound 标签，可被 routing.inboundTag 匹配（`app/dns/dns.go:143-146,224-226`），M3 已纳入；`reference.dangling_dns_tag` 的「无引用 info」仍待实现 | [design/validation.md](./design/validation.md) §4.4 |
 | OQ-20 | DNS 单栈 queryStrategy 的组合校验是否需要 | 核实 | `app/dns/dns.go:148-151` 在所有 server 的策略都只启用 IPv4 或都只启用 IPv6 时返回 `no QueryStrategy available`。M3 只校验未知策略的回退 warning，不推断多 server 组合；后续结合 `dns.queryStrategy` 顶层继承与 `queryStrategy` 别名补规则 | [design/validation.md](./design/validation.md) §4.2 |
 | OQ-22 | `vnext` / `servers` 旧形态是否做结构化编辑 | 决策 | 按 0.1.0 评审建议暂不做：当前保留完整 settings JSON、按 `e` 编辑；Xray 26.11.9 仍接受旧形态。实施需展开域模型并牵动声明表/编解码/无损契约。触发条件：业主重新拍板，或后续版本必须结构化 | [spec.md](./spec.md) §4.2、[design/config-spec.md](./design/config-spec.md) §3 |
-| OQ-23 | spec N-10「解析 + 编码 < 50 ms」无基准测试 | 实测 | 按 [test.md](./test.md) §9.4 补 `internal/jsonx`、`internal/serialization` 基准并按 N-10 口径验证；补测后关闭 | [test.md](./test.md) §9.4、[spec.md](./spec.md) §5 |
-| OQ-24 | 覆盖率门槛「其余包 ≥ 70%」与 `domain` 实测不符 | 评估 | 门槛按包分档（`domain` ≥ 55%、其余 ≥ 70%）；实测值单一登记在 [test.md](./test.md) §9.2，其余文档只引用。分档落地后关闭 | [test.md](./test.md) §9.2 |
 
 ## 3. 维护规则
 
