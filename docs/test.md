@@ -115,7 +115,7 @@ go test -race ./...
 - 使用 120×40 伪终端和隔离 `HOME`，以 `XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray` 启动；启动状态显示 `Xray: 可用 (26.11.9)`。
 - 实际进入并渲染：routing 规则结构化表单（含 outboundTag/domain）、balancer 列表与编辑表单（strategy/fallbackTag）、DNS server 表单、设置页；Esc 返回与设置页打开正常。
 - 走查中发现并修复：输入框内 `,` / `?` 被全局快捷键截获、简单字符串 DNS server 仅打开即被转对象、已有 policy.system 在打开表单时被临时摘除、脚本字段重复生成、空 policy 分组导致 huh panic、未修改协议表单或空 stream 字段产生脏标记。
-- 自动化补充了上述回归及 80×24 / 120×40 / 200×60 渲染测试。单色配色、中文视觉对齐与缩放**逐帧**走查仍未完成，登记 OQ-21⑤；不把本次记录视为该项已验收。
+- 自动化补充了上述回归及 80×24 / 120×40 / 200×60 渲染测试。单色配色、中文视觉对齐与缩放**逐帧**走查当时仍未完成，OQ-21⑤；后于 B15 补做，结果见 §7.3。
 - 真实二进制：`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/xray ./internal/validation` 通过；`go build ./...`、`go vet ./...`、`go test -race ./...` 通过。原文所称 `golangci-lint run`（0 issues）本机无法复核（未安装），已按 2026-12-07 复核结论更正，见 §9。
 
 ### 7.3 2026-12-07 B15 真实终端走查记录
@@ -132,7 +132,7 @@ go test -race ./...
 | 真实 Xray 校验 | 通过 | `XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray` 启动，Ctrl+V 进入校验结果页并输出 Xray 判定；校验后检查 `/tmp` 无 `xrayforge` 临时文件、`pgrep -fl 'xray run -test'` 无残留进程。 |
 | 注释导入导出 | 部分通过 | 以 `Shadowsocks-TCP/client.jsonc` 启动导入成功进入总览；JSON 预览首屏未直接显示注释（需滚动），保留性由 `serialization` 的 98 样本往返与 `app` 的 `TestSaveAndLoadPreservesComments` 覆盖。 |
 
-未达成逐帧走查的两项按实记录，不把自动化结果冒充为人工走查（OQ-21⑤据此保留说明）。
+未达成逐帧走查的两项按实记录，不把自动化结果冒充为人工走查（OQ-21 结论已据此登记）。
 
 ## 8. 文档一致性检查
 

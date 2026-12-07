@@ -110,7 +110,7 @@ type NativeResult struct {
 |---|---|---|
 | `structure.not_object` | 首版由 `structure.type_mismatch` 覆盖（见 §4.1） | 需要更细分的诊断时再实现 |
 | `reference.dangling_dns_tag` | DNS 客户端标签引用的 info 提示未实现 | 见 OQ-19 |
-| `version.unsupported_field` | `since` / `until` 字段级规则未实现（V-5） | 见 OQ-21④ |
+| `version.unsupported_field` | `since` / `until` 字段级规则未实现（V-5），按业主裁决保持现状 | 见 OQ-21 结论、`version-compatibility.md` §4 |
 
 新增或移除错误码时，须同步更新本表与对应测试，避免目录漂移。
 

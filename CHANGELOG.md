@@ -4,9 +4,14 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 规则见 [docs/development/doc-rules.md](./docs/development/doc-rules.md) §5。
 
-项目尚未发布任何版本；首个源码版本定为 `0.1.0`，发布 tag 与 main 合并另行确认。
+首个源码版本 `0.1.0`（2026-12-07 定版）。
 
-## 未发布
+## [0.1.0] - 2026-12-07
+
+### 收口裁决
+
+- OQ-21 关闭：协议向导与回收站单份恢复已完成；`vnext`/`servers` 旧形态的结构化编辑转 B16 独立批次；V-5 字段级 `since`/`until` 按业主裁决保持现状（与 `version-compatibility.md` §4 一致，不提 ADR）；字段级精确聚焦受 huh v2 API 限制不做；Reverse 表单为 P2 不做。
+- 全部里程碑 M0 ~ M7 完成；七项真实终端走查记录见 `test.md` §7.3。
 
 ### 收尾与 P1 余项（B15）
 
