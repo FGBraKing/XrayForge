@@ -5,8 +5,10 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"XrayForge/internal/app"
+	"XrayForge/internal/domain"
 	"XrayForge/internal/validation"
 )
 
@@ -38,6 +40,12 @@ func keyMsg(name string) tea.KeyPressMsg {
 		return tea.KeyPressMsg{Code: tea.KeyUp}
 	case "down":
 		return tea.KeyPressMsg{Code: tea.KeyDown}
+	case "pgup":
+		return tea.KeyPressMsg{Code: tea.KeyPgUp}
+	case "pgdown":
+		return tea.KeyPressMsg{Code: tea.KeyPgDown}
+	case "backspace":
+		return tea.KeyPressMsg{Code: tea.KeyBackspace}
 	case "ctrl+q":
 		return tea.KeyPressMsg{Code: 'q', Mod: tea.ModCtrl}
 	case "ctrl+s":
@@ -140,15 +148,225 @@ func TestResizeAndChineseLabels(t *testing.T) {
 	for _, size := range [][2]int{{80, 24}, {120, 40}, {200, 60}} {
 		a.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
 		view := a.View().Content
-		if !strings.Contains(view, "XrayForge") {
-			t.Errorf("%v 输出缺少标题", size)
+		if !strings.Contains(view, "XrayForge") || !strings.Contains(view, "配置总览") {
+			t.Errorf("%v 输出缺少标题或面包屑", size)
 		}
+		if !strings.Contains(view, "Ctrl+V") {
+			t.Errorf("%v 输出缺少底部提示", size)
+		}
+		if lines := strings.Count(view, "\n") + 1; lines > size[1] {
+			t.Errorf("%v 输出 %d 行，超过终端高度", size, lines)
+		}
+		for _, line := range strings.Split(view, "\n") {
+			if lipgloss.Width(line) > size[0] {
+				t.Errorf("%v 有超出宽度的行: %q", size, line)
+				break
+			}
+		}
+	}
+	a.Update(tea.WindowSizeMsg{Width: 79, Height: 23})
+	if !strings.Contains(a.View().Content, "终端过小") {
+		t.Error("低于 80×24 应显示窄屏提示")
+	}
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	pressKey(a, "enter")
+	pressKey(a, "enter")
+	if !strings.Contains(a.View().Content, "inbounds[0] · vless") {
+		t.Error("表单标题缺失")
+	}
+}
+
+func TestBreadcrumbShowsStackPath(t *testing.T) {
+	a := testApp(t)
+	if !strings.Contains(a.View().Content, "XrayForge") || !strings.Contains(a.View().Content, "配置总览") {
+		t.Fatalf("根屏幕缺少面包屑: %s", a.View().Content)
+	}
+	pressKey(a, "enter")
+	if !strings.Contains(a.View().Content, "配置总览 › inbounds") {
+		t.Fatalf("进入段后面包屑错误: %s", a.View().Content)
+	}
+	pressKey(a, "enter")
+	if !strings.Contains(a.View().Content, "inbounds[0] · vless") {
+		t.Fatalf("表单面包屑缺少条目: %s", a.View().Content)
+	}
+}
+
+func TestHelpPanelMatchesKeys(t *testing.T) {
+	view := helpText()
+	for _, h := range keyHints() {
+		if !strings.Contains(view, h.label) || !strings.Contains(view, h.desc) {
+			t.Errorf("帮助面板缺少按键 %s（%s）", h.label, h.desc)
+		}
+	}
+	if !strings.Contains(footerIssues, "r 重新校验") {
+		t.Errorf("校验面板提示与 r 绑定不一致: %q", footerIssues)
+	}
+}
+
+func TestGlobalKeyBindingsConsistent(t *testing.T) {
+	a := testApp(t)
+	screens := []Screen{
+		newOverviewScreen(a), newInboundsScreen(a), newOutboundsScreen(a),
+		newRoutingScreen(a), newDNSScreen(a), newSniffingListScreen(a),
+		newConfigListScreen(a), newSettingsScreen(a), newExportScreen(a),
+		newPolicyLevelsScreen(a), newBalancerListScreen(a),
+		newUnknownFieldsScreen(a, []string{"demo"}),
+		&issuesScreen{app: a}, &previewScreen{app: a}, &helpScreen{app: a},
+		&exitConfirmScreen{app: a},
+	}
+	for _, s := range screens {
+		label := screenLabel(s.Kind())
+		if label == "" || label == "屏幕" {
+			t.Errorf("%T 的面包屑标签未登记", s)
+		}
+		if strings.TrimSpace(s.Footer()) == "" {
+			t.Errorf("%T 没有底部提示", s)
+		}
+	}
+	for _, k := range []string{keyQuit, keySave, keyValidate, keyPreview, keyExport, keyHelp, keyBack} {
+		found := false
+		for _, h := range keyHints() {
+			if h.key == k {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("全局按键 %s 未登记到 keyHints", k)
+		}
+	}
+}
+
+func TestUnknownFieldViewerReadOnly(t *testing.T) {
+	a := testApp(t)
+	if err := a.session.SetProtocolSettingsJSON(domain.ProtocolInbound, 0,
+		`{"decryption":"none","futureKey":1}`); err != nil {
+		t.Fatal(err)
 	}
 	pressKey(a, "enter")
 	pressKey(a, "enter")
-	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	view := a.View().Content
-	if !strings.Contains(view, "inbounds[0]") {
-		t.Errorf("表单标题缺失:\n%s", view)
+	form := a.stack[len(a.stack)-1].(*inboundForm)
+	found := false
+	for _, k := range form.unknown {
+		if k == "futureKey" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("未知键未进入表单: %v", form.unknown)
+	}
+	if !strings.Contains(a.View().Content, "未支持字段 1 个") {
+		t.Fatalf("表单未提示未知字段: %s", a.View().Content)
+	}
+	viewer := newUnknownFieldsScreen(a, form.unknown).View(100)
+	if !strings.Contains(viewer, "futureKey") || !strings.Contains(viewer, "只读") {
+		t.Fatalf("查看器内容不正确: %s", viewer)
+	}
+	if strings.Contains(viewer, "编辑") || strings.Contains(viewer, "保存") {
+		t.Fatalf("查看器不应提供写回入口: %s", viewer)
+	}
+}
+
+func TestDefaultHintOnlyWhenVerified(t *testing.T) {
+	if got := fieldDescription(domain.FieldSpec{Verified: true, Default: "noauth"}); got != "Xray 默认值：noauth" {
+		t.Fatalf("已核实默认值提示错误: %q", got)
+	}
+	if got := fieldDescription(domain.FieldSpec{Verified: false, Default: "guess"}); got != "" {
+		t.Fatalf("未核实字段不应展示默认值: %q", got)
+	}
+	svc := &app.ConfigService{}
+	session, err := svc.ParseSession([]byte(`{"inbounds":[{"protocol":"socks","listen":"127.0.0.1","port":1080,"settings":{"auth":"noauth"}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := NewApp(session)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	pressKey(a, "enter")
+	pressKey(a, "enter")
+	if !strings.Contains(a.View().Content, "Xray 默认值：noauth") {
+		t.Fatalf("socks.auth 未显示已核实默认值: %s", a.View().Content)
+	}
+}
+
+func TestOverviewShowsUnverifiedCount(t *testing.T) {
+	a := testApp(t)
+	if !strings.Contains(a.View().Content, "未核实 2") {
+		t.Fatalf("总览未显示 VLESS 的未核实字段数: %s", a.View().Content)
+	}
+}
+
+func TestPreviewSearchAndScroll(t *testing.T) {
+	a := testApp(t)
+	pv := &previewScreen{app: a, text: strings.TrimSuffix(strings.Repeat("line\n", 40), "\n")}
+	a.push(pv)
+	pressKey(a, "down")
+	if pv.offset != 1 {
+		t.Fatalf("下移后 offset=%d", pv.offset)
+	}
+	pressKey(a, "pgdown")
+	if pv.offset <= 1 {
+		t.Fatalf("翻页后 offset=%d", pv.offset)
+	}
+	pressKey(a, "/")
+	if !pv.searching {
+		t.Fatal("/ 未进入搜索")
+	}
+	for _, r := range "line" {
+		pressKey(a, string(r))
+	}
+	pressKey(a, "enter")
+	if pv.searching || pv.query != "line" {
+		t.Fatalf("搜索状态错误: query=%q searching=%v", pv.query, pv.searching)
+	}
+	if got := pv.matchCount(); got != 40 {
+		t.Fatalf("匹配数=%d", got)
+	}
+	if !strings.Contains(pv.View(100), "共 40 行") {
+		t.Fatalf("预览未显示行号: %s", pv.View(100))
+	}
+}
+
+func TestIssuesRRevalidates(t *testing.T) {
+	a := testApp(t)
+	issues := &issuesScreen{app: a}
+	_, cmd := issues.Update(keyMsg("r"))
+	if cmd == nil {
+		t.Fatal("r 未触发重新校验")
+	}
+	if len(a.stack) != 1 {
+		t.Fatalf("重新校验前应先退出校验面板，栈深=%d", len(a.stack))
+	}
+}
+
+func TestNavigateToIssueCoversAllSegments(t *testing.T) {
+	cases := []struct {
+		path string
+		kind screenKind
+	}{
+		{"$.log.level", screenForm},
+		{"$.policy.levels[0]", screenForm},
+		{"$.api.tag", screenForm},
+		{"$.sniffing.destOverride", screenSniffing},
+		{"$.inbounds[0].streamSettings.network", screenStream},
+		{"$.outbounds[0].streamSettings.security", screenStream},
+	}
+	for _, tc := range cases {
+		a := testApp(t)
+		a.NavigateToIssue(tc.path)
+		if strings.Contains(a.message, "无法自动定位") {
+			t.Errorf("%s 仍无法定位", tc.path)
+			continue
+		}
+		if got := a.stack[len(a.stack)-1].Kind(); got != tc.kind {
+			t.Errorf("%s 跳到 %v，期望 %v", tc.path, got, tc.kind)
+		}
+	}
+	a := testApp(t)
+	a.NavigateToIssue("$.stats")
+	if strings.Contains(a.message, "无法自动定位") {
+		t.Fatal("stats 仍无法定位")
+	}
+	if got := a.stack[len(a.stack)-1].Kind(); got != screenOverview {
+		t.Fatalf("stats 应停在总览，实际 %v", got)
 	}
 }

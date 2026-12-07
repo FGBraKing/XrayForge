@@ -38,6 +38,9 @@ func (s *issuesScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		if len(s.issues) > 0 {
 			s.app.NavigateToIssue(s.issues[s.cursor].Path)
 		}
+	case keyRevalidate:
+		s.app.pop()
+		return s, s.app.runValidation()
 	}
 	return s, nil
 }
@@ -86,26 +89,113 @@ func (s *issuesScreen) View(width int) string {
 }
 
 type previewScreen struct {
-	app  *App
-	text string
+	app       *App
+	text      string
+	offset    int
+	query     string
+	searching bool
 }
 
 func (s *previewScreen) Kind() screenKind { return screenPreview }
-func (s *previewScreen) Footer() string   { return "Esc 返回  Ctrl+Q 退出" }
+
+func (s *previewScreen) Footer() string {
+	footer := footerText(keyBack, keySearch, keyUp, keyDown)
+	if s.query != "" {
+		footer += "  " + fmt.Sprintf("匹配 %d", s.matchCount())
+	}
+	if s.searching {
+		footer = "搜索：" + s.query + "  Enter 定位  Esc 取消"
+	}
+	return footer
+}
+
 func (s *previewScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
+	key, ok := msg.(tea.KeyPressMsg)
+	if !ok {
+		return s, nil
+	}
+	name := key.String()
+	if s.searching {
+		switch name {
+		case keyEnter:
+			s.searching = false
+			if i := s.findMatch(s.offset); i >= 0 {
+				s.offset = i
+			}
+		case keyBack:
+			s.searching = false
+		case "backspace":
+			if len(s.query) > 0 {
+				s.query = s.query[:len(s.query)-1]
+			}
+		default:
+			if len(name) == 1 && name[0] >= 32 {
+				s.query += name
+				if i := s.findMatch(0); i >= 0 {
+					s.offset = i
+				}
+			}
+		}
+		return s, nil
+	}
+	switch name {
+	case keyBack:
 		s.app.pop()
+	case keySearch:
+		s.query, s.searching = "", true
+	case keyUp:
+		if s.offset > 0 {
+			s.offset--
+		}
+	case keyDown:
+		s.offset++
+	case keyPageUp:
+		s.offset -= max(s.app.height-6, 5)
+	case keyPageDown:
+		s.offset += max(s.app.height-6, 5)
 	}
 	return s, nil
 }
-func (s *previewScreen) View(width int) string {
-	lines := strings.Split(s.text, "\n")
-	limit := max(s.app.height-6, 5)
-	if len(lines) > limit {
-		lines = lines[:limit]
-		lines = append(lines, "…（仅显示前 "+strconv.Itoa(limit)+" 行；导出可查看完整文件）")
+
+func (s *previewScreen) lines() []string { return strings.Split(s.text, "\n") }
+
+func (s *previewScreen) matchCount() int {
+	if s.query == "" {
+		return 0
 	}
-	return hintStyle.Render(strings.Join(lines, "\n"))
+	n := 0
+	for _, line := range s.lines() {
+		if strings.Contains(strings.ToLower(line), strings.ToLower(s.query)) {
+			n++
+		}
+	}
+	return n
+}
+
+func (s *previewScreen) findMatch(from int) int {
+	if s.query == "" {
+		return -1
+	}
+	lines := s.lines()
+	for i := max(from, 0); i < len(lines); i++ {
+		if strings.Contains(strings.ToLower(lines[i]), strings.ToLower(s.query)) {
+			return i
+		}
+	}
+	return -1
+}
+
+func (s *previewScreen) View(width int) string {
+	lines := s.lines()
+	limit := max(s.app.height-6, 5)
+	total := len(lines)
+	start := min(max(s.offset, 0), max(total-limit, 0))
+	end := min(start+limit, total)
+	body := lines[start:end]
+	var b strings.Builder
+	fmt.Fprintf(&b, "预览（第 %d–%d 行 / 共 %d 行）\n", start+1, end, total)
+	b.WriteString(hintStyle.Render(strings.Join(body, "\n")))
+	return b.String()
 }
 
 type helpScreen struct{ app *App }
@@ -118,21 +208,35 @@ func (s *helpScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	}
 	return s, nil
 }
-func (s *helpScreen) View(width int) string {
-	return "按键帮助\n\n" +
-		"Ctrl+S 保存当前配置\n" +
-		"Ctrl+V 运行前四级校验\n" +
-		"Ctrl+P 预览将写出的 JSON\n" +
-		"Ctrl+E 导出文件\n" +
-		", Xray 设置\n" +
-		"J/K 调整条目或规则顺序\n" +
-		"n 新建 / 添加，d 删除（需确认）\n" +
-		"Enter 编辑；e 完整 JSON；b balancers；f 段设置\n" +
-		"协议表单：Ctrl+T 传输，e 编辑 settings；policy：Ctrl+L 级别\n" +
-		"Enter 进入 / 编辑\n" +
-		"Esc 返回（表单修改保留）\n" +
-		"u 还原本条目\n" +
-		"Ctrl+Q 退出（有修改时三选一）\n"
+func (s *helpScreen) View(width int) string { return helpText() }
+
+// unknownFieldsScreen 只读列出当前 settings 的未知键，不提供任何写回入口。
+type unknownFieldsScreen struct {
+	app  *App
+	keys []string
+}
+
+func newUnknownFieldsScreen(a *App, keys []string) Screen {
+	return &unknownFieldsScreen{app: a, keys: keys}
+}
+
+func (s *unknownFieldsScreen) Kind() screenKind { return screenSegment }
+func (s *unknownFieldsScreen) Footer() string   { return footerText(keyBack) }
+
+func (s *unknownFieldsScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
+	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
+		s.app.pop()
+	}
+	return s, nil
+}
+
+func (s *unknownFieldsScreen) View(width int) string {
+	var b strings.Builder
+	b.WriteString("未支持字段（只读；原值原样保留）\n\n")
+	for _, key := range s.keys {
+		fmt.Fprintf(&b, "  %s\n", key)
+	}
+	return b.String()
 }
 
 type exitChoice int

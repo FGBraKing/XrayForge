@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"XrayForge/internal/app"
+	"XrayForge/internal/domain"
 	"XrayForge/internal/validation"
 )
 
@@ -57,6 +59,90 @@ type Screen interface {
 	Update(tea.Msg) (Screen, tea.Cmd)
 	View(width int) string
 	Footer() string
+}
+
+// screenLabel 把屏幕类型映射为面包屑中的层级名。
+func screenLabel(kind screenKind) string {
+	switch kind {
+	case screenConfigList:
+		return "配置库"
+	case screenOverview:
+		return "配置总览"
+	case screenInbounds:
+		return "inbounds"
+	case screenOutbounds:
+		return "outbounds"
+	case screenRouting:
+		return "routing"
+	case screenDNS:
+		return "dns"
+	case screenStream:
+		return "streamSettings"
+	case screenSniffing:
+		return "sniffing"
+	case screenSettings:
+		return "设置"
+	case screenIssues:
+		return "校验结果"
+	case screenPreview:
+		return "JSON 预览"
+	case screenHelp:
+		return "帮助"
+	case screenExport:
+		return "导出"
+	case screenJSONEdit:
+		return "JSON 编辑"
+	case screenSegment:
+		return "段"
+	case screenForm:
+		return "表单"
+	case screenPathInput, screenConfirm, screenExitConfirm:
+		return "确认"
+	default:
+		return "屏幕"
+	}
+}
+
+// breadcrumb 按屏幕栈生成层级路径；表单用类型断言补出条目下标与协议名。
+func (a *App) breadcrumb() string {
+	parts := make([]string, 0, len(a.stack))
+	for _, s := range a.stack {
+		label := screenLabel(s.Kind())
+		switch t := s.(type) {
+		case *inboundForm:
+			label = protocolFormLabel(t.protocolForm)
+		case *protocolForm:
+			label = protocolFormLabel(t)
+		case *entryListScreen:
+			label = "条目列表"
+		}
+		parts = append(parts, label)
+	}
+	return strings.Join(parts, " › ")
+}
+
+func protocolFormLabel(f *protocolForm) string {
+	base := "表单"
+	if f == nil || f.app == nil || f.app.session == nil {
+		return base
+	}
+	cfg := f.app.session.Working
+	var protocol, tag string
+	if f.kind == domain.ProtocolInbound {
+		if f.index >= 0 && f.index < len(cfg.Inbounds) {
+			protocol, tag = cfg.Inbounds[f.index].Protocol, optionalStringValue(cfg.Inbounds[f.index].Tag)
+		}
+	} else if f.index >= 0 && f.index < len(cfg.Outbounds) {
+		protocol, tag = cfg.Outbounds[f.index].Protocol, optionalStringValue(cfg.Outbounds[f.index].Tag)
+	}
+	base = fmt.Sprintf("%ss[%d]", kindName(f.kind), f.index)
+	if protocol != "" {
+		base += " · " + protocol
+	}
+	if tag != "" {
+		base += " (" + tag + ")"
+	}
+	return base
 }
 
 func NewApp(session *app.Session) *App {
@@ -204,7 +290,15 @@ func (a *App) View() tea.View {
 	if a.message != "" {
 		footer = a.message
 	}
-	content := titleStyle.Render("XrayForge "+app.Version) + "\n" + strings.Repeat("─", max(a.width-2, 20)) + "\n" + body
+	header := titleStyle.Render("XrayForge " + app.Version)
+	if crumb := a.breadcrumb(); crumb != "" {
+		if lipgloss.Width(crumb) > max(a.width-24, 12) {
+			parts := strings.Split(crumb, " › ")
+			crumb = "… › " + parts[len(parts)-1]
+		}
+		header += "  " + hintStyle.Render(crumb)
+	}
+	content := header + "\n" + strings.Repeat("─", max(a.width-2, 20)) + "\n" + body
 	if a.height > 0 {
 		lines := strings.Count(content, "\n") + 1
 		if lines < a.height-2 {
@@ -256,6 +350,21 @@ func (a *App) NavigateToIssue(path string) {
 		a.message = "无法自动定位该问题"
 		return
 	}
+	if strings.Contains(path, ".streamSettings") {
+		if index, ok := sectionIndexFromPath(path, "inbounds"); ok && index < len(a.session.Working.Inbounds) {
+			a.popToSection(screenInbounds)
+			a.openInbound(index)
+			a.push(newStreamScreen(a, domain.ProtocolInbound, index))
+			return
+		}
+		if index, ok := sectionIndexFromPath(path, "outbounds"); ok && index < len(a.session.Working.Outbounds) {
+			a.popToSection(screenOutbounds)
+			a.session.SnapshotOutbound(index)
+			a.openOutbound(index)
+			a.push(newStreamScreen(a, domain.ProtocolOutbound, index))
+			return
+		}
+	}
 	if index, ok := sectionIndexFromPath(path, "inbounds"); ok && index < len(a.session.Working.Inbounds) {
 		a.popToSection(screenInbounds)
 		a.openInbound(index)
@@ -275,6 +384,31 @@ func (a *App) NavigateToIssue(path string) {
 	if strings.HasPrefix(path, "$.dns") {
 		a.popToSection(screenDNS)
 		a.push(newDNSScreen(a))
+		return
+	}
+	for _, name := range []string{"log", "policy", "api"} {
+		if strings.HasPrefix(path, "$."+name) {
+			a.popToSection(screenOverview)
+			a.openSegmentForm(name)
+			return
+		}
+	}
+	if strings.HasPrefix(path, "$.sniffing") {
+		a.popToSection(screenOverview)
+		a.push(newSniffingListScreen(a))
+		return
+	}
+	if strings.HasPrefix(path, "$.stats") {
+		a.popToSection(screenOverview)
+		if ov, ok := a.stack[len(a.stack)-1].(*overviewScreen); ok {
+			for i, section := range overviewSections() {
+				if section == "stats" {
+					ov.cursor = i
+					break
+				}
+			}
+		}
+		a.message = "stats 是空对象开关，请在总览中切换"
 		return
 	}
 	a.message = "无法自动定位该问题；请使用 Ctrl+P 查看 JSON"

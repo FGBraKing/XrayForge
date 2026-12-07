@@ -245,7 +245,7 @@ func (s *entryFormScreen) buildForm(override map[string]string) {
 		if typed, ok := override[field.Name]; ok {
 			value = typed
 		}
-		input := huh.NewInput().Key(field.Name).Title(fieldTitle(field)).Value(&value)
+		input := huh.NewInput().Key(field.Name).Title(fieldTitle(field)).Description(fieldDescription(field)).Value(&value)
 		if field.Secret && !s.reveal {
 			input = input.EchoMode(huh.EchoModePassword)
 		}

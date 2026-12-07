@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"reflect"
+
 	tea "charm.land/bubbletea/v2"
 
 	"XrayForge/internal/domain"
@@ -72,4 +74,46 @@ func fieldTitle(spec domain.FieldSpec) string {
 		return spec.Name
 	}
 	return spec.Name + "（未核实）"
+}
+
+// fieldDescription 只展示已核实的 Xray 默认值，不替未核实字段补猜默认行为。
+func fieldDescription(spec domain.FieldSpec) string {
+	if spec.Verified && spec.Default != "" {
+		return "Xray 默认值：" + spec.Default
+	}
+	return ""
+}
+
+// unknownFieldKeys 从协议 settings 的 Base.Extra 读取未知键，全程只读。
+func unknownFieldKeys(settings any) []string {
+	if settings == nil {
+		return nil
+	}
+	value := reflect.ValueOf(settings)
+	if value.Kind() != reflect.Pointer || value.IsNil() {
+		return nil
+	}
+	wrapper := value.Elem()
+	for i := 0; i < wrapper.NumField(); i++ {
+		ptr := wrapper.Field(i)
+		if ptr.Kind() != reflect.Pointer || ptr.IsNil() {
+			continue
+		}
+		base := ptr.Elem().FieldByName("Base")
+		if !base.IsValid() || !base.CanAddr() {
+			continue
+		}
+		b, ok := base.Addr().Interface().(*domain.Base)
+		if !ok {
+			continue
+		}
+		keys := make([]string, 0, len(b.Extra))
+		for _, raw := range b.Extra {
+			if !raw.Invalid {
+				keys = append(keys, raw.Key)
+			}
+		}
+		return keys
+	}
+	return nil
 }

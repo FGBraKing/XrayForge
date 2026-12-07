@@ -8,6 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"XrayForge/internal/app"
+	"XrayForge/internal/domain"
 	"XrayForge/internal/validation"
 )
 
@@ -97,6 +98,7 @@ func (s *overviewScreen) View(width int) string {
 		"stats":     s.app.session.StatsState(),
 	}
 	issueCounts := sectionIssueCounts(s.app.session.ValidateLocal())
+	unverified := sectionUnverifiedCounts(cfg)
 	sections := overviewSections()
 	start, end := listWindow(s.cursor, len(sections), s.app.listLimit()-len(s.app.session.ExtraSegments()))
 	for i := start; i < end; i++ {
@@ -108,6 +110,9 @@ func (s *overviewScreen) View(width int) string {
 		state := counts[section]
 		if count := issueCounts[section]; count > 0 {
 			state += "  " + warnStyle.Render(fmt.Sprintf("⚠ %d", count))
+		}
+		if count := unverified[section]; count > 0 {
+			state += "  " + hintStyle.Render(fmt.Sprintf("未核实 %d", count))
 		}
 		b.WriteString(marker + sectionColumn(section, 12) + " " + state + "\n")
 	}
@@ -130,6 +135,32 @@ func (s *overviewScreen) View(width int) string {
 func sectionColumn(text string, width int) string {
 	padding := max(width-lipgloss.Width(text), 0)
 	return text + strings.Repeat(" ", padding)
+}
+
+// sectionUnverifiedCounts 从当前条目的声明表统计未核实字段，不手写常量。
+func sectionUnverifiedCounts(cfg *domain.Config) map[string]int {
+	counts := map[string]int{}
+	countSpec := func(spec *domain.TypeSpec) int {
+		n := 0
+		if spec == nil {
+			return n
+		}
+		for _, field := range spec.Fields() {
+			if !field.Verified {
+				n++
+			}
+		}
+		return n
+	}
+	for _, in := range cfg.Inbounds {
+		spec, _ := protocolFormSpec(domain.ProtocolInbound, in.Protocol, inboundProtocolSettings(in))
+		counts["inbounds"] += countSpec(spec)
+	}
+	for _, out := range cfg.Outbounds {
+		spec, _ := protocolFormSpec(domain.ProtocolOutbound, out.Protocol, outboundProtocolSettings(out))
+		counts["outbounds"] += countSpec(spec)
+	}
+	return counts
 }
 
 func sectionIssueCounts(issues []validation.Issue) map[string]int {

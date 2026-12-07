@@ -37,7 +37,7 @@ func newScalarForm(a *App, title string, target any, spec *domain.TypeSpec, excl
 		v := scalarDisplay(value.FieldByName(field.GoName))
 		s.initial[field.Name] = v
 		s.values[field.Name] = &v
-		input := huh.NewInput().Key(field.Name).Title(fieldTitle(field)).Value(&v)
+		input := huh.NewInput().Key(field.Name).Title(fieldTitle(field)).Description(fieldDescription(field)).Value(&v)
 		if field.Secret {
 			input = input.EchoMode(huh.EchoModePassword)
 		}

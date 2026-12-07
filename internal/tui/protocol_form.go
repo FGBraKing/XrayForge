@@ -14,14 +14,16 @@ import (
 
 // protocolForm 同时支持入站与出站；字段由对应声明表生成。
 type protocolForm struct {
-	app      *App
-	kind     domain.ProtocolKind
-	index    int
-	form     *huh.Form
-	values   map[string]*string
-	initial  map[string]string
-	focusKey string
-	lists    []entryListField
+	app         *App
+	kind        domain.ProtocolKind
+	index       int
+	form        *huh.Form
+	values      map[string]*string
+	initial     map[string]string
+	focusKey    string
+	lists       []entryListField
+	unknown     []string
+	unknownNote *huh.Note
 }
 
 func (f *protocolForm) Kind() screenKind { return screenForm }
@@ -48,9 +50,9 @@ func (f *protocolForm) rebuild() {
 	f.lists = nil
 	protocol, _ := f.item()
 	fields := []huh.Field{}
-	add := func(key, title, value string, secret bool) {
+	add := func(key, title, desc, value string, secret bool) {
 		v := value
-		input := huh.NewInput().Key(key).Title(title).Value(&v)
+		input := huh.NewInput().Key(key).Title(title).Description(desc).Value(&v)
 		if secret {
 			input = input.EchoMode(huh.EchoModePassword)
 		}
@@ -60,11 +62,11 @@ func (f *protocolForm) rebuild() {
 	}
 	if f.kind == domain.ProtocolInbound {
 		in := f.app.session.Working.Inbounds[f.index]
-		add("listen", "监听地址", optionalStringValue(in.Listen), false)
-		add("port", "端口 / 端口区间", in.PortText(), false)
+		add("listen", "监听地址", "", optionalStringValue(in.Listen), false)
+		add("port", "端口 / 端口区间", "", in.PortText(), false)
 	}
-	add("protocol", "协议", protocol, false)
-	add("tag", "标签", f.tagValue(), false)
+	add("protocol", "协议", "", protocol, false)
+	add("tag", "标签", "", f.tagValue(), false)
 
 	var settings any
 	if f.kind == domain.ProtocolInbound {
@@ -73,6 +75,7 @@ func (f *protocolForm) rebuild() {
 		settings = outboundProtocolSettings(f.app.session.Working.Outbounds[f.index])
 	}
 	spec, value := protocolFormSpec(f.kind, protocol, settings)
+	f.unknown = unknownFieldKeys(settings)
 	if spec != nil {
 		for _, field := range spec.Fields() {
 			fieldValue := value.FieldByName(field.GoName)
@@ -94,12 +97,20 @@ func (f *protocolForm) rebuild() {
 				continue
 			}
 			text := scalarDisplay(fieldValue)
-			add("settings."+field.Name, fieldTitle(field), text, field.Secret)
+			add("settings."+field.Name, fieldTitle(field), fieldDescription(field), text, field.Secret)
 		}
 	}
 	fields = append(fields, huh.NewNote().
 		Title("streamSettings · Ctrl+T · settings JSON · e").
 		Description("Ctrl+T 编辑传输；e 查看/整体替换完整 settings；Ctrl+G 管理已展开的条目列表。"))
+	f.unknownNote = nil
+	if len(f.unknown) > 0 {
+		f.unknownNote = huh.NewNote().
+			Title(fmt.Sprintf("未支持字段 %d 个 · Enter 查看", len(f.unknown))).
+			Description("只读列出，不参与编辑；原值原样保留。").
+			Next(true).NextLabel("查看")
+		fields = append(fields, f.unknownNote)
+	}
 	group := huh.NewGroup(fields...).Title(fmt.Sprintf("%ss[%d] · %s", kindName(f.kind), f.index, protocol))
 	f.form = huh.NewForm(group).WithShowHelp(false).WithShowErrors(true)
 	_ = f.form.Init()
@@ -309,6 +320,11 @@ func setScalarFromString(v reflect.Value, text string) error {
 func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		switch key.String() {
+		case keyEnter:
+			if f.unknownNote != nil && f.form.GetFocusedField() == f.unknownNote {
+				f.app.push(newUnknownFieldsScreen(f.app, f.unknown))
+				return f, nil
+			}
 		case keyBack:
 			if err := f.commit(); err != nil {
 				f.app.message = err.Error()

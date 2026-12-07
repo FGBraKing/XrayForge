@@ -8,6 +8,13 @@
 
 ## 未发布
 
+### 界面契约补齐与测试加固（B13）
+
+- 头部新增面包屑（配置库 / 总览 / 段 / 条目 / 表单），帮助面板与校验面板底部提示从 `keys.go` 同一来源生成；`design/tui.md` §2 按键表同步实现。
+- 总览按声明表显示「未核实 N」；表单仅对 `Verified=true` 的字段显示已核实默认值；未知字段改为底部计数 + 只读查看器，不提供写回入口。
+- JSON 预览支持 `/` 搜索与方向键 / PgUp / PgDn 滚动；校验面板 `r` 重新校验生效；问题跳转覆盖 log / policy / api / stats / sniffing / streamSettings。
+- 补齐 `design/tui.md` §8 七类界面测试（含按键一致性与缩放结构断言）；`internal/tui` 覆盖率由 45.2% 升至 56.8%。
+
 ### P0 协议表单补齐（B12）
 
 - 协议表单新增 `Ctrl+G` 条目列表：VLESS / VMess / Trojan / Shadowsocks 的 `users` / `clients` 与 SOCKS / HTTP 的 `accounts` 可用界面增删、`J/K` 排序、逐条编辑；凭据字段默认掩码，`p` 可切换回显。

@@ -106,7 +106,7 @@ func newStreamScalarForm(a *App, kind domain.ProtocolKind, index int, name strin
 }
 
 func (s *streamScalarForm) rebuildForm(name string) {
-	input := huh.NewInput().Key(name).Title(fieldTitle(s.field)).Value(&s.value)
+	input := huh.NewInput().Key(name).Title(fieldTitle(s.field)).Description(fieldDescription(s.field)).Value(&s.value)
 	s.form = huh.NewForm(huh.NewGroup(input).Title("streamSettings." + name)).WithShowHelp(false).WithShowErrors(true)
 	_ = s.form.Init()
 }
