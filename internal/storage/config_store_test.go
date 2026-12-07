@@ -155,6 +155,63 @@ func TestListAndRestoreFromTrash(t *testing.T) {
 	}
 }
 
+func TestListTrashIgnoresMalformedFilenames(t *testing.T) {
+	store, layout := newTestStore(t)
+	id, _, err := store.Create("valid", []byte(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MoveToTrash(id); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"x.json", "a.meta.json", "short.meta.json"} {
+		if err := os.WriteFile(filepath.Join(layout.TrashDir(), name), []byte(`{}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, err := store.ListTrash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].ID != id {
+		t.Fatalf("ListTrash = %+v, %v", items, err)
+	}
+}
+
+func TestRestoreFromTrashRollsBackOnMetaFailure(t *testing.T) {
+	store, layout := newTestStore(t)
+	id, _, err := store.Create("restore-rollback", []byte(`{"tag":"kept"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MoveToTrash(id); err != nil {
+		t.Fatal(err)
+	}
+	items, _ := store.ListTrash()
+	if len(items) != 1 {
+		t.Fatalf("ListTrash = %+v", items)
+	}
+	key := items[0].Key
+	// 让 meta 的目标路径成为目录，使第二步 os.Rename 失败。
+	if err := os.MkdirAll(layout.MetaPath(id), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RestoreFromTrash(key); err == nil {
+		t.Fatal("meta 移动失败应返回错误")
+	}
+	if _, err := os.Stat(layout.ConfigPath(id)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("失败后配置不应留在 configs/: %v", err)
+	}
+	for _, suffix := range []string{".json", ".meta.json"} {
+		if _, err := os.Stat(filepath.Join(layout.TrashDir(), key+suffix)); err != nil {
+			t.Errorf("回滚后回收站缺少 %s: %v", suffix, err)
+		}
+	}
+	if left, err := store.ListTrash(); err != nil || len(left) != 1 || left[0].Key != key {
+		t.Fatalf("回滚后回收站应仍列出原条目: %+v, %v", left, err)
+	}
+}
+
 func TestRestoreFromTrashRejectsOccupiedIDAndBadKey(t *testing.T) {
 	store, _ := newTestStore(t)
 	id, _, err := store.Create("original", []byte(`{}`))

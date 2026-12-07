@@ -159,16 +159,59 @@ func TestEntryFormSecretRevealToggle(t *testing.T) {
 	if strings.Contains(entry.View(100), "secret01") || !strings.Contains(entry.View(100), "********") {
 		t.Fatalf("密码默认应掩码:\n%s", entry.View(100))
 	}
-	pressKey(a, "p")
+	pressCtrl(a, 'b')
 	if !entry.reveal {
-		t.Fatal("p 未打开回显")
+		t.Fatal("Ctrl+B 未打开回显")
 	}
 	if !strings.Contains(entry.View(100), "secret01") {
 		t.Fatalf("回显后应显示明文:\n%s", entry.View(100))
 	}
-	pressKey(a, "p")
+	pressCtrl(a, 'b')
 	if entry.reveal || !strings.Contains(entry.View(100), "********") {
 		t.Fatal("再次 p 应恢复掩码")
+	}
+}
+
+func TestEntryFormAcceptsLetterPWithoutTogglingReveal(t *testing.T) {
+	cfg := `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
+		"settings":{"decryption":"none","users":[{"id":"` + testUUIDA + `"}]}}],"outbounds":[]}`
+	a, _ := openProtocolForm(t, cfg)
+	pressCtrl(a, 'g')
+	pressKey(a, "enter")
+	entry, ok := a.stack[len(a.stack)-1].(*entryFormScreen)
+	if !ok {
+		t.Fatalf("未打开条目表单: %T", a.stack[len(a.stack)-1])
+	}
+	before := *entry.values["id"]
+	pressKey(a, "p")
+	if got := *entry.values["id"]; got == before || !strings.Contains(got, "p") {
+		t.Fatalf("字母 p 应进入输入框: before=%q after=%q", before, got)
+	}
+	if entry.reveal {
+		t.Fatal("单字母 p 不应切换凭据显隐")
+	}
+}
+
+func TestEntryListCancelAddLeavesNoEmptyUser(t *testing.T) {
+	cfg := `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
+		"settings":{"decryption":"none","users":[{"id":"` + testUUIDA + `"}]}}],"outbounds":[]}`
+	a, _ := openProtocolForm(t, cfg)
+	pressCtrl(a, 'g')
+	list := a.stack[len(a.stack)-1].(*entryListScreen)
+	before := list.count()
+	pressKey(a, "n")
+	if _, ok := a.stack[len(a.stack)-1].(*entryFormScreen); !ok {
+		t.Fatalf("n 未打开条目表单: %T", a.stack[len(a.stack)-1])
+	}
+	if list.count() != before {
+		t.Fatalf("新增应先编辑临时对象，实际条目数 = %d", list.count())
+	}
+	pressKey(a, "esc")
+	if list.count() != before {
+		t.Fatalf("放弃新增留下空条目: %d", list.count())
+	}
+	if got := len(a.session.Working.Inbounds[0].Settings.VLESS.Users); got != before {
+		t.Fatalf("配置里出现空用户: %d", got)
 	}
 }
 
@@ -293,5 +336,13 @@ func TestUICreatedConfigPassesRealXrayValidation(t *testing.T) {
 		if is.Severity == validation.SeverityError {
 			t.Errorf("真实 Xray 校验报错 %s [%s]: %s", is.Path, is.Code, is.Message)
 		}
+	}
+	// 退出条件：条目列表新建用户 → 导出 → xray run -test。
+	text, err := a.session.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := xray.NewRunner(bin).Check(context.Background(), text); !res.OK {
+		t.Fatalf("导出配置未通过 xray run -test: %#v", res)
 	}
 }

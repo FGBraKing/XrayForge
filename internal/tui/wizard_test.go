@@ -71,6 +71,24 @@ func TestOutboundWizardGeneratesFreedom(t *testing.T) {
 	}
 }
 
+func TestWizardFailureDoesNotLeavePartialEntry(t *testing.T) {
+	a := testApp(t)
+	before := len(a.session.Working.Inbounds)
+	w := &wizardScreen{app: a, kind: domain.ProtocolInbound,
+		scenarios: []wizardScenario{{protocol: "vless", settings: "{not-json"}}}
+	a.stack = []Screen{w}
+	w.generate()
+	if len(a.session.Working.Inbounds) != before {
+		t.Fatalf("生成失败仍残留条目: %+v", a.session.Working.Inbounds)
+	}
+	if a.session.Dirty {
+		t.Fatal("生成失败不应置脏")
+	}
+	if !strings.Contains(a.message, "向导生成失败") {
+		t.Fatalf("错误提示 = %q", a.message)
+	}
+}
+
 func TestWizardCancelKeepsConfiguration(t *testing.T) {
 	a := testApp(t)
 	a.stack = []Screen{newInboundsScreen(a)}

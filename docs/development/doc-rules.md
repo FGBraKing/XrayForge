@@ -17,6 +17,7 @@
 | 版本兼容策略 | [version-compatibility.md](../version-compatibility.md) |
 | 字段级规范与待核实清单 | [design/config-spec.md](../design/config-spec.md) |
 | 各层详细设计 | [design/](../design/) |
+| 对具体版本的评审结论与缺陷证据 | [reviews/](../reviews/) |
 | 重大决策的完整论证 | [adr/](../adr/) |
 | 用户可见的变化 | [CHANGELOG.md](../../CHANGELOG.md) |
 

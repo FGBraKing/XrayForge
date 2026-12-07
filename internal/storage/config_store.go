@@ -52,9 +52,9 @@ type Summary struct {
 
 // TrashItem 是回收站中的一份配置：<id>-<时间戳> 为唯一键，恢复后 id 不变。
 type TrashItem struct {
-	Key      string
-	ID       string
-	Name     string
+	Key       string
+	ID        string
+	Name      string
 	DeletedAt time.Time
 }
 
@@ -405,7 +405,6 @@ func (s *ConfigStore) ListTrash() ([]TrashItem, error) {
 	}
 	type group struct {
 		key      string
-		id       string
 		modTime  time.Time
 		hasJSON  bool
 		metaPath string
@@ -447,7 +446,7 @@ func (s *ConfigStore) ListTrash() ([]TrashItem, error) {
 	}
 	var out []TrashItem
 	for _, g := range groups {
-		if !g.hasJSON || !validID(g.key[:12]) {
+		if !g.hasJSON || len(g.key) < 12 || !validID(g.key[:12]) {
 			continue
 		}
 		id := g.key[:12]
@@ -485,17 +484,23 @@ func (s *ConfigStore) RestoreFromTrash(key string) (string, error) {
 		{".json", s.layout.ConfigPath(id)},
 		{".meta.json", s.layout.MetaPath(id)},
 	}
+	type movedFile struct{ source, dest string }
+	var moved []movedFile
 	for _, pair := range pairs {
 		source := filepath.Join(s.layout.TrashDir(), key+pair.suffix)
 		if _, err := os.Stat(source); errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		if err := os.Rename(source, pair.dest); err != nil {
+			for i := len(moved) - 1; i >= 0; i-- {
+				_ = os.Rename(moved[i].dest, moved[i].source)
+			}
 			return "", fmt.Errorf("恢复回收站配置: %w", err)
 		}
+		moved = append(moved, movedFile{source: source, dest: pair.dest})
 	}
 	if _, err := s.Load(id); err != nil {
-		return "", ErrTrashNotFound
+		return "", fmt.Errorf("配置已恢复到 %s，但读取失败: %w", id, err)
 	}
 	return id, nil
 }

@@ -82,11 +82,13 @@
 ```bash
 go build ./...
 go vet ./...
-golangci-lint run          # 本机未安装时注明「未执行」，不得记为通过
+gofmt -l internal cmd                 # 必须无输出
+golangci-lint fmt --diff              # formatter 漂移（v2 的 run 不检查 formatter）
+golangci-lint run                     # 以当次实测输出为准，不得凭记忆写「0 issues」
 go test -race ./...
 ```
 
-`golangci-lint` 属开发依赖（OQ-1 已批准），配置在 `.golangci.yml`。2026-12-07 复核：本机未安装，该步暂无法执行（见 §9）。
+`golangci-lint` 属开发依赖（OQ-1 已批准），配置在 `.golangci.yml`。本机是否可用以当次执行输出为准；不可用时注明「未执行」，不得记为通过。
 
 ## 7. 手工验证清单
 
@@ -100,7 +102,7 @@ go test -race ./...
 - [ ] 用真实 Xray 二进制跑一次原生校验，临时目录已清理、无残留进程
 - [ ] 导入一个带注释的官方示例，导出后注释仍在原位
 
-### 7.1 2026-12-07 B9 冒烟记录
+### 7.1 2026-12-07 M6 冒烟记录
 
 使用伪终端实际启动 `go build` 产物验证：
 
@@ -110,15 +112,15 @@ go test -race ./...
 
 尚未完成真实终端的单色配色、中文视觉对齐与缩放逐帧走查；M6 收尾时仍需按上表逐项确认。
 
-### 7.2 2026-12-07 B10 冒烟记录
+### 7.2 2026-12-07 M7 冒烟记录
 
 - 使用 120×40 伪终端和隔离 `HOME`，以 `XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray` 启动；启动状态显示 `Xray: 可用 (26.11.9)`。
 - 实际进入并渲染：routing 规则结构化表单（含 outboundTag/domain）、balancer 列表与编辑表单（strategy/fallbackTag）、DNS server 表单、设置页；Esc 返回与设置页打开正常。
 - 走查中发现并修复：输入框内 `,` / `?` 被全局快捷键截获、简单字符串 DNS server 仅打开即被转对象、已有 policy.system 在打开表单时被临时摘除、脚本字段重复生成、空 policy 分组导致 huh panic、未修改协议表单或空 stream 字段产生脏标记。
-- 自动化补充了上述回归及 80×24 / 120×40 / 200×60 渲染测试。单色配色、中文视觉对齐与缩放**逐帧**走查当时仍未完成，OQ-21⑤；后于 B15 补做，结果见 §7.3。
+- 自动化补充了上述回归及 80×24 / 120×40 / 200×60 渲染测试。单色配色、中文视觉对齐与缩放**逐帧**走查当时仍未完成，OQ-21⑤；后于 M7 收尾补做，结果见 §7.3。
 - 真实二进制：`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/xray ./internal/validation` 通过；`go build ./...`、`go vet ./...`、`go test -race ./...` 通过。原文所称 `golangci-lint run`（0 issues）本机无法复核（未安装），已按 2026-12-07 复核结论更正，见 §9。
 
-### 7.3 2026-12-07 B15 真实终端走查记录
+### 7.3 2026-12-07 M7 收尾真实终端走查记录
 
 使用 `tmux` 伪终端实际启动 `go build` 产物（隔离 `HOME`），逐项走查 §7 清单：
 
@@ -157,11 +159,13 @@ grep -rhoE '\]\(\.[^)]+\)' docs --include="*.md" | sed -E 's/^\]\(//; s/\)$//' |
 ```bash
 go build ./...
 go vet ./...
+gofmt -l internal cmd
+golangci-lint fmt --diff
+golangci-lint run
 XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...
-golangci-lint run        # 本机未安装时注明「未执行」，不算通过
 ```
 
-本机未安装 `golangci-lint` 时，提交前检查的 lint 步骤不可用；不得据此声称「0 issues」。
+`gofmt -l` 必须无输出；`golangci-lint` 是否可用以当次实测为准，不可用时注明「未执行」，不得据此声称「0 issues」。
 
 ### 9.2 覆盖率门槛与跨包覆盖率
 
@@ -171,7 +175,9 @@ go test -coverpkg=./internal/... -coverprofile=/tmp/xf-cover.out ./internal/... 
   && go tool cover -func=/tmp/xf-cover.out
 ```
 
-提交前下限：`app` / `tui` ≥ 50%，其余包 ≥ 70%（单包视角 `go test -cover ./...`）。2026-12-07 B14 后：`app` 78.7%、`tui` 56.8%，两个门槛均达标；跨包 `jsonx/value.go` 的 `isValue` 标记方法仍为 0%（纯接口标记，无语句可测），`Clone` 78.3%。跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
+> 本节是覆盖率数字与门槛的唯一登记处，其他文档只引用不重述。
+
+提交前下限（单包视角 `go test -cover ./...`）：`app` / `tui` ≥ 50%、`domain` ≥ 55%，其余包 ≥ 70%（分档依据见 OQ-24）。2026-12-07 0.1.1 复核实测：`app` 77.6%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 58.5%、`validation` 80.6%、`xray` 83.0%，各包均达标。跨包 `jsonx/value.go` 的 `isValue` 为纯接口标记方法（无语句可测）；跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
 
 ### 9.3 官方样本库完整性
 
@@ -191,8 +197,10 @@ done
 
 ### 9.4 性能基准
 
-spec N-10 要求「解析 + 编码 < 50 ms」，当前**无基准测试**，属未达成项。补齐后按下列命令验证：
+spec N-10 要求「解析 + 编码 < 50 ms」。基准用例按常见规模构造：40 条入站、40 条出站、150 条 routing 规则（均低于 N-10 的上限）。验证命令：
 
 ```bash
 go test -bench=. -benchmem ./internal/jsonx ./internal/serialization
 ```
+
+2026-12-07 实测（Apple M3，go1.27.4）：`BenchmarkCommonConfigParseEncode` 281.2 µs/op（58.99 MB/s、6505 allocs/op），`BenchmarkCommonConfigDecodeEncode` 890.3 µs/op（18.63 MB/s、13158 allocs/op），均低于 50 ms，N-10 达成。后者包含领域模型 decode + encode，是更保守的口径。

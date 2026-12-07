@@ -6,47 +6,59 @@
 
 首个源码版本 `0.1.0`（2026-12-07 定版）。
 
+## [0.1.1] - 2026-12-07
+
+### 补丁修复
+
+- 修复回收站目录中出现异常短文件名时打开回收站触发的 panic（D-01）。
+- 条目表单凭据显隐改用 `Ctrl+B`；单字符 `p` 不再被拦截，可正常输入到字段（D-02）。
+- 条目列表新增改为先编辑临时对象、确认后才挂载；放弃新增不再留下空用户（D-03）。
+- 回收站恢复在第二步移动失败时回滚已移动的文件；读取失败返回准确提示，不再误报「回收站条目不存在」（D-04）。
+- 向导生成失败时回滚已追加的条目，不再残留半成品配置（D-05）。
+- 提交前门禁补上 `gofmt -l internal cmd` 与 `golangci-lint fmt --diff`；清理未使用字段与格式漂移（D-06）。
+- 验证：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff`、`golangci-lint run` 0 issues、`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 全绿；界面新建用户后导出的配置经真实 Xray 26.11.9 `run -test` 通过。评审记录见 `docs/reviews/2026-12-07-0.1.0-review.md`。
+
 ## [0.1.0] - 2026-12-07
 
 ### 收口裁决
 
-- OQ-21 关闭：协议向导与回收站单份恢复已完成；`vnext`/`servers` 旧形态的结构化编辑转 B16 独立批次；V-5 字段级 `since`/`until` 按业主裁决保持现状（与 `version-compatibility.md` §4 一致，不提 ADR）；字段级精确聚焦受 huh v2 API 限制不做；Reverse 表单为 P2 不做。
+- OQ-21 关闭：协议向导与回收站单份恢复已完成；`vnext`/`servers` 旧形态的结构化编辑转 OQ-22 跟踪；V-5 字段级 `since`/`until` 按业主裁决保持现状（与 `version-compatibility.md` §4 一致，不提 ADR）；字段级精确聚焦受 huh v2 API 限制不做；Reverse 表单为 P2 不做。
 - 全部里程碑 M0 ~ M7 完成；七项真实终端走查记录见 `test.md` §7.3。
 
-### 收尾与 P1 余项（B15）
+### 收尾与 P1 余项
 
 - 新增配置向导：入站/出站列表按 `w` 按使用场景引导生成条目，产物与手工编辑等价且可直接继续编辑；覆盖 SOCKS/HTTP/VLESS/dokodemo-door 与 freedom/VLESS/SOCKS/blackhole。
 - 回收站支持单份恢复：按 `t` 打开回收站、Enter 确认恢复；原配置 ID 不变，若 ID 已被占用则拒绝覆盖；非法 key 被严格拒绝，避免路径穿越。
 - 真实终端七项走查记录见 `test.md` §7.3：导航、缩放、单色（`TERM=dumb`）、中文对齐、真实 Xray 校验（无临时文件/残留进程）逐帧通过；三选一退出与注释保留按实标注为自动化覆盖。
 - 按键事实来源 `keys.go` 补登 `t`/`T`/`w`，帮助面板与底部提示同步。
 - 退出条件中两项未做且需业主裁决：`vnext`/`servers` 旧形态结构化编辑（需展开域模型，建议独立批次）、V-5 字段级版本规则（与已批准的版本兼容策略冲突）。详见 OQ-21。
-- 验证：`go build ./...`、`go vet ./...`、真实 Xray 26.11.9 下 `go test -race ./...` 全绿；98 个官方样本逐字节一致；`app` 77.6%、`tui` 57.9%、`storage` 73.5%。`domain` 58.6% 低于 70% 门槛，是 B14 前既有基线，非本批引入。`golangci-lint` 未执行（本机未安装）。
+- 验证：`go build ./...`、`go vet ./...`、真实 Xray 26.11.9 下 `go test -race ./...` 全绿；98 个官方样本逐字节一致。覆盖率与门槛的唯一登记处为 `test.md` §9.2；当时 `domain` 低于统一门槛的问题由 OQ-24 跟踪。`golangci-lint` 当时未执行，该判断已由 0.1.1 复核更正（本机可用，见 0.1.1 条目）。
 
-### 校验与存储退出条件补齐（B14）
+### 校验与存储退出条件补齐
 
 - M3 退出条件补齐：`field.type_mismatch`、`structure.type_mismatch`、`structure.inbound_port_required` 三个错误码补上正反例测试；错误码目录 `design/validation.md` §3 增加实现状态说明，三个「未实现 / 不会触发」项标注后续出处。
-- M5 退出条件补齐：`WriteAtomic` 补失败注入测试（rename 失败与父路径创建失败），断言原文件不变且无临时文件残留（spec CM-9）；`internal/app` 覆盖率由 13.3% 升至 78.7%。
+- M5 退出条件补齐：`WriteAtomic` 补失败注入测试（rename 失败与父路径创建失败），断言原文件不变且无临时文件残留（spec CM-9）；`internal/app` 覆盖率大幅提升（当前数字以 `test.md` §9.2 单一登记为准）。
 - 修复：`streamSettings` 读取非 Raw 字段时 `StreamRaw` 触发 `reflect.Value.IsNil` panic；现在按 `ShapeRaw` 过滤，与 `SetStreamRaw` 对称。
 - 验证：`go build ./...`、`go vet ./...`、真实 Xray 26.11.9 下 `go test -race ./...` 全绿；98 个官方样本逐字节一致；跨包覆盖率 72.1%。
 
-### 界面契约补齐与测试加固（B13）
+### 界面契约补齐与测试加固
 
 - 头部新增面包屑（配置库 / 总览 / 段 / 条目 / 表单），帮助面板与校验面板底部提示从 `keys.go` 同一来源生成；`design/tui.md` §2 按键表同步实现。
 - 总览按声明表显示「未核实 N」；表单仅对 `Verified=true` 的字段显示已核实默认值；未知字段改为底部计数 + 只读查看器，不提供写回入口。
 - JSON 预览支持 `/` 搜索与方向键 / PgUp / PgDn 滚动；校验面板 `r` 重新校验生效；问题跳转覆盖 log / policy / api / stats / sniffing / streamSettings。
-- 补齐 `design/tui.md` §8 七类界面测试（含按键一致性与缩放结构断言）；`internal/tui` 覆盖率由 45.2% 升至 56.8%。
+- 补齐 `design/tui.md` §8 七类界面测试（含按键一致性与缩放结构断言）；`internal/tui` 覆盖率提升（当前数字以 `test.md` §9.2 单一登记为准）。
 
-### P0 协议表单补齐（B12）
+### P0 协议表单补齐
 
 - 协议表单新增 `Ctrl+G` 条目列表：VLESS / VMess / Trojan / Shadowsocks 的 `users` / `clients` 与 SOCKS / HTTP 的 `accounts` 可用界面增删、`J/K` 排序、逐条编辑；凭据字段默认掩码，`p` 可切换回显。
 - VLESS / VMess 用户结构按 Xray 26.11.9 源码展开为强类型声明表；未知键、注释、无效原始值与官方样本往返保持无损。未展开的 `fallbacks` / `testseed` / `reverse` 子结构仍原样保留，可在 `e` 的完整 JSON 中编辑。
 - 修复：全新入站切换协议后没有 settings 字段可编辑；现在以空对象建立新协议的强类型视图。
 - 真实 Xray 26.11.9 原生校验通过：仅用界面从空配置创建 vless 入站（1 用户）与 freedom 出站。
 
-### 状态纠偏与验收基线固化（B11）
+### 状态纠偏与验收基线固化
 
 - 里程碑状态改为三态化并逐条附证据：M3 / M5 标为「部分完成」，M6 / M7 回退为「进行中」；「主体完成」不再是合法状态（见 roadmap §2、development/workflow.md §10）。
-- 修正三处文档事实偏差：OQ-7 的 bubbles 版本改为 `v2.0.0`；`golangci-lint` 如实标注为本机未安装；tui.md §8 取消 golden 要求并引用 OQ-17 的决策。
+- 修正三处文档事实偏差：OQ-7 的 bubbles 版本改为 `v2.0.0`；`golangci-lint` 如实标注为本机未安装（该判断已由 0.1.1 复核更正）；tui.md §8 取消 golden 要求并引用 OQ-17 的决策。
 - 错误码目录与实现对齐：登记 `field.type_mismatch`，标注 `structure.not_object` 未实现。
 - test.md §9 固化全量门禁、覆盖率门槛、跨包覆盖率、98 个官方样本逐字节比对脚本与 N-10 基准命令；样本脚本实跑 98/98 一致。
 
@@ -57,7 +69,7 @@
 - 配置库新增 `T` 清空回收站（二次确认，永久删除）；应用内恢复单个回收配置仍未提供，见 OQ-21⑥。
 - 首个源码版本定为 `0.1.0`，支持 `xrayforge --version`；尚未打 tag 或合并 main。
 
-### M7 收尾与 P1 补齐（B10）
+### M7 收尾与 P1 补齐
 
 - 路由规则新增结构化表单，覆盖 `RawFieldRule` 的域名/IP/端口/来源/入站标签/协议/进程/系统/attrs/webhook 等全部键；仍可用 `e` 编辑完整 JSON，未暴露的未知键保持原样。
 - 新增 balancer 列表与编辑（tag、selector、策略与 fallbackTag）、DNS server 全字段表单、policy `levels` 逐级别编辑与 `system` 统计开关、入站 sniffing 表单；`stats` 支持空对象启停，未知内容不被删除。
@@ -67,14 +79,14 @@
 - 修复：JSON 编辑器/设置页的 Ctrl+S 不再被全局保存截获；逗号、问号等字符不再从输入框触发全局快捷键；切换配置取消后不会残留待打开会话；仅打开表单或空 stream 字段不再意外产生空段/脏标记；协议切换前保留监听、端口与标签。
 - 测试覆盖路由/DNS/balancer/policy/sniffing/stream、无修改不置脏、非法 JSON、切换三选一与输入框按键；真实 Xray 26.11.9 集成与伪终端导航/表单渲染通过。剩余 P1 与终端走查债务见 OQ-21。
 
-### M6 TUI 核心 · 导入摘要与协议切换（B9 子批 2）
+### M6 TUI 核心 · 导入摘要与协议切换
 
 - 导入前显示入站/出站/规则/注释数量与「注释原样保留」说明，确认后才写入配置库。
 - 协议切换先提交旧字段，再保留旧 settings Raw；新协议可解析时建立对应强类型视图，失败则继续透传，不丢数据。
 - 路由排序、DNS/段摘要与 JSON 详情通过 app 会话视图提供，TUI 不再直接操作 JSON 值树。
 - 补充协议切换、问题跳转与导入摘要测试；伪终端完成空库启动和导入后校验冒烟，记录见 test.md §7.1。
 
-### M6 TUI 核心 · 配置管理与条目编辑（B9 子批 1）
+### M6 TUI 核心 · 配置管理与条目编辑
 
 - 启动进入配置库：打开、新建、路径导入、重命名、复制、删除确认；Xray 状态在列表与总览可见。
 - 总览展示入站/出站/routing/DNS/log/policy/api 与未建模段状态；新增出站列表与通用声明表单。
@@ -83,7 +95,7 @@
 - 新增设置页（Xray 路径/资产/证书目录、保存后探测）与导出流程（自动补 `.json`、error 二次确认、覆盖确认）。
 - 校验问题可跳转到出站、routing、DNS；窄终端显示 80×24 最低尺寸提示。
 
-### M5 存储与配置管理（B8）
+### M5 存储与配置管理
 
 - 配置库新增元数据：12 位 ID、显示名、创建/修改时间、来源路径、最近校验计数；元数据损坏时以 ID 重建，配置内容仍可打开。
 - 支持创建、导入、保存、复制、重命名、列表与移入回收站；列表排除 `*.meta.json`，同名配置互不影响，ID 校验阻止路径穿越。
@@ -91,14 +103,14 @@
 - 新增 `settings.json` 原子读写与损坏备份回退；启动时应用 Xray 路径/资产/证书目录，SettingsService 可重新探测版本。
 - 导出支持「内容相同不写」「不同需确认」，确认覆盖前保留唯一一份 `.bak`；非 JSON/JSONC 导入会被拒绝且不落盘。
 
-### M4 Xray 集成（B7）
+### M4 Xray 集成
 
 - `xray.Runner` 只报告进程事实；`validation` 统一将 geo 资产/证书/权限类输出改判为 `xray.env_missing` warning，避免分类逻辑散落。
 - 原生校验输出支持提取 `inbounds[n]`、`outbounds[n]`、`routing...` 路径，无法定位时回退 `$`；完整输出继续脱敏。
 - 假二进制覆盖成功、配置拒绝、环境缺失、未知退出、无法识别结果、超时进程组清理与非 Xray 探测；真实 Xray 集成新增 routing 拒绝和 `certificateFile` 缺失回归。
 - 启动时探测 `XRAYFORGE_XRAY_BINARY` 并记录版本；资产/证书目录可由环境变量传入。设置页与 `settings.json` 持久化随 M5。
 
-### M3 校验前四级（B6）
+### M3 校验前四级
 
 - 声明表新增 `EnumFold/EnumFallback/RemovedEnum` 与 `Condition.UnlessPresent`；required/enum/range/pattern/condition 由声明驱动，只对 `Verified=true` 字段生效。
 - 覆盖主要出站 address/port/id/password/method、VLESS 入站 decryption/flow 与用户 id、shadowsocks 单用户条件、REALITY 依赖、整数位宽溢出、PortList/NetworkList/Address/DNS clientIp。
@@ -106,14 +118,14 @@
 - 端口区间重叠按监听地址给出 warning；未知 logLevel/queryStrategy/domainStrategy/VMess security/socks auth 改为「将回退默认值」warning，不再误报 error。
 - 对照真实 Xray 修正：`inbound.settings` 可省略；UUID 不是严格 RFC 4122；PortList 数字与字符串边界不同；路由无匹配回退默认出站，但显式错误 outTag 不回退。
 
-### M2 领域模型与序列化（B5）
+### M2 领域模型与序列化
 
 - 98 个官方 `.jsonc` 样本复制为 `go:embed` 测试资产，测试不再依赖本机 `reference/`；96 个可解析样本经两次 decode/encode 保持值树等价，2 个上游尾逗号样本继续明确断言为语法错误。
 - 新增手工边界样本：未知协议、已移除段、空数组/对象、深层嵌套、字符串转义，以及 `log/routing/dns/policy: null` 等显式空值；修复已知对象指针为 `null` 时写回丢键的问题。
 - 新增 `PortList`、`StringList`、`NetworkList`、`Duration`、`Address` 只读解析视图（保留 Raw）及反例测试；新增共享 `domain.Cursor`，统一校验与表单的 JSON 路径。
 - 六条模型不变式均有对应测试：往返等价、未设置键不写出、数组/对象顺序、extra/Invalid 原样保留、domain 依赖边界、声明表与结构体双向一致。
 
-### M1 其余规范（B4）
+### M1 其余规范
 
 - 补齐 vmess / shadowsocks 入站与出站顶层声明，P0 协议无需降级；新增对应正例。
 - 建立 log/api/policy/dns/routing 顶层声明表；定位 policy levels、DNS servers、routing rules/balancers 的结构与必填条件。
@@ -121,7 +133,7 @@
 - 凭据脱敏扩展到任意透传 settings、TLS/REALITY 与 `privateKey/shortId/mldsa65Seed/psk` 等键。
 - 记录上游示例与 26.11.9 的差异：Shadowsocks `servers[]`、VMess `vnext` 旧形态无法通过当前 Build，正例改为按源码手工构造。
 
-### M1 核心链路规范（B3）
+### M1 核心链路规范
 
 - 按 26.11.9 源码核实并登记 socks/mixed、http、vless、trojan、dokodemo/tunnel 入站与 socks/http/vless/trojan/freedom/direct/blackhole/block 出站的顶层 settings 字段、Source、必填/枚举/敏感标记。
 - 核实并展开 `streamSettings` 顶层键、`sniffing`、出站 `mux/proxySettings/targetStrategy`；别名协议与 loader 全量协议清单落地。
