@@ -563,7 +563,10 @@ func TestParseRawFieldKinds(t *testing.T) {
 			t.Errorf("%v(%q) = %s, want %s", tc.kind, tc.text, jsonx.Stringify(v), tc.want)
 		}
 	}
-	for _, tc := range []struct{ kind rawFieldKind; text string }{
+	for _, tc := range []struct {
+		kind rawFieldKind
+		text string
+	}{
 		{rawAddress, `{`},
 		{rawInteger, "-1"},
 		{rawInteger, "x"},

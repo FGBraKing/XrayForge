@@ -11,9 +11,9 @@ import (
 // wizardScreen 按使用场景引导生成入站或出站；产物走与手工编辑相同的条目结构，
 // 生成后直接进入协议表单，可继续调整任意字段（CB-19）。
 type wizardScreen struct {
-	app      *App
-	kind     domain.ProtocolKind
-	cursor   int
+	app       *App
+	kind      domain.ProtocolKind
+	cursor    int
 	scenarios []wizardScenario
 }
 
@@ -87,9 +87,11 @@ func (s *wizardScreen) generate() {
 		return
 	}
 	var index int
+	var rollback func()
 	if s.kind == domain.ProtocolInbound {
 		index = len(session.Working.Inbounds)
 		session.Working.Inbounds = append(session.Working.Inbounds, &domain.Inbound{Protocol: scenario.protocol})
+		rollback = func() { session.Working.Inbounds = session.Working.Inbounds[:index] }
 		if scenario.listen != "" {
 			session.Working.Inbounds[index].Listen.Set(scenario.listen)
 		}
@@ -99,8 +101,10 @@ func (s *wizardScreen) generate() {
 	} else {
 		index = len(session.Working.Outbounds)
 		session.Working.Outbounds = append(session.Working.Outbounds, &domain.Outbound{Protocol: scenario.protocol})
+		rollback = func() { session.Working.Outbounds = session.Working.Outbounds[:index] }
 	}
 	if err := session.SetProtocolSettingsJSON(s.kind, index, scenario.settings); err != nil {
+		rollback()
 		s.app.message = "向导生成失败：" + err.Error()
 		return
 	}
@@ -124,7 +128,7 @@ func (s *wizardScreen) View(width int) string {
 	if s.kind == domain.ProtocolOutbound {
 		kind = "出站"
 	}
-	b.WriteString(titleStyle.Render(kind + "配置向导") + "\n\n")
+	b.WriteString(titleStyle.Render(kind+"配置向导") + "\n\n")
 	for i, scenario := range s.scenarios {
 		marker := "  "
 		if i == s.cursor {

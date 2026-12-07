@@ -48,7 +48,7 @@ func newEntryListScreen(a *App, form *protocolForm, lists []entryListField) *ent
 
 func (s *entryListScreen) Kind() screenKind { return screenSegment }
 func (s *entryListScreen) Footer() string {
-	return "Enter 编辑  n 新增  d 删除  J/K 排序  Tab 切换列表  p 显示/隐藏凭据  Esc 返回"
+	return footerText(keyEnter, "n", "d", "J", "K", keyTab, keyRevealList, keyBack)
 }
 
 func (s *entryListScreen) field() entryListField { return s.lists[s.fieldIndex] }
@@ -64,10 +64,11 @@ func (s *entryListScreen) ensureItem(index int) reflect.Value {
 
 func (s *entryListScreen) add() {
 	elem := reflect.New(s.field().value.Type().Elem().Elem())
-	s.field().value.Set(reflect.Append(s.field().value, elem))
-	s.cursor = s.count() - 1
-	s.app.session.MarkDirty()
-	s.app.push(newEntryFormScreen(s.app, s, s.cursor))
+	form := newPendingEntryFormScreen(s.app, s, elem)
+	if form == nil {
+		return
+	}
+	s.app.push(form)
 }
 
 func (s *entryListScreen) remove(index int) {
@@ -145,7 +146,7 @@ func (s *entryListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		if s.count() > 0 {
 			s.confirm = true
 		}
-	case "p":
+	case keyRevealList:
 		s.reveal = !s.reveal
 	}
 	return s, nil
@@ -214,25 +215,46 @@ type entryFormScreen struct {
 	initial map[string]string
 	form    *huh.Form
 	reveal  bool
+	pending bool // 新增条目尚未挂载到列表；确认后才 append
 }
 
 func newEntryFormScreen(a *App, list *entryListScreen, index int) *entryFormScreen {
-	item := list.ensureItem(index)
-	spec, ok := domain.SpecOf(item.Elem().Type())
-	if !ok {
-		return nil
-	}
 	s := &entryFormScreen{
-		app: a, list: list, index: index, item: item, spec: spec,
+		app: a, list: list, index: index, item: list.ensureItem(index),
 		reveal: list.reveal, values: map[string]*string{}, initial: map[string]string{},
 	}
+	if !s.initFields() {
+		return nil
+	}
+	return s
+}
+
+// newPendingEntryFormScreen 在临时对象上编辑新增条目，避免放弃时留下空元素。
+func newPendingEntryFormScreen(a *App, list *entryListScreen, item reflect.Value) *entryFormScreen {
+	s := &entryFormScreen{
+		app: a, list: list, index: list.count(), item: item,
+		reveal: list.reveal, values: map[string]*string{}, initial: map[string]string{},
+		pending: true,
+	}
+	if !s.initFields() {
+		return nil
+	}
+	return s
+}
+
+func (s *entryFormScreen) initFields() bool {
+	spec, ok := domain.SpecOf(s.item.Elem().Type())
+	if !ok {
+		return false
+	}
+	s.spec = spec
 	for _, field := range spec.Fields() {
 		if field.Verified && field.Shape == domain.ShapeScalar {
 			s.fields = append(s.fields, field)
 		}
 	}
 	s.buildForm(nil)
-	return s
+	return true
 }
 
 func (s *entryFormScreen) buildForm(override map[string]string) {
@@ -264,7 +286,7 @@ func (s *entryFormScreen) buildForm(override map[string]string) {
 
 func (s *entryFormScreen) Kind() screenKind { return screenForm }
 func (s *entryFormScreen) Footer() string {
-	return "Tab 切换  p 显示/隐藏凭据  Esc 返回（保留）  Ctrl+S 应用"
+	return footerText(keyTab, keyReveal, keyBack, keySave)
 }
 
 func (s *entryFormScreen) changed() bool {
@@ -280,6 +302,13 @@ func (s *entryFormScreen) commit() error {
 	if !s.changed() {
 		return nil
 	}
+	if s.pending {
+		for _, field := range s.fields {
+			if field.Required && strings.TrimSpace(*s.values[field.Name]) == "" {
+				return fmt.Errorf("%s[%d].%s: 必填字段未填写", s.list.field().spec.Name, s.index, field.Name)
+			}
+		}
+	}
 	obj := s.item.Elem()
 	for _, field := range s.fields {
 		ptr := s.values[field.Name]
@@ -290,6 +319,12 @@ func (s *entryFormScreen) commit() error {
 			return fmt.Errorf("%s[%d].%s: %w", s.list.field().spec.Name, s.index, field.Name, err)
 		}
 	}
+	if s.pending {
+		value := s.list.field().value
+		value.Set(reflect.Append(value, s.item))
+		s.list.cursor = s.index
+		s.pending = false
+	}
 	s.app.session.MarkDirty()
 	return nil
 }
@@ -297,7 +332,7 @@ func (s *entryFormScreen) commit() error {
 func (s *entryFormScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		switch key.String() {
-		case "p":
+		case keyReveal:
 			s.reveal = !s.reveal
 			current := map[string]string{}
 			for name, ptr := range s.values {

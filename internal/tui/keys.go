@@ -14,12 +14,15 @@ const (
 	keyExport     = "ctrl+e"
 	keyStream     = "ctrl+t"
 	keyEntryList  = "ctrl+g"
+	keyReveal     = "ctrl+b"
 	keyLevels     = "ctrl+l"
 	keySettings   = ","
 	keyHelp       = "?"
 	keyBack       = "esc"
 	keyRestore    = "u"
 	keyEnter      = "enter"
+	keyTab        = "tab"
+	keyRevealList = "p"
 	keyUp         = "up"
 	keyDown       = "down"
 	keyRevalidate = "r"
@@ -46,22 +49,25 @@ func keyHints() []keyHint {
 		{keyExport, "Ctrl+E", "导出文件", "导出", "全局"},
 		{keyStream, "Ctrl+T", "编辑传输设置", "传输", "协议表单"},
 		{keyEntryList, "Ctrl+G", "打开协议条目列表", "条目列表", "协议表单"},
+		{keyReveal, "Ctrl+B", "显示/隐藏凭据", "凭据显隐", "条目表单"},
 		{keyLevels, "Ctrl+L", "编辑 policy 级别", "级别", "policy 表单"},
 		{keySettings, ",", "Xray 设置", "设置", "配置库"},
 		{keyHelp, "?", "帮助", "帮助", "全局"},
 		{keyBack, "Esc", "返回（表单修改保留）", "返回", "全局"},
 		{keyEnter, "Enter", "进入 / 编辑 / 前往问题字段", "前往", "全局"},
-		{keyUp, "↑ / k", "上移光标或条目", "上移", "列表"},
-		{keyDown, "↓ / j", "下移光标或条目", "下移", "列表"},
+		{keyUp, "↑ / k", "上移光标", "上移", "列表"},
+		{keyDown, "↓ / j", "下移光标", "下移", "列表"},
+		{keyTab, "Tab/Shift+Tab", "切换字段或列表", "切换字段", "表单 / 列表"},
 		{keyRestore, "u", "还原当前条目", "还原", "条目列表"},
-		{"j", "J", "下移条目", "下移", "有序列表"},
-		{"k", "K", "上移条目", "上移", "有序列表"},
+		{keyRevealList, "p", "显示/隐藏凭据（列表态）", "凭据显隐", "条目列表"},
+		{"J", "J", "下移条目", "下移排序", "有序列表"},
+		{"K", "K", "上移条目", "上移排序", "有序列表"},
 		{"n", "n", "新建 / 添加", "新建", "列表"},
-	{"d", "d", "删除（需确认）", "删除", "列表"},
-	{"t", "t", "打开回收站并恢复单份配置", "回收站", "配置库"},
-	{"T", "T", "清空回收站（需确认）", "清空回收站", "配置库"},
-	{"w", "w", "按使用场景引导生成条目", "向导", "列表"},
-	{"e", "e", "编辑完整 JSON", "完整 JSON", "协议表单"},
+		{"d", "d", "删除（需确认）", "删除", "列表"},
+		{"t", "t", "打开回收站并恢复单份配置", "回收站", "配置库"},
+		{"T", "T", "清空回收站（需确认）", "清空回收站", "配置库"},
+		{"w", "w", "按使用场景引导生成条目", "向导", "列表"},
+		{"e", "e", "编辑完整 JSON", "完整 JSON", "协议表单"},
 		{"b", "b", "管理 balancer", "balancer", "routing"},
 		{"f", "f", "段设置", "段设置", "段表单"},
 		{keyRevalidate, "r", "重新校验", "重新校验", "校验面板"},
@@ -104,6 +110,6 @@ func footerText(keys ...string) string {
 	return strings.Join(parts, "  ")
 }
 
-const footerForm = "Tab/Shift+Tab 切换字段  Esc 返回（保留修改）  Ctrl+S 保存"
+var footerForm = footerText(keyTab, keyBack, keySave)
 
 var footerIssues = footerText(keyEnter, keyRevalidate, keyBack)
