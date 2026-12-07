@@ -37,6 +37,7 @@ Textual 自带的屏幕栈、焦点管理、模态与控件，在 Bubble Tea 里
 | `d` | 删除（弹确认） | 列表 |
 | `J` / `K` | 下移 / 上移当前项 | 有序列表（入站、出站、规则） |
 | `u` | 还原当前条目的未保存修改 | 条目列表 |
+| `Ctrl+G` | 打开协议 settings 的条目列表 | 协议表单 |
 | `Ctrl+S` | 保存当前配置 | 全局 |
 | `Ctrl+V` | 运行全量校验 | 全局 |
 | `Ctrl+P` | 预览原始 JSON | 全局 |
@@ -57,8 +58,8 @@ ConfigList（配置列表）
  ├─ Settings（设置）
  └─ ConfigOverview（配置总览）
      ├─ LogForm
-     ├─ InboundList ── InboundForm ── ProtocolForm ── StreamForm
-     ├─ OutboundList ─ OutboundForm ─ ProtocolForm ── StreamForm
+     ├─ InboundList ── InboundForm ── ProtocolForm ── StreamForm / EntryList ── EntryForm
+     ├─ OutboundList ─ OutboundForm ─ ProtocolForm ── StreamForm / EntryList ── EntryForm
      ├─ RoutingList ── RuleForm / BalancerForm
      ├─ DnsForm ── DnsServerForm
      ├─ PolicyForm
@@ -180,6 +181,8 @@ Xray 状态显示来自 [xray-integration.md](./xray-integration.md) §2。非 `
 - **`null` 只读**：导入时是 `null` 的字段显示为 `null（保留）`，首版不提供写 `null` 的入口（是否有字段必须显式写 `null` 见 OQ-11）。清空该字段即回到 `unset`。
 - 字段下方以灰字显示 Xray 的默认值，仅当该默认值 `Verified=true`。
 - **`Verified=false` 的字段带 `未核实` 徽标**：可以编辑、可以往返，但不会有必填/取值校验，界面要让用户知道这一点。
+- 已展开的列表字段（`users`、`clients`、`accounts`）在表单里以条目数与 `Ctrl+G` 提示出现，不生成标量输入框；`Ctrl+G` 打开按声明表驱动的条目列表，支持 `n` 新增、`d` 删除、`J`/`K` 排序、`Tab` 切换列表、`p` 显示/隐藏凭据、`Enter` 逐条编辑。列表改动直接写入工作副本，`Esc`/`Ctrl+S` 返回时协议表单重建以刷新条目数。
+- 未展开的列表字段以「未展开，原样保留」提示出现；原值不丢，需按 `e` 编辑完整 settings JSON。
 - 未知字段不显示在表单里，在表单底部以「未支持字段：3 个 [Enter 查看]」只读列出。
 - 校验信息显示在表单底部，光标停在对应字段时显示该字段的问题与建议。
 - 编辑时实时跑结构、字段、语义、引用四级校验（见 [validation.md](./validation.md) §2），原生校验只在 `Ctrl+V` 时跑。

@@ -92,6 +92,54 @@ func TestInvariantArrayOrderAndUnknownExtra(t *testing.T) {
 	}
 }
 
+func TestInvariantTypedUserArraysRoundTrip(t *testing.T) {
+	src := `{
+  "inbounds": [
+    {"protocol":"vless","listen":"127.0.0.1","port":443,"settings":{
+      // 用户条目含未知键与注释，必须原样保留
+      "decryption":"none",
+      "users":[
+        {"id":"aaaaaaaabbbbccccddddeeeeffff0000","email":"a@example.com","level":1,"flow":"xtls-rprx-vision","futureField":{"keep":true}},
+        {"id":"short-id"}
+      ],
+      "fallbacks":[{"dest":"80"}]
+    }},
+    {"protocol":"vmess","settings":{
+      "users":[{"id":"11112222333344445555666677778888","security":"auto","futureField":"keep"}]
+    }}
+  ],
+  "outbounds": []
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("用户数组往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
+func TestInvariantInvalidUserArraySurvives(t *testing.T) {
+	src := `{"inbounds":[{"protocol":"vless","settings":{"users":[1,2]}}],"outbounds":[]}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("无效用户数组未原样保留:\n%s", jsonx.Stringify(out))
+	}
+}
+
 func TestInvariantInvalidRawSurvives(t *testing.T) {
 	src := `{"inbounds":{"not":"an array"},"outbounds":[]}`
 	v := parseSrc(t, src)

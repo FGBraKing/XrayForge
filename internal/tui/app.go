@@ -337,7 +337,7 @@ func (a *App) topCapturesText() bool {
 	}
 	switch a.stack[len(a.stack)-1].(type) {
 	case *inboundForm, *protocolForm, *scalarForm, *segmentForm, *routingRuleForm,
-		*dnsServerForm, *balancerForm, *policyLevelForm, *streamScalarForm,
+		*dnsServerForm, *balancerForm, *policyLevelForm, *streamScalarForm, *entryFormScreen,
 		*jsonEditScreen, *pathInputScreen, *exportScreen, *settingsScreen:
 		return true
 	default:
@@ -367,6 +367,8 @@ func (a *App) commitTopForm() bool {
 	case *balancerForm:
 		err = form.commit()
 	case *policyLevelForm:
+		err = form.commit()
+	case *entryFormScreen:
 		err = form.commit()
 	}
 	if err != nil {

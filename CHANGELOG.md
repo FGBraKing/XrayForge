@@ -8,6 +8,13 @@
 
 ## 未发布
 
+### P0 协议表单补齐（B12）
+
+- 协议表单新增 `Ctrl+G` 条目列表：VLESS / VMess / Trojan / Shadowsocks 的 `users` / `clients` 与 SOCKS / HTTP 的 `accounts` 可用界面增删、`J/K` 排序、逐条编辑；凭据字段默认掩码，`p` 可切换回显。
+- VLESS / VMess 用户结构按 Xray 26.11.9 源码展开为强类型声明表；未知键、注释、无效原始值与官方样本往返保持无损。未展开的 `fallbacks` / `testseed` / `reverse` 子结构仍原样保留，可在 `e` 的完整 JSON 中编辑。
+- 修复：全新入站切换协议后没有 settings 字段可编辑；现在以空对象建立新协议的强类型视图。
+- 真实 Xray 26.11.9 原生校验通过：仅用界面从空配置创建 vless 入站（1 用户）与 freedom 出站。
+
 ### 状态纠偏与验收基线固化（B11）
 
 - 里程碑状态改为三态化并逐条附证据：M3 / M5 标为「部分完成」，M6 / M7 回退为「进行中」；「主体完成」不再是合法状态（见 roadmap §2、development/workflow.md §10）。

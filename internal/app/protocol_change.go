@@ -14,6 +14,10 @@ func (s *Session) ChangeInboundProtocol(index int, protocol string) {
 	}
 	in := s.Working.Inbounds[index]
 	raw := inboundRawSettings(in.Settings)
+	// 新条目没有 Raw；用空对象建立新协议的强类型视图，否则表单无字段可编辑。
+	if raw == nil {
+		raw = &jsonx.Object{}
+	}
 	in.Protocol = protocol
 	in.Settings = &domain.InboundSettings{Raw: raw}
 	if obj, ok := raw.(*jsonx.Object); ok {
@@ -30,6 +34,9 @@ func (s *Session) ChangeOutboundProtocol(index int, protocol string) {
 	}
 	out := s.Working.Outbounds[index]
 	raw := outboundRawSettings(out.Settings)
+	if raw == nil {
+		raw = &jsonx.Object{}
+	}
 	out.Protocol = protocol
 	out.Settings = &domain.OutboundSettings{Raw: raw}
 	if obj, ok := raw.(*jsonx.Object); ok {

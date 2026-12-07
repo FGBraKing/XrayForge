@@ -198,7 +198,8 @@ func appendIPIssue(issues []Issue, v jsonx.Value, path string) []Issue {
 	return issues
 }
 
-// nestedIdentityRules 检查以 Raw 保存的 users/clients 中已经核实的身份字段。
+// nestedIdentityRules 检查已展开的 users/clients 中已核实的身份字段。
+// clients 非 nil 时覆盖 users（vless.go:47-49、vmess.go:73-75）。
 func nestedIdentityRules(cfg *domain.Config) []Issue {
 	var issues []Issue
 	root := &domain.Cursor{}
@@ -209,53 +210,60 @@ func nestedIdentityRules(cfg *domain.Config) []Issue {
 		}
 		switch {
 		case in.Settings.VLESS != nil:
-			issues = appendUserIDIssues(issues, in.Settings.VLESS.Users, in.Settings.VLESS.Clients, cur, "VLESS")
+			field, ids := "users", vlessUserIDs(in.Settings.VLESS.Users)
+			if in.Settings.VLESS.Clients != nil {
+				field, ids = "clients", vlessUserIDs(in.Settings.VLESS.Clients)
+			}
+			issues = appendTypedUserIDIssues(issues, ids, cur, field, "VLESS")
 		case in.Settings.VMess != nil:
-			issues = appendUserIDIssues(issues, in.Settings.VMess.Users, in.Settings.VMess.Clients, cur, "VMess")
+			field, ids := "users", vmessUserIDs(in.Settings.VMess.Users)
+			if in.Settings.VMess.Clients != nil {
+				field, ids = "clients", vmessUserIDs(in.Settings.VMess.Clients)
+			}
+			issues = appendTypedUserIDIssues(issues, ids, cur, field, "VMess")
 		}
 	}
 	return issues
 }
 
-func appendUserIDIssues(issues []Issue, users, clients jsonx.Value, cur *domain.Cursor, protocol string) []Issue {
-	field := "users"
-	arr, ok := users.(*jsonx.Array)
-	if clients != nil {
-		if clientArr, clientOK := clients.(*jsonx.Array); clientOK {
-			arr, ok, field = clientArr, true, "clients"
+func vlessUserIDs(users []*domain.VLESSUser) []string {
+	ids := make([]string, 0, len(users))
+	for _, user := range users {
+		if user == nil {
+			ids = append(ids, "")
+			continue
 		}
+		ids = append(ids, user.ID)
 	}
-	if !ok || arr == nil {
-		return issues
-	}
-	for i, item := range arr.Items {
-		obj, ok := item.(*jsonx.Object)
-		if !ok {
-			continue // 结构错误由原生校验报告，避免对非对象猜测字段路径
+	return ids
+}
+
+func vmessUserIDs(users []*domain.VMessUser) []string {
+	ids := make([]string, 0, len(users))
+	for _, user := range users {
+		if user == nil {
+			ids = append(ids, "")
+			continue
 		}
-		idValue := objectValue(obj, "id")
-		if idValue == nil || rawIsNull(idValue) || jsonString(idValue) == "" {
+		ids = append(ids, user.ID)
+	}
+	return ids
+}
+
+func appendTypedUserIDIssues(issues []Issue, ids []string, cur *domain.Cursor, field, protocol string) []Issue {
+	for i, id := range ids {
+		path := cur.Field(field).Index(i).Field("id").String()
+		if id == "" {
 			issues = append(issues, Issue{
-				Severity: SeverityError, Code: "field.required",
-				Path: cur.Field(field).Index(i).Field("id").String(), Source: SourceField,
+				Severity: SeverityError, Code: "field.required", Path: path, Source: SourceField,
 				Message: protocol + " 用户缺少 id", Suggestion: "填写客户端 UUID 或 Xray 支持的派生标识",
 			})
 			continue
 		}
-		s, ok := idValue.(*jsonx.String)
-		if !ok {
+		if !domain.ValidXrayUUID(id) {
 			issues = append(issues, Issue{
-				Severity: SeverityError, Code: "field.type_mismatch",
-				Path: cur.Field(field).Index(i).Field("id").String(), Source: SourceField,
-				Message: "用户 id 必须是字符串",
-			})
-			continue
-		}
-		if !domain.ValidXrayUUID(s.Decoded) {
-			issues = append(issues, Issue{
-				Severity: SeverityError, Code: "field.pattern",
-				Path: cur.Field(field).Index(i).Field("id").String(), Source: SourceField,
-				Message:    "不是有效的 Xray UUID：" + s.Decoded,
+				Severity: SeverityError, Code: "field.pattern", Path: path, Source: SourceField,
+				Message:    "不是有效的 Xray UUID：" + id,
 				Suggestion: "填写 32/36 位十六进制 UUID，或 1~30 字符的派生标识",
 			})
 		}

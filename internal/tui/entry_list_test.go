@@ -1,0 +1,260 @@
+package tui
+
+import (
+	"context"
+	"os"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+
+	"XrayForge/internal/app"
+	"XrayForge/internal/validation"
+	"XrayForge/internal/xray"
+)
+
+const testUUIDA = "aaaaaaaabbbbccccddddeeeeffff0000"
+const testUUIDB = "11112222333344445555666677778888"
+
+func openVLESSProtocolForm(t *testing.T, cfg string) (*App, *protocolForm) {
+	t.Helper()
+	session, err := (&app.ConfigService{}).ParseSession([]byte(cfg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := NewApp(session)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	a.openInbound(0)
+	form := a.stack[len(a.stack)-1].(*inboundForm).protocolForm
+	return a, form
+}
+
+func pressCtrl(a *App, letter rune) {
+	_, _ = a.Update(tea.KeyPressMsg{Code: letter, Mod: tea.ModCtrl})
+}
+
+func TestProtocolFormExposesTypedLists(t *testing.T) {
+	a, form := openVLESSProtocolForm(t, `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
+		"settings":{"decryption":"none","users":[{"id":"aaaaaaaabbbbccccddddeeeeffff0000"}],
+		"fallbacks":[{"dest":"80"}]}}],"outbounds":[]}`)
+	if len(form.lists) != 2 || form.lists[0].spec.Name != "users" || form.lists[1].spec.Name != "clients" {
+		t.Fatalf("可编辑列表 = %#v", form.lists)
+	}
+	if form.values["settings.users"] != nil {
+		t.Fatal("列表字段不应生成标量输入框")
+	}
+	if form.values["settings.decryption"] == nil {
+		t.Fatal("标量字段仍应生成输入框")
+	}
+	view := form.View(100)
+	for _, want := range []string{"users", "clients", "fallbacks", "Ctrl+G"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("表单未显示 %q:\n%s", want, view)
+		}
+	}
+	_ = a
+}
+
+func TestEntryListAddEditReorderDelete(t *testing.T) {
+	cfg := `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
+		"settings":{"decryption":"none","users":[{"id":"` + testUUIDA + `"},{"id":"` + testUUIDB + `"}]}}],"outbounds":[]}`
+	a, form := openVLESSProtocolForm(t, cfg)
+	pressCtrl(a, 'g')
+	list, ok := a.stack[len(a.stack)-1].(*entryListScreen)
+	if !ok || list.count() != 2 {
+		t.Fatalf("未打开条目列表: %#v", a.stack[len(a.stack)-1])
+	}
+	if list.label(0) != "********************************" {
+		t.Fatalf("凭据默认应掩码: %q", list.label(0))
+	}
+	pressKey(a, "J")
+	if got := a.session.Working.Inbounds[0].Settings.VLESS.Users[0].ID; got != testUUIDB {
+		t.Fatalf("J 未下移条目: %q", got)
+	}
+	pressKey(a, "k")
+	pressKey(a, "d")
+	if !list.confirm {
+		t.Fatal("d 应进入删除确认")
+	}
+	pressKey(a, "y")
+	if list.count() != 1 || a.session.Working.Inbounds[0].Settings.VLESS.Users[0].ID != testUUIDA {
+		t.Fatalf("删除结果不符: count=%d", list.count())
+	}
+	pressKey(a, "n")
+	entry, ok := a.stack[len(a.stack)-1].(*entryFormScreen)
+	if !ok {
+		t.Fatalf("n 未打开条目表单: %#v", a.stack[len(a.stack)-1])
+	}
+	if entry.values["id"] == nil {
+		t.Fatal("条目表单缺少 id 字段")
+	}
+	*entry.values["id"] = "ccccddddeeeeffff0000111122223333"
+	pressKey(a, "esc")
+	if list.count() != 2 {
+		t.Fatalf("新增后条目数 = %d", list.count())
+	}
+	pressKey(a, "esc")
+	if a.stack[len(a.stack)-1].Kind() != screenForm {
+		t.Fatal("Esc 应回到协议表单")
+	}
+	if _, ok := a.stack[len(a.stack)-1].(*inboundForm); !ok {
+		t.Fatal("协议表单被替换")
+	}
+	if form.lists[0].value.Len() != 2 {
+		t.Fatalf("协议表单未刷新列表: %d", form.lists[0].value.Len())
+	}
+	users := a.session.Working.Inbounds[0].Settings.VLESS.Users
+	if users[1].ID != "ccccddddeeeeffff0000111122223333" {
+		t.Fatalf("新条目未写回: %#v", users[1])
+	}
+}
+
+func TestEntryFormSecretRevealToggle(t *testing.T) {
+	cfg := `{"inbounds":[{"protocol":"trojan","listen":"127.0.0.1","port":443,
+		"settings":{"users":[{"password":"secret01"}]}}],"outbounds":[]}`
+	a, _ := openVLESSProtocolForm(t, cfg)
+	pressCtrl(a, 'g')
+	pressKey(a, "enter")
+	entry, ok := a.stack[len(a.stack)-1].(*entryFormScreen)
+	if !ok {
+		t.Fatalf("未打开条目表单: %#v", a.stack[len(a.stack)-1])
+	}
+	if strings.Contains(entry.View(100), "secret01") || !strings.Contains(entry.View(100), "********") {
+		t.Fatalf("密码默认应掩码:\n%s", entry.View(100))
+	}
+	pressKey(a, "p")
+	if !entry.reveal {
+		t.Fatal("p 未打开回显")
+	}
+	if !strings.Contains(entry.View(100), "secret01") {
+		t.Fatalf("回显后应显示明文:\n%s", entry.View(100))
+	}
+	pressKey(a, "p")
+	if entry.reveal || !strings.Contains(entry.View(100), "********") {
+		t.Fatal("再次 p 应恢复掩码")
+	}
+}
+
+func TestEntryListEmptyAndTabSwitch(t *testing.T) {
+	cfg := `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
+		"settings":{"decryption":"none","clients":[{"id":"` + testUUIDB + `"}]}}],"outbounds":[]}`
+	a, _ := openVLESSProtocolForm(t, cfg)
+	pressCtrl(a, 'g')
+	list := a.stack[len(a.stack)-1].(*entryListScreen)
+	if !strings.Contains(list.View(100), "1/2") {
+		t.Fatalf("缺少列表位置:\n%s", list.View(100))
+	}
+	if !strings.Contains(list.View(100), "空；按 n 新增") {
+		t.Fatalf("空列表未提示:\n%s", list.View(100))
+	}
+	pressKey(a, "Tab")
+	if list.fieldIndex != 1 || !strings.Contains(list.View(100), "2/2") {
+		t.Fatalf("Tab 未切换列表: %d\n%s", list.fieldIndex, list.View(100))
+	}
+	if list.label(0) != "********************************" {
+		t.Fatalf("clients 标签不符: %q", list.label(0))
+	}
+}
+
+func TestCtrlGCommitsScalarBeforeList(t *testing.T) {
+	cfg := `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
+		"settings":{"decryption":"none"}}],"outbounds":[]}`
+	a, form := openVLESSProtocolForm(t, cfg)
+	*form.values["settings.decryption"] = "none"
+	*form.values["tag"] = "before-list"
+	pressCtrl(a, 'g')
+	if tag, _ := a.session.Working.Inbounds[0].Tag.Value(); tag != "before-list" {
+		t.Fatalf("Ctrl+G 未先提交标量: %q", tag)
+	}
+	if _, ok := a.stack[len(a.stack)-1].(*entryListScreen); !ok {
+		t.Fatal("Ctrl+G 未打开列表")
+	}
+}
+
+func uiCreateVLESSAndFreedom(t *testing.T) *App {
+	t.Helper()
+	session, err := (&app.ConfigService{}).ParseSession([]byte(`{"inbounds":[],"outbounds":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := NewApp(session)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	a.push(newInboundsScreen(a))
+	pressKey(a, "n") // 新增 socks 入站并打开表单
+	form := a.stack[len(a.stack)-1].(*inboundForm)
+	*form.values["protocol"] = "vless"
+	if err := form.commit(); err != nil {
+		t.Fatal(err)
+	}
+	form = a.stack[len(a.stack)-1].(*inboundForm)
+	if len(form.lists) != 2 {
+		t.Fatalf("切换协议后未建立列表字段: %d", len(form.lists))
+	}
+	*form.values["listen"] = "127.0.0.1"
+	*form.values["port"] = "443"
+	*form.values["settings.decryption"] = "none"
+	*form.values["tag"] = "vless-in"
+	pressCtrl(a, 'g')
+	pressKey(a, "n")
+	entry := a.stack[len(a.stack)-1].(*entryFormScreen)
+	*entry.values["id"] = "d34db33f000040008000000000000001"
+	*entry.values["email"] = "user@example.com"
+	pressKey(a, "esc")
+	pressKey(a, "esc")
+
+	pressKey(a, "esc") // 返回 inbounds 列表
+	pressKey(a, "esc") // 返回 overview
+	a.stack[0].(*overviewScreen).cursor = 1
+	pressKey(a, "enter") // outbounds
+	pressKey(a, "n")     // 新增 freedom 出站
+	pressKey(a, "esc")
+	return a
+}
+
+func TestUICreatesVLESSInboundWithUser(t *testing.T) {
+	a := uiCreateVLESSAndFreedom(t)
+	cfg := a.session.Working
+	if len(cfg.Inbounds) != 1 || len(cfg.Outbounds) != 1 {
+		t.Fatalf("入站/出站数量 = %d/%d", len(cfg.Inbounds), len(cfg.Outbounds))
+	}
+	if cfg.Inbounds[0].Protocol != "vless" || cfg.Outbounds[0].Protocol != "freedom" {
+		t.Fatalf("协议不符: %s/%s", cfg.Inbounds[0].Protocol, cfg.Outbounds[0].Protocol)
+	}
+	users := cfg.Inbounds[0].Settings.VLESS.Users
+	if len(users) != 1 || users[0].ID != "d34db33f000040008000000000000001" {
+		t.Fatalf("用户未写入: %#v", users)
+	}
+	issues := a.session.ValidateLocal()
+	for _, issue := range issues {
+		if issue.Severity == validation.SeverityError {
+			t.Errorf("本地校验报错 %s: %s", issue.Path, issue.Message)
+		}
+	}
+	text, err := a.session.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"protocol": "vless"`, `"decryption": "none"`, `"id": "d34db33f000040008000000000000001"`, `"protocol": "freedom"`} {
+		if !strings.Contains(string(text), want) {
+			t.Errorf("配置缺少 %s:\n%s", want, text)
+		}
+	}
+}
+
+func TestUICreatedConfigPassesRealXrayValidation(t *testing.T) {
+	bin := os.Getenv("XRAYFORGE_TEST_XRAY")
+	if bin == "" {
+		t.Skip("未设置 XRAYFORGE_TEST_XRAY，跳过真实二进制校验")
+	}
+	a := uiCreateVLESSAndFreedom(t)
+	a.session.SetNativeChecker(app.NewNativeAdapter(xray.NewRunner(bin)), validation.AlignedVersion)
+	issues, err := a.session.ValidateAll(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, is := range issues {
+		if is.Severity == validation.SeverityError {
+			t.Errorf("真实 Xray 校验报错 %s [%s]: %s", is.Path, is.Code, is.Message)
+		}
+	}
+}

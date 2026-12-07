@@ -16,6 +16,27 @@ func issueAt(issues []Issue, code, path string) (Issue, bool) {
 	return Issue{}, false
 }
 
+func TestTypedUserIDRulesAndClientsOverride(t *testing.T) {
+	badID := strings.Repeat("a", 31)
+	goodID := "aaaaaaaabbbbccccddddeeeeffff0000"
+	cfg := decodeCfg(t, `{"inbounds":[{"protocol":"vless","settings":{"decryption":"none",
+		"users":[{"id":"`+badID+`"}]}}],"outbounds":[]}`)
+	issues := NewEngine().ValidateLocal(cfg)
+	if _, ok := issueAt(issues, "field.pattern", "$.inbounds[0].settings.users[0].id"); !ok {
+		t.Fatalf("无效用户 id 未报 pattern: %#v", issues)
+	}
+
+	cfg = decodeCfg(t, `{"inbounds":[{"protocol":"vless","settings":{"decryption":"none",
+		"users":[{"id":"`+badID+`"}],"clients":[{"id":"`+goodID+`"}]}}],"outbounds":[]}`)
+	issues = NewEngine().ValidateLocal(cfg)
+	if _, ok := issueAt(issues, "field.pattern", "$.inbounds[0].settings.users[0].id"); ok {
+		t.Fatalf("clients 覆盖 users 后不应再报 users 的 pattern: %#v", issues)
+	}
+	if _, ok := issueAt(issues, "field.pattern", "$.inbounds[0].settings.clients[0].id"); ok {
+		t.Fatalf("合法 clients id 不应报错: %#v", issues)
+	}
+}
+
 func TestFieldRequiredEnumRangePattern(t *testing.T) {
 	cfg := decodeCfg(t, `{
 	  "inbounds": [{"protocol":"vless","settings":{"decryption":"none","clients":[{"id":"abc"}]}}],

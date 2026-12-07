@@ -1,0 +1,324 @@
+package tui
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
+
+	"XrayForge/internal/domain"
+)
+
+// entryListField 是协议 settings 中已展开为强类型元素的列表字段。
+type entryListField struct {
+	spec  domain.FieldSpec
+	value reflect.Value
+}
+
+func listFieldFor(spec domain.FieldSpec, value reflect.Value) (entryListField, bool) {
+	if !value.IsValid() || value.Kind() != reflect.Slice {
+		return entryListField{}, false
+	}
+	elem := value.Type().Elem()
+	if elem.Kind() != reflect.Pointer || elem.Elem().Kind() != reflect.Struct {
+		return entryListField{}, false
+	}
+	if _, ok := domain.SpecOf(elem.Elem()); !ok {
+		return entryListField{}, false
+	}
+	return entryListField{spec: spec, value: value}, true
+}
+
+// entryListScreen 按声明表编辑 users / clients / accounts 等条目列表。
+type entryListScreen struct {
+	app        *App
+	form       *protocolForm
+	lists      []entryListField
+	fieldIndex int
+	cursor     int
+	confirm    bool
+	reveal     bool
+}
+
+func newEntryListScreen(a *App, form *protocolForm, lists []entryListField) *entryListScreen {
+	return &entryListScreen{app: a, form: form, lists: lists}
+}
+
+func (s *entryListScreen) Kind() screenKind { return screenSegment }
+func (s *entryListScreen) Footer() string {
+	return "Enter 编辑  n 新增  d 删除  J/K 排序  Tab 切换列表  p 显示/隐藏凭据  Esc 返回"
+}
+
+func (s *entryListScreen) field() entryListField { return s.lists[s.fieldIndex] }
+func (s *entryListScreen) count() int            { return s.field().value.Len() }
+
+func (s *entryListScreen) ensureItem(index int) reflect.Value {
+	item := s.field().value.Index(index)
+	if item.IsNil() {
+		item.Set(reflect.New(item.Type().Elem()))
+	}
+	return item
+}
+
+func (s *entryListScreen) add() {
+	elem := reflect.New(s.field().value.Type().Elem().Elem())
+	s.field().value.Set(reflect.Append(s.field().value, elem))
+	s.cursor = s.count() - 1
+	s.app.session.MarkDirty()
+	s.app.push(newEntryFormScreen(s.app, s, s.cursor))
+}
+
+func (s *entryListScreen) remove(index int) {
+	value := s.field().value
+	value.Set(reflect.AppendSlice(value.Slice(0, index), value.Slice(index+1, value.Len())))
+	if s.cursor >= s.count() {
+		s.cursor = max(0, s.count()-1)
+	}
+	s.app.session.MarkDirty()
+}
+
+func (s *entryListScreen) move(index, delta int) {
+	target := index + delta
+	if target < 0 || target >= s.count() {
+		return
+	}
+	value := s.field().value
+	current := reflect.New(value.Type().Elem()).Elem()
+	current.Set(value.Index(index))
+	value.Index(index).Set(value.Index(target))
+	value.Index(target).Set(current)
+	s.cursor = target
+	s.app.session.MarkDirty()
+}
+
+func (s *entryListScreen) open(index int) {
+	s.app.push(newEntryFormScreen(s.app, s, index))
+}
+
+func (s *entryListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
+	key, ok := msg.(tea.KeyPressMsg)
+	if !ok || len(s.lists) == 0 {
+		return s, nil
+	}
+	name := key.String()
+	if s.confirm {
+		switch name {
+		case "y", keyEnter:
+			s.remove(s.cursor)
+			s.confirm = false
+		case "n", keyBack:
+			s.confirm = false
+		}
+		return s, nil
+	}
+	switch name {
+	case keyBack:
+		if s.form != nil {
+			s.form.protocolFormRebuild()
+		}
+		s.app.pop()
+	case keyUp, "k":
+		if s.cursor > 0 {
+			s.cursor--
+		}
+	case keyDown, "j":
+		if s.cursor < s.count()-1 {
+			s.cursor++
+		}
+	case "J":
+		s.move(s.cursor, 1)
+	case "K":
+		s.move(s.cursor, -1)
+	case "Tab":
+		s.fieldIndex = (s.fieldIndex + 1) % len(s.lists)
+		s.cursor = 0
+		s.confirm = false
+	case keyEnter:
+		if s.count() > 0 {
+			s.open(s.cursor)
+		}
+	case "n":
+		s.add()
+	case "d":
+		if s.count() > 0 {
+			s.confirm = true
+		}
+	case "p":
+		s.reveal = !s.reveal
+	}
+	return s, nil
+}
+
+func (s *entryListScreen) label(index int) string {
+	item := s.field().value.Index(index)
+	if item.IsNil() {
+		return "（空条目）"
+	}
+	obj := item.Elem()
+	spec, ok := domain.SpecOf(obj.Type())
+	if !ok {
+		return ""
+	}
+	for _, name := range []string{"email", "user", "method", "id", "password"} {
+		field, ok := spec.Field(name)
+		if !ok || !field.Verified || field.Shape != domain.ShapeScalar {
+			continue
+		}
+		text := scalarDisplay(obj.FieldByName(field.GoName))
+		if text == "" {
+			continue
+		}
+		if field.Secret && !s.reveal {
+			return strings.Repeat("*", len(text))
+		}
+		return text
+	}
+	return ""
+}
+
+func (s *entryListScreen) View(width int) string {
+	var b strings.Builder
+	b.WriteString(titleStyle.Render("settings." + s.field().spec.Name))
+	if len(s.lists) > 1 {
+		b.WriteString("  " + hintStyle.Render(fmt.Sprintf("Tab 切换 %d/%d", s.fieldIndex+1, len(s.lists))))
+	}
+	b.WriteString("\n\n")
+	start, end := listWindow(s.cursor, s.count(), s.app.listLimit())
+	for i := start; i < end; i++ {
+		marker := "  "
+		if i == s.cursor {
+			marker = "› "
+		}
+		fmt.Fprintf(&b, "%s%d  %s\n", marker, i+1, s.label(i))
+	}
+	if s.count() == 0 {
+		b.WriteString("（空；按 n 新增）\n")
+	}
+	if s.confirm {
+		b.WriteString("\n" + warnStyle.Render("确认删除该条目？ y/Enter 删除，n/Esc 取消") + "\n")
+	}
+	return b.String()
+}
+
+// entryFormScreen 编辑列表中的单个条目；凭据字段默认掩码显示。
+type entryFormScreen struct {
+	app     *App
+	list    *entryListScreen
+	index   int
+	item    reflect.Value
+	spec    *domain.TypeSpec
+	fields  []domain.FieldSpec
+	values  map[string]*string
+	initial map[string]string
+	form    *huh.Form
+	reveal  bool
+}
+
+func newEntryFormScreen(a *App, list *entryListScreen, index int) *entryFormScreen {
+	item := list.ensureItem(index)
+	spec, ok := domain.SpecOf(item.Elem().Type())
+	if !ok {
+		return nil
+	}
+	s := &entryFormScreen{
+		app: a, list: list, index: index, item: item, spec: spec,
+		reveal: list.reveal, values: map[string]*string{}, initial: map[string]string{},
+	}
+	for _, field := range spec.Fields() {
+		if field.Verified && field.Shape == domain.ShapeScalar {
+			s.fields = append(s.fields, field)
+		}
+	}
+	s.buildForm(nil)
+	return s
+}
+
+func (s *entryFormScreen) buildForm(override map[string]string) {
+	fields := make([]huh.Field, 0, len(s.fields)+1)
+	s.values = map[string]*string{}
+	s.initial = map[string]string{}
+	obj := s.item.Elem()
+	for _, field := range s.fields {
+		value := scalarDisplay(obj.FieldByName(field.GoName))
+		if typed, ok := override[field.Name]; ok {
+			value = typed
+		}
+		input := huh.NewInput().Key(field.Name).Title(fieldTitle(field)).Value(&value)
+		if field.Secret && !s.reveal {
+			input = input.EchoMode(huh.EchoModePassword)
+		}
+		s.values[field.Name] = &value
+		s.initial[field.Name] = value
+		fields = append(fields, input)
+	}
+	if len(fields) == 0 {
+		fields = append(fields, huh.NewNote().Title("该条目无已展开字段；未知键按 e 编辑 JSON"))
+	}
+	s.form = huh.NewForm(huh.NewGroup(fields...).
+		Title(fmt.Sprintf("%s[%d]", s.list.field().spec.Name, s.index))).
+		WithShowHelp(false).WithShowErrors(true)
+	_ = s.form.Init()
+}
+
+func (s *entryFormScreen) Kind() screenKind { return screenForm }
+func (s *entryFormScreen) Footer() string {
+	return "Tab 切换  p 显示/隐藏凭据  Esc 返回（保留）  Ctrl+S 应用"
+}
+
+func (s *entryFormScreen) changed() bool {
+	for name, ptr := range s.values {
+		if *ptr != s.initial[name] {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *entryFormScreen) commit() error {
+	if !s.changed() {
+		return nil
+	}
+	obj := s.item.Elem()
+	for _, field := range s.fields {
+		ptr := s.values[field.Name]
+		if ptr == nil {
+			continue
+		}
+		if err := setScalarFromString(obj.FieldByName(field.GoName), *ptr); err != nil {
+			return fmt.Errorf("%s[%d].%s: %w", s.list.field().spec.Name, s.index, field.Name, err)
+		}
+	}
+	s.app.session.MarkDirty()
+	return nil
+}
+
+func (s *entryFormScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		switch key.String() {
+		case "p":
+			s.reveal = !s.reveal
+			current := map[string]string{}
+			for name, ptr := range s.values {
+				current[name] = *ptr
+			}
+			s.buildForm(current)
+			return s, nil
+		case keyBack:
+			if err := s.commit(); err != nil {
+				s.app.message = err.Error()
+				return s, nil
+			}
+			s.app.pop()
+			return s, nil
+		}
+	}
+	model, cmd := s.form.Update(msg)
+	if updated, ok := model.(*huh.Form); ok {
+		s.form = updated
+	}
+	return s, cmd
+}
+
+func (s *entryFormScreen) View(width int) string { return s.form.View() }

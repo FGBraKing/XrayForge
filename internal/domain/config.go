@@ -70,11 +70,25 @@ type OutboundSettings struct {
 
 type VLESSInboundSettings struct {
 	Base
-	Users      jsonx.Value
-	Clients    jsonx.Value
+	Users      []*VLESSUser
+	Clients    []*VLESSUser
 	Decryption Optional[string]
 	Fallbacks  jsonx.Value
 	Flow       string
+	Testseed   jsonx.Value
+}
+
+// VLESSUser 同时用于 vless 入站的 users / clients 元素。
+// 结构对应 infra/conf/vless.go:56-99 的 protocol.User + vless.Account；
+// reverse / testseed 子结构未展开，按 Raw 原样保留。
+type VLESSUser struct {
+	Base
+	ID         string
+	Level      uint32
+	Email      string
+	Flow       string
+	Encryption string
+	Reverse    jsonx.Value
 	Testseed   jsonx.Value
 }
 
@@ -120,6 +134,7 @@ var (
 	InboundSettingsSpec  *TypeSpec
 	OutboundSettingsSpec *TypeSpec
 	VLESSInboundSpec     *TypeSpec
+	VLESSUserSpec        *TypeSpec
 	StreamSettingsSpec   *TypeSpec
 	SniffingSpec         *TypeSpec
 )
@@ -174,13 +189,22 @@ func init() {
 		{Name: "blackhole", GoName: "Blackhole", Shape: ShapeObject},
 		{Name: "raw", GoName: "Raw", Shape: ShapeRaw},
 	})
+	VLESSUserSpec = MustRegister[VLESSUser]("VLESSUser", []FieldSpec{
+		{Name: "id", GoName: "ID", Shape: ShapeScalar, Required: true, Pattern: "xray-uuid", Secret: true, Source: "infra/conf/vless.go:67-71；proxy/vless/account.pb.go:80", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/common.go:280-283", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/common.go:280-283", Verified: true},
+		{Name: "flow", GoName: "Flow", Shape: ShapeScalar, Enum: []string{"", "xtls-rprx-vision"}, Source: "infra/conf/vless.go:73-79", Verified: true},
+		{Name: "encryption", GoName: "Encryption", Shape: ShapeScalar, Source: "infra/conf/vless.go:85-87；入站禁填", Verified: true},
+		{Name: "reverse", GoName: "Reverse", Shape: ShapeRaw, Source: "infra/conf/vless.go:89-96；proxy/vless/account.pb.go:87；子结构未展开", Verified: false},
+		{Name: "testseed", GoName: "Testseed", Shape: ShapeRaw, Source: "infra/conf/vless.go:81-83；proxy/vless/account.pb.go:89；子结构未展开", Verified: false},
+	})
 	VLESSInboundSpec = MustRegister[VLESSInboundSettings]("VLESSInboundSettings", []FieldSpec{
-		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/vless.go:35,47-71；id 必填与 UUID 解析已核实，其余用户子字段未展开", Verified: true},
-		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/vless.go:36,47-71；clients 非 null 时覆盖 users，id 规则同上", Verified: true},
+		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/vless.go:35,47-71；元素结构见 VLESSUserSpec", Verified: true},
+		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/vless.go:36,47-49；非 null 时覆盖 users", Verified: true},
 		{Name: "decryption", GoName: "Decryption", Shape: ShapeScalar, Required: true, Source: "infra/conf/vless.go:37,151-155", Verified: true},
-		{Name: "fallbacks", GoName: "Fallbacks", Shape: ShapeArray, Source: "infra/conf/vless.go:38", Verified: false},
+		{Name: "fallbacks", GoName: "Fallbacks", Shape: ShapeArray, Source: "infra/conf/vless.go:38；子结构未展开", Verified: false},
 		{Name: "flow", GoName: "Flow", Shape: ShapeScalar, Enum: []string{"", "xtls-rprx-vision"}, Source: "infra/conf/vless.go:39,51-55；入站不支持 -udp443", Verified: true},
-		{Name: "testseed", GoName: "Testseed", Shape: ShapeArray, Source: "infra/conf/vless.go:40", Verified: true},
+		{Name: "testseed", GoName: "Testseed", Shape: ShapeArray, Source: "infra/conf/vless.go:40；子结构未展开", Verified: false},
 	})
 	StreamSettingsSpec = MustRegister[StreamSettings]("StreamSettings", []FieldSpec{
 		{Name: "address", GoName: "Address", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:51", Verified: true},

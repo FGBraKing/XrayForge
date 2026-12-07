@@ -21,11 +21,12 @@ type protocolForm struct {
 	values   map[string]*string
 	initial  map[string]string
 	focusKey string
+	lists    []entryListField
 }
 
 func (f *protocolForm) Kind() screenKind { return screenForm }
 func (f *protocolForm) Footer() string {
-	return "Tab 切换  Esc 返回（保留）  Ctrl+T 传输  e settings JSON  Ctrl+S 应用"
+	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  e settings JSON  Ctrl+S 应用"
 }
 
 func (f *protocolForm) item() (protocol, tag string) {
@@ -44,6 +45,7 @@ func (f *protocolForm) rebuild() {
 		f.values = map[string]*string{}
 	}
 	f.initial = map[string]string{}
+	f.lists = nil
 	protocol, _ := f.item()
 	fields := []huh.Field{}
 	add := func(key, title, value string, secret bool) {
@@ -73,20 +75,31 @@ func (f *protocolForm) rebuild() {
 	spec, value := protocolFormSpec(f.kind, protocol, settings)
 	if spec != nil {
 		for _, field := range spec.Fields() {
-			if field.GoName == "Address" || field.Shape == domain.ShapeArray || field.Shape == domain.ShapeObject {
-				// Address 虽为 Raw，但底层是 Optional[jsonx.Value]，可安全编辑字符串。
-				if field.GoName != "Address" && (field.Shape == domain.ShapeRaw || field.Shape == domain.ShapeObject) {
-					continue
-				}
-			}
 			fieldValue := value.FieldByName(field.GoName)
+			if field.Shape == domain.ShapeArray {
+				if listField, ok := listFieldFor(field, fieldValue); ok {
+					f.lists = append(f.lists, listField)
+					fields = append(fields, huh.NewNote().
+						Title(fmt.Sprintf("%s · %d 项", fieldTitle(field), fieldValue.Len())).
+						Description(fmt.Sprintf("Ctrl+G 打开条目列表（当前 %d 个可编辑列表）", len(f.lists))))
+				} else {
+					fields = append(fields, huh.NewNote().
+						Title(fieldTitle(field)+"（未展开，原样保留）").
+						Description("子结构未核实；按 e 编辑完整 settings JSON"))
+				}
+				continue
+			}
+			// Address 虽为 Raw，但底层是 Optional[jsonx.Value]，可安全编辑字符串。
+			if field.GoName != "Address" && (field.Shape == domain.ShapeRaw || field.Shape == domain.ShapeObject) {
+				continue
+			}
 			text := scalarDisplay(fieldValue)
 			add("settings."+field.Name, fieldTitle(field), text, field.Secret)
 		}
 	}
 	fields = append(fields, huh.NewNote().
 		Title("streamSettings · Ctrl+T · settings JSON · e").
-		Description("Ctrl+T 编辑传输；e 查看/整体替换完整 settings。未展开的 users/clients 等复杂列表可在 JSON 中编辑。"))
+		Description("Ctrl+T 编辑传输；e 查看/整体替换完整 settings；Ctrl+G 管理已展开的条目列表。"))
 	group := huh.NewGroup(fields...).Title(fmt.Sprintf("%ss[%d] · %s", kindName(f.kind), f.index, protocol))
 	f.form = huh.NewForm(group).WithShowHelp(false).WithShowErrors(true)
 	_ = f.form.Init()
@@ -313,6 +326,17 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 				f.app.message = err.Error()
 				return f, nil
 			}
+		case keyEntryList:
+			if len(f.lists) == 0 {
+				f.app.message = "该协议没有可编辑的条目列表"
+				return f, nil
+			}
+			if err := f.commit(); err != nil {
+				f.app.message = err.Error()
+				return f, nil
+			}
+			f.app.push(newEntryListScreen(f.app, f, f.lists))
+			return f, nil
 		case "ctrl+t":
 			if err := f.commit(); err != nil {
 				f.app.message = err.Error()

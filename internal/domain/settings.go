@@ -94,9 +94,20 @@ type VLESSOutboundSettings struct {
 
 type VMessInboundSettings struct {
 	Base
-	Users   jsonx.Value
-	Clients jsonx.Value
+	Users   []*VMessUser
+	Clients []*VMessUser
 	Default jsonx.Value
+}
+
+// VMessUser 同时用于 vmess 入站的 users / clients 元素。
+// 结构对应 infra/conf/vmess.go:77-96 的 protocol.User + VMessAccount。
+type VMessUser struct {
+	Base
+	ID          string
+	Level       uint32
+	Email       string
+	Security    string
+	Experiments string
 }
 
 type VMessOutboundSettings struct {
@@ -183,6 +194,7 @@ var (
 	TrojanOutboundSpec      *TypeSpec
 	VLESSOutboundSpec       *TypeSpec
 	VMessInboundSpec        *TypeSpec
+	VMessUserSpec           *TypeSpec
 	VMessOutboundSpec       *TypeSpec
 	ShadowsocksUserSpec     *TypeSpec
 	ShadowsocksInboundSpec  *TypeSpec
@@ -269,9 +281,16 @@ func registerCoreSettings() {
 		{Name: "testpre", GoName: "Testpre", Shape: ShapeScalar, Source: "infra/conf/vless.go:270", Verified: true},
 		{Name: "testseed", GoName: "Testseed", Shape: ShapeRaw, Source: "infra/conf/vless.go:271", Verified: true},
 	})
+	VMessUserSpec = MustRegister[VMessUser]("VMessUser", []FieldSpec{
+		{Name: "id", GoName: "ID", Shape: ShapeScalar, Required: true, Pattern: "xray-uuid", Secret: true, Source: "infra/conf/vmess.go:19,88-92", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/common.go:280-283", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/common.go:280-283", Verified: true},
+		{Name: "security", GoName: "Security", Shape: ShapeScalar, Enum: []string{"auto", "aes-128-gcm", "chacha20-poly1305"}, EnumFold: true, EnumFallback: true, Source: "infra/conf/vmess.go:20,25-36；未知值回退 auto", Verified: true},
+		{Name: "experiments", GoName: "Experiments", Shape: ShapeScalar, Source: "infra/conf/vmess.go:21,42", Verified: true},
+	})
 	VMessInboundSpec = MustRegister[VMessInboundSettings]("VMessInboundSettings", []FieldSpec{
-		{Name: "users", GoName: "Users", Shape: ShapeRaw, Source: "infra/conf/vmess.go:58；user 含 id/security/experiments 及 protocol.User 的 level/email", Verified: true},
-		{Name: "clients", GoName: "Clients", Shape: ShapeRaw, Source: "infra/conf/vmess.go:59,73-75", Verified: true},
+		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/vmess.go:58,77-96；元素结构见 VMessUserSpec", Verified: true},
+		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/vmess.go:59,73-75；非 null 时覆盖 users", Verified: true},
 		{Name: "default", GoName: "Default", Shape: ShapeRaw, Source: "infra/conf/vmess.go:60；结构见 :46-48", Verified: true},
 	})
 	VMessOutboundSpec = MustRegister[VMessOutboundSettings]("VMessOutboundSettings", []FieldSpec{
