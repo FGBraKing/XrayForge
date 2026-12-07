@@ -90,6 +90,19 @@ go test -race ./...
 
 `golangci-lint` 属开发依赖（OQ-1 已批准），配置在 `.golangci.yml`。本机是否可用以当次执行输出为准；不可用时注明「未执行」，不得记为通过。
 
+### 6.1 发版检查单
+
+按顺序执行，每步以当次实测输出为准，不得凭记忆写结论：
+
+1. 改 `internal/app/views.go` 的 `Version`；`TestVersionMatchesChangelog` 负责守护它与 CHANGELOG 顶部版本一致。
+2. 同步 CHANGELOG 与 [roadmap.md](./roadmap.md) §2 的版本与发布状态：补记本轮用户可见变化，清空「未发布」小节，写明已合回 / 已打 tag / 推送状态（未获授权前写「待授权，未推送」，不得写「已发布」）。
+3. 门禁全绿：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff` 无差异、`golangci-lint run`、真实 Xray 下 `go test -race ./...`。
+4. `git merge --no-ff dev` 合回 `main`（主线上留合并提交）。
+5. 打 tag 并核对 `git tag --points-at main` 含该版本。
+6. 推送 `main` 与 tag：**需业主明确授权**，未授权则停在此步，文档保持「待授权」。
+7. 推送后复核三方一致：`xrayforge --version` 输出、`git tag --points-at main`、`git ls-remote --heads --tags origin` 指向同一版本。
+8. 完成后删除本轮 `docs/plans/` 下的临时计划文件。
+
 ## 7. 手工验证清单
 
 自动化测试不能覆盖的部分，每个里程碑结束时人工走查并在完成报告中记录结果：
@@ -135,6 +148,20 @@ go test -race ./...
 | 注释导入导出 | 部分通过 | 以 `Shadowsocks-TCP/client.jsonc` 启动导入成功进入总览；JSON 预览首屏未直接显示注释（需滚动），保留性由 `serialization` 的 98 样本往返与 `app` 的 `TestSaveAndLoadPreservesComments` 覆盖。 |
 
 未达成逐帧走查的两项按实记录，不把自动化结果冒充为人工走查（OQ-21 结论已据此登记）。
+
+### 7.4 2026-12-07 0.1.1 收尾表单焦点复看记录
+
+针对本轮「凭据显隐不重置焦点」与「字段切换」改动，用 `tmux` 120×40 伪终端启动 `go build` 产物（隔离 `HOME`，带一个含 id/level/email 的 VLESS 入站），逐帧捕获条目表单：
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 初始焦点 | 通过 | 打开 `users[0]` 表单后高亮在 `id`，值为掩码 `************************************`。 |
+| Tab 切换字段 | 通过 | Tab 一次高亮从 `id` → `level`；再 Tab → `email`；两次 `ESC[Z`（Shift+Tab）依次退到 `level`，焦点标记与字段一一对应。 |
+| Ctrl+B 凭据显隐 | 通过 | 焦点停在 `level` 时按 Ctrl+B，`id` 由掩码变为明文 `b27-test-uuid-...`，`level` 仍高亮；再次 Ctrl+B 恢复掩码，焦点仍在 `level`。 |
+| 中文标签对齐 | 通过 | 120×40 与 80×24 下「监听地址」「端口 / 端口区间」「协议」等标签与值对齐；80×24 表头按预期折叠为 `XrayForge 0.1.1 … › 表单`，底部提示含 `Ctrl+B 凭据显隐`。 |
+| 退出与清理 | 通过 | Esc 逐层返回后 Ctrl+Q 退出，tmux 会话自动销毁；`pgrep -fl xrayforge-b27` 无残留进程。 |
+
+说明：`tmux send-keys S-Tab` 实际发送的是前进 Tab（焦点到 `flow`），Shift+Tab 用 `Escape [Z` 才正确复现；这不是产品缺陷。此前焦点行为只由自动化守护，本轮补上真实终端证据。
 
 ## 8. 文档一致性检查
 

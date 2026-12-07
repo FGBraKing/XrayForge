@@ -17,7 +17,8 @@ func TestVersionMatchesChangelog(t *testing.T) {
 	path := filepath.Join(filepath.Dir(thisFile), "..", "..", "CHANGELOG.md")
 	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("读取 CHANGELOG.md: %v", err)
+		// 模块缓存副本或裁剪后的源码包中没有 CHANGELOG；此处只做仓库内守护，不阻断外部测试。
+		t.Skipf("CHANGELOG.md 不可用，跳过版本守护: %v", err)
 	}
 	match := regexp.MustCompile(`(?m)^## \[(\d+\.\d+\.\d+)\]`).FindSubmatch(data)
 	if match == nil {
