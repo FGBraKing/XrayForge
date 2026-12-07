@@ -82,11 +82,11 @@
 ```bash
 go build ./...
 go vet ./...
-golangci-lint run
+golangci-lint run          # 本机未安装时注明「未执行」，不得记为通过
 go test -race ./...
 ```
 
-`golangci-lint` 属开发依赖（OQ-1 已批准）。
+`golangci-lint` 属开发依赖（OQ-1 已批准），配置在 `.golangci.yml`。2026-12-07 复核：本机未安装，该步暂无法执行（见 §9）。
 
 ## 7. 手工验证清单
 
@@ -116,7 +116,7 @@ go test -race ./...
 - 实际进入并渲染：routing 规则结构化表单（含 outboundTag/domain）、balancer 列表与编辑表单（strategy/fallbackTag）、DNS server 表单、设置页；Esc 返回与设置页打开正常。
 - 走查中发现并修复：输入框内 `,` / `?` 被全局快捷键截获、简单字符串 DNS server 仅打开即被转对象、已有 policy.system 在打开表单时被临时摘除、脚本字段重复生成、空 policy 分组导致 huh panic、未修改协议表单或空 stream 字段产生脏标记。
 - 自动化补充了上述回归及 80×24 / 120×40 / 200×60 渲染测试。单色配色、中文视觉对齐与缩放**逐帧**走查仍未完成，登记 OQ-21⑤；不把本次记录视为该项已验收。
-- 真实二进制：`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/xray ./internal/validation` 通过；提交前 `go build ./...`、`go vet ./...`、`golangci-lint run`（0 issues）、`go test -race ./...` 全部通过。
+- 真实二进制：`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/xray ./internal/validation` 通过；`go build ./...`、`go vet ./...`、`go test -race ./...` 通过。原文所称 `golangci-lint run`（0 issues）本机无法复核（未安装），已按 2026-12-07 复核结论更正，见 §9。
 
 ## 8. 文档一致性检查
 
@@ -131,3 +131,52 @@ grep -rhoE '\]\(\.[^)]+\)' docs --include="*.md" | sed -E 's/^\]\(//; s/\)$//' |
 ```
 
 规则本身见 [development/doc-rules.md](./development/doc-rules.md)。
+
+## 9. 验收基线与覆盖率门槛
+
+2026-12-07 复核后固化。里程碑报告必须给出下列命令的真实输出，不能只写「通过」。状态规则见 [development/workflow.md](./development/workflow.md) §10、当前状态见 [roadmap.md](./roadmap.md) §2。
+
+### 9.1 全量门禁
+
+```bash
+go build ./...
+go vet ./...
+XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...
+golangci-lint run        # 本机未安装时注明「未执行」，不算通过
+```
+
+本机未安装 `golangci-lint` 时，提交前检查的 lint 步骤不可用；不得据此声称「0 issues」。
+
+### 9.2 覆盖率门槛与跨包覆盖率
+
+```bash
+go test -cover ./...
+go test -coverpkg=./internal/... -coverprofile=/tmp/xf-cover.out ./internal/... \
+  && go tool cover -func=/tmp/xf-cover.out
+```
+
+提交前下限：`app` / `tui` ≥ 50%，其余包 ≥ 70%（单包视角 `go test -cover ./...`）。当前已知未达标：`app` 13.4%、`tui` 45.2%，以及 `jsonx/value.go` 跨包 9.8%（见 [roadmap.md](./roadmap.md) §2 的 M3 / M5 / M6）。跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
+
+### 9.3 官方样本库完整性
+
+`internal/serialization/testdata/configs/` 必须与 `reference/Xray-examples` 下全部 98 个 `.jsonc` 逐字节一致。副本文件名由原相对路径映射而来：`/` → `__`，全角 `／` → `_`（如 `Trojan-gRPC-Caddy2／Nginx/server.jsonc` → `Trojan-gRPC-Caddy2_Nginx__server.jsonc`）。在仓库根目录核对：
+
+```bash
+find reference/Xray-examples -name '*.jsonc' | while read -r f; do
+  rel=${f#reference/Xray-examples/}
+  copy="internal/serialization/testdata/configs/${rel//\//__}"
+  copy="${copy//／/_}"
+  [ -f "$copy" ] || { echo "MISSING: $rel"; continue; }
+  cmp -s "$f" "$copy" || echo "DIFF: $rel"
+done
+```
+
+无 `MISSING` / `DIFF` 输出即为通过（2026-12-07 实跑：98 个全部一致）。数量对账：`find reference/Xray-examples -name '*.jsonc' | wc -l` 与 `ls internal/serialization/testdata/configs/*.jsonc | wc -l` 均应为 98。
+
+### 9.4 性能基准
+
+spec N-10 要求「解析 + 编码 < 50 ms」，当前**无基准测试**，属未达成项。补齐后按下列命令验证：
+
+```bash
+go test -bench=. -benchmem ./internal/jsonx ./internal/serialization
+```

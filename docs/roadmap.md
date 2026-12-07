@@ -18,14 +18,25 @@
 
 ## 2. 当前状态
 
-M0、M0.5 已完成（2026-12-07）：工程骨架、JSONC 有序值树、声明表编解码、四级校验、xray 子进程、最小存储、会话与切片 TUI 均已落地；96 个 Xray 可解析的官方 `.jsonc` 样本经 `parse → decode → encode → parse` 值树等价（另 2 个上游尾逗号样本被 Xray 同样拒绝，不计入），真实 xray 26.11.9 原生校验与伪终端交互通过。M1 主体（B3/B4）完成：P0 协议与段顶层声明、通用类型/枚举/标签/凭据清单已核实，嵌套子结构的剩余核实项已在 config-spec §3 登记并随 M3 关闭。M2（B5）完成：官方样本以 `go:embed` 固化为测试资产（96 个可解析样本往返、2 个上游无效样本明确排除），六条无损不变式均有测试；新增 PortList/Address/StringList/NetworkList/Duration 解析视图与共享 Cursor，显式 `null` 的已知对象段也能原样保留。M3（B6）完成：声明驱动的 required/enum/range/pattern/condition 覆盖已建声明表，routing target/balancer/selector/fallback、端口冲突、内部 handler/DNS 标签引用均有正反例；枚举按 Xray 实际语义区分 error 与静默回退 warning。未展开的嵌套结构继续由 Raw 与原生校验兜底，剩余引用/DNS 组合问题见 OQ-19/OQ-20。M4（B7）完成：Runner 覆盖成功/拒绝/超时/未知退出/不可用分支，环境缺失由 validation 统一分类，原生输出可提取常见数组路径并继续脱敏；真实 Xray 26.11.9 的成功、routing 拒绝、证书缺失回归通过，OQ-9 已关闭。版本探测已接入启动装配，设置页持久化随 B8。M5（B8）服务层完成：配置/元数据、复制/重命名/回收站、按份保留策略、设置损坏恢复、导出确认与单份 `.bak` 均有测试；ConfigService 接通来源、最近校验计数与设置到 Runner 的应用，启动时读取 `settings.json` 并清理回收站。配置列表、导入/删除对话框与设置界面归入 B9。M6（B9）核心流程已落地：配置库、总览、入站/出站表单与排序还原、路由顺序、设置、导入摘要与导出确认均已接入；问题可跳转出站/routing/DNS。复杂 users/clients 编辑、逐字段精确聚焦、log/policy/DNS 的完整表单仍以 Raw/JSON 预览兜底，真实终端单色与缩放走查待 M7 收尾。M7（B10）主体完成：路由规则覆盖 `RawFieldRule` 全部键并支持完整 JSON，balancer、DNS server、policy levels/system、sniffing、stats 空对象与 stream 标量/Raw 均可编辑；脚本字段使用多行文本；配置复制要求命名，列表区分「未校验」，切换配置取消会清除 pending，PATH 二进制仅作为设置建议。Ctrl+S 在 JSON/设置页不再误触发整配置保存，字符快捷键不再从输入框抢键。全量 `go build`、`go vet`、`golangci-lint`、`go test -race ./...` 通过，真实 Xray 26.11.9 集成与伪终端冒烟通过。P1 余项（协议向导、逐用户专用控件、字段级版本规则等）登记 OQ-21；真实终端单色/中文/逐帧缩放走查与 0.1.0 版本号/合回 main 仍需业主确认，因此 M7 暂不标记「全部完成」。技术栈见 [ADR-0001](./adr/0001-go-bubbletea-stack.md)。
+> 状态约定：只允许「未开始 / 进行中 / 已完成（逐条附退出条件证据）/ 阻塞」，禁止「主体完成」这类模糊表述（见 [workflow.md](./development/workflow.md) §10）。
+> 2026-12-07 只读复核结论：M0 / M0.5 / M1 / M2 / M4 达成；M3 / M5 部分完成；M6 / M7 进行中。证据命令与门槛见 [test.md](./test.md) §9。
+
+- **M0、M0.5：已完成**（2026-12-07）。工程骨架、JSONC 有序值树、声明表编解码、四级校验、xray 子进程、最小存储、会话与切片 TUI 均已落地；96 个 Xray 可解析的官方 `.jsonc` 样本经 `parse → decode → encode → parse` 值树等价（另 2 个上游尾逗号样本被 Xray 同样拒绝，不计入），真实 xray 26.11.9 原生校验与伪终端交互通过。
+- **M1：已完成**。P0 协议与段顶层声明、通用类型/枚举/标签/凭据清单已核实；嵌套子结构的剩余核实项在 config-spec §3 登记。
+- **M2：已完成**。官方样本以 `go:embed` 固化为测试资产（96 个可解析样本往返、2 个上游无效样本明确排除），六条无损不变式均有测试；新增 PortList/Address/StringList/NetworkList/Duration 解析视图与共享 Cursor，显式 `null` 的已知对象段也能原样保留。
+- **M3：部分完成**。声明驱动的 required/enum/range/pattern/condition 覆盖已建声明表，routing target/balancer/selector/fallback、端口冲突、内部 handler/DNS 标签引用均有正反例；枚举按 Xray 实际语义区分 error 与静默回退 warning。**未达成**：部分错误码只有触发侧测试、缺反例（`field.type_mismatch` 零测试）；错误码目录与实现漂移；未展开的嵌套结构继续由 Raw 与原生校验兜底，剩余引用/DNS 组合问题见 OQ-19/OQ-20。
+- **M4：已完成**。Runner 覆盖成功/拒绝/超时/未知退出/不可用分支，环境缺失由 validation 统一分类，原生输出可提取常见数组路径并继续脱敏；真实 Xray 26.11.9 的成功、routing 拒绝、证书缺失回归通过，OQ-9 已关闭。版本探测已接入启动装配。
+- **M5：部分完成**。配置/元数据、复制/重命名/回收站、按份保留策略、设置损坏恢复、导出确认与单份 `.bak` 均有测试；ConfigService 接通来源、最近校验计数与设置到 Runner 的应用，启动时读取 `settings.json` 并清理回收站。**未达成**：原子写失败注入测试缺失（[design/storage.md](./design/storage.md) §7、spec CM-9）；`internal/app` 覆盖率 13.4%，多个文件 0 覆盖。
+- **M6：进行中**。配置库、总览、入站/出站表单与排序还原、路由顺序、设置、导入摘要与导出确认均已接入；问题可跳转出站/routing/DNS。**未达成**：[design/tui.md](./design/tui.md) §8 的按键一致性测试缺失、缩放断言不足；[test.md](./test.md) §7 手工清单 7 项未逐项走查；面包屑、帮助面板同源、未知字段查看器、默认值灰字、总览未核实计数、预览搜索与滚动、`r` 重新校验、问题跳转覆盖 log/policy/api/stats/stream 等界面契约缺口；复杂 users/clients 编辑与精确字段聚焦仍以 Raw/JSON 兜底，见 OQ-21②③⑤。
+- **M7：进行中**。路由规则覆盖 `RawFieldRule` 全部键并支持完整 JSON；balancer、DNS server、policy levels/system、sniffing、stats 空对象与 stream 标量/Raw 均可编辑；脚本字段使用多行文本；配置复制要求命名，列表区分「未校验」，切换配置取消会清除 pending，PATH 二进制仅作为设置建议；Ctrl+S 在 JSON/设置页不再误触发整配置保存。**未达成**：P0 协议表单缺 `users`/`clients`/`vnext`/`servers` 专用列表控件，无法独立产出可用的 vless/vmess/trojan/shadowsocks 入站（spec CB-5/6/7）；CB-19 协议向导、V-5 字段级 `since`/`until`、回收站单份恢复未做；真实终端单色/中文/逐帧缩放走查未完成；0.1.0 版本号与合回 main 需业主授权。剩余项见 OQ-21。
+- **验收环境**：`go build ./...`、`go vet ./...`、`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 通过（9 个包）；`golangci-lint` 本机未安装，提交前 lint 检查暂无法执行。技术栈见 [ADR-0001](./adr/0001-go-bubbletea-stack.md)。
 
 ## 3. 前置条件
 
 - [x] 技术栈与关键决策定稿（[ADR-0001](./adr/0001-go-bubbletea-stack.md)、[ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)、[ADR-0006](./adr/0006-field-spec-single-source.md)、[ADR-0007](./adr/0007-specgen-dev-tool.md)）
 - [x] 依赖批准（OQ-1）
 - [x] `go mod init`（module path `XrayForge`，OQ-2），并精确锁定依赖版本（OQ-7）
-- [x] `golangci-lint` 配置就位（本机 v2.15.0）
+- [ ] `golangci-lint` 本机未安装：`.golangci.yml` 配置已就位，提交前 lint 检查暂无法执行（2026-12-07 复核）
 - [x] 记录 `reference/` 的版本与获取日期到 [reference.md](./reference.md)
 
 ## 4. 里程碑
@@ -128,6 +139,7 @@ P0 协议范围不变（OQ-5 已关闭），实现顺序按复杂度排：`socks
 - 修改的模块
 - 重要实现决策（偏离设计的需先提 ADR）
 - 执行的测试与真实输出
+- 退出条件逐条给出证据（测试函数名或命令输出；未达成写「无」并说明），状态只写「已完成 / 部分完成 / 进行中 / 阻塞」
 - 已知限制
 - 遗留事项
 

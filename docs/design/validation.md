@@ -71,7 +71,7 @@ type NativeResult struct {
 | 级别 | 错误码 | 含义 | 严重级别 |
 |---|---|---|---|
 | structural | `structure.type_mismatch` | 字段类型不符（如 `inbounds` 不是数组） | error |
-| structural | `structure.not_object` | 期望对象，实际是标量或数组 | error |
+| structural | `structure.not_object` | 期望对象，实际是标量或数组（**未实现**：首版由 `structure.type_mismatch` 覆盖） | error |
 | structural | `structure.unknown_protocol` | `protocol` 不在 26.11.9 的 loader 清单中 | error |
 | structural | `structure.removed_section` | 顶层 `transport` 或 `reverse` 存在（触发条件见 §4.1） | error |
 | structural | `structure.duplicate_key` | 同一对象内出现重复键 | warning |
@@ -82,6 +82,7 @@ type NativeResult struct {
 | field | `field.range` | 数值越界 | error |
 | field | `field.pattern` | 字符串格式不符（如 UUID、端口范围） | error |
 | field | `field.condition` | 条件依赖不满足 | error |
+| field | `field.type_mismatch` | 字段原始值与声明表类型不符（如数字字段收到字符串） | error |
 | semantic | `semantic.duplicate_tag` | 入站或出站非空 `tag` 重复 | error（[已核实] `app/proxyman/inbound/inbound.go:43-47`、`outbound/outbound.go:113-118`：`existing tag found`；空 tag 允许且不进入标签表） |
 | semantic | `semantic.port_conflict` | 同一监听地址上的端口区间重叠 | warning |
 | semantic | `semantic.target_conflict` | 路由规则同时写了 `outboundTag` 和 `balancerTag`，Xray 优先 outboundTag | warning |
