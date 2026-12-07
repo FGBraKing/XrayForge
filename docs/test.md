@@ -103,6 +103,8 @@ go test -race ./...
 7. 推送后复核：`xrayforge --version` 输出对应版本；tag 仍指向发布提交；`git ls-remote --heads --tags origin` 中 `origin/main` **包含**该发布提交（`git merge-base --is-ancestor <发布提交> origin/main` 成立）、远端 tag 指向该提交。不要求三者指向同一提交——发布后 main 继续前进属正常。
 8. 完成后删除本轮 `docs/plans/` 下的临时计划文件。
 
+> 检查单自身也要被检验：下一次发版按本检查单从第 1 步完整实跑一遍，并把每步实际输出贴进发布记录。第一次自检暴露的口径问题（把快照写成断言、清空「未发布」小节）见 [reviews/2026-12-07-post-0.1.1-review.md](./reviews/2026-12-07-post-0.1.1-review.md) §4。
+
 ## 7. 手工验证清单
 
 自动化测试不能覆盖的部分，每个里程碑结束时人工走查并在完成报告中记录结果：
