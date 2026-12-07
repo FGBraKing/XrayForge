@@ -99,10 +99,11 @@
 
 > 2026-12-07：B3 已完成 M1-1/2/3/4/5/6/7/8/14 的核心链路核实并落入 `internal/domain` 声明表；
 > M1-9/12 完成首轮，剩余细分随 B6 规则实现复核。状态为「部分完成」的项，未展开的嵌套子结构仍需逐项核实。
+> B12 补充核实了 vless / vmess 的 `users` / `clients` 用户结构（见下方 M1-1），用于 P0 协议表单补齐；未展开的 `fallbacks` / `testseed` 等仍保持 `Verified=false`。
 
 | 编号 | 范围 | 状态与结论 |
 |---|---|---|
-| M1-1 | 入站表单协议 `settings` | **P0 顶层字段已核实**：socks/mixed、http、vless、vmess、trojan、shadowsocks、dokodemo/tunnel 的顶层键见 `domain/settings.go`、`domain/config.go`，Source 精确到行。vless/vmess `users/clients` 与 fallbacks 内部字段仍以原始值保留，B5/B9 展开；trojan user 空密码未在 Build 中显式检查，保持未核实 |
+| M1-1 | 入站表单协议 `settings` | **P0 顶层字段已核实**：socks/mixed、http、vless、vmess、trojan、shadowsocks、dokodemo/tunnel 的顶层键见 `domain/settings.go`、`domain/config.go`，Source 精确到行。**B12 已核实 vless/vmess 的 `users`/`clients` 用户结构**（共用 `infra/conf/common.go:280-283` 的 `email`/`level`）：VLESS 每个元素解成 `protocol.User` + `vless.Account`（`id` 必填且为 UUID、`flow` 仅 `""`/`xtls-rprx-vision`、`encryption` 入站禁填、`reverse`/`testseed` 见 `infra/conf/vless.go:34-99` 与 `proxy/vless/account.pb.go:77-92`）；VMess 每个元素解成 `protocol.User` + `VMessAccount`（`id` 必填 UUID、`security` 默认 auto、`experiments` 见 `infra/conf/vmess.go:18-22,57-97`）；两者 `clients` 非 `null` 时覆盖 `users`（`vless.go:47-49`、`vmess.go:73-75`）。**尚未展开**：VLESS `reverse` 子结构、`fallbacks`、`testseed` 内部字段保持 `Verified=false`；trojan user 空密码未在 Build 中显式检查，保持未核实 |
 | M1-2 | 出站表单协议 `settings` | **P0 顶层字段已核实**：socks、http、vless、vmess、trojan、shadowsocks、freedom/direct、blackhole/block。vless `multiplex/reverse/testseed` 与 freedom `fragment/noise/firewall` 等嵌套结构仅以原始值保留，子字段待 B5/B6 |
 | M1-3 | `streamSettings` | **顶层键与 network/security 已核实**（`transport_internet.go:18-71,94-134`）；各 `*Settings` 子结构的字段仍只保留原始值，B4 继续 |
 | M1-4 | `sniffing` | **已核实并落地**：6 个键与 `destOverride` 取值（`xray.go:63-87`），未知协议报 `field.enum`；`domainsExcluded`/`ipsExcluded` 的 geodata 规则语法仍未展开，由原生校验解析 |
