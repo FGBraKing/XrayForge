@@ -346,3 +346,86 @@ func TestUICreatedConfigPassesRealXrayValidation(t *testing.T) {
 		t.Fatalf("导出配置未通过 xray run -test: %#v", res)
 	}
 }
+
+// updateEntryFormWithCmds 只回灌首个有效 cmd：huh 把 NextField 排在批次首位，
+// 其余多为光标 blink 定时器，全部执行会让测试空等数十秒。
+func updateEntryFormWithCmds(e *entryFormScreen, msg tea.Msg) {
+	screen, cmd := e.Update(msg)
+	if cmd == nil {
+		return
+	}
+	next := cmd()
+	if batch, ok := next.(tea.BatchMsg); ok {
+		next = nil
+		for _, sub := range batch {
+			if sub == nil {
+				continue
+			}
+			next = sub()
+			break
+		}
+	}
+	if next != nil {
+		_, _ = screen.Update(next)
+	}
+}
+
+func TestEntryFormRevealKeepsFocusedField(t *testing.T) {
+	cfg := `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
+		"settings":{"decryption":"none","users":[{"id":"` + testUUIDA + `"}]}}],"outbounds":[]}`
+	a, _ := openProtocolForm(t, cfg)
+	pressCtrl(a, 'g')
+	pressKey(a, "enter")
+	entry, ok := a.stack[len(a.stack)-1].(*entryFormScreen)
+	if !ok {
+		t.Fatalf("未打开条目表单: %T", a.stack[len(a.stack)-1])
+	}
+	entry.form.NextField()
+	if got := entry.form.GetFocusedField().GetKey(); got != "level" {
+		t.Fatalf("焦点未落到第 2 个字段: %q", got)
+	}
+	pressCtrl(a, 'b')
+	if !entry.reveal {
+		t.Fatal("Ctrl+B 未打开回显")
+	}
+	if got := entry.form.GetFocusedField().GetKey(); got != "level" {
+		t.Fatalf("Ctrl+B 后焦点跳到 %q，应保持 level", got)
+	}
+	if view := entry.View(100); !strings.Contains(view, testUUIDA) {
+		t.Fatalf("回显后应显示明文 id:\n%s", view)
+	}
+	pressCtrl(a, 'b')
+	if got := entry.form.GetFocusedField().GetKey(); got != "level" {
+		t.Fatalf("再次 Ctrl+B 后焦点跳到 %q", got)
+	}
+	if view := entry.View(100); strings.Contains(view, testUUIDA) || !strings.Contains(view, "********") {
+		t.Fatalf("再次 Ctrl+B 应恢复掩码:\n%s", view)
+	}
+}
+
+func TestEntryFormTabSwitchesFocusedField(t *testing.T) {
+	cfg := `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
+		"settings":{"decryption":"none","users":[{"id":"` + testUUIDA + `"}]}}],"outbounds":[]}`
+	a, _ := openProtocolForm(t, cfg)
+	pressCtrl(a, 'g')
+	pressKey(a, "enter")
+	entry, ok := a.stack[len(a.stack)-1].(*entryFormScreen)
+	if !ok {
+		t.Fatalf("未打开条目表单: %T", a.stack[len(a.stack)-1])
+	}
+	if got := entry.form.GetFocusedField().GetKey(); got != "id" {
+		t.Fatalf("初始焦点 = %q，期望 id", got)
+	}
+	updateEntryFormWithCmds(entry, keyMsg("tab"))
+	if got := entry.form.GetFocusedField().GetKey(); got != "level" {
+		t.Fatalf("Tab 后焦点 = %q，期望 level", got)
+	}
+	updateEntryFormWithCmds(entry, keyMsg("tab"))
+	if got := entry.form.GetFocusedField().GetKey(); got != "email" {
+		t.Fatalf("第二次 Tab 后焦点 = %q，期望 email", got)
+	}
+	updateEntryFormWithCmds(entry, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
+	if got := entry.form.GetFocusedField().GetKey(); got != "level" {
+		t.Fatalf("Shift+Tab 后焦点 = %q，期望 level", got)
+	}
+}

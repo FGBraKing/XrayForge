@@ -205,17 +205,18 @@ func (s *entryListScreen) View(width int) string {
 
 // entryFormScreen 编辑列表中的单个条目；凭据字段默认掩码显示。
 type entryFormScreen struct {
-	app     *App
-	list    *entryListScreen
-	index   int
-	item    reflect.Value
-	spec    *domain.TypeSpec
-	fields  []domain.FieldSpec
-	values  map[string]*string
-	initial map[string]string
-	form    *huh.Form
-	reveal  bool
-	pending bool // 新增条目尚未挂载到列表；确认后才 append
+	app          *App
+	list         *entryListScreen
+	index        int
+	item         reflect.Value
+	spec         *domain.TypeSpec
+	fields       []domain.FieldSpec
+	values       map[string]*string
+	initial      map[string]string
+	form         *huh.Form
+	reveal       bool
+	pending      bool                  // 新增条目尚未挂载到列表；确认后才 append
+	secretInputs map[string]*huh.Input // 凭据字段引用，用于原地切换掩码而不重建表单
 }
 
 func newEntryFormScreen(a *App, list *entryListScreen, index int) *entryFormScreen {
@@ -261,6 +262,7 @@ func (s *entryFormScreen) buildForm(override map[string]string) {
 	fields := make([]huh.Field, 0, len(s.fields)+1)
 	s.values = map[string]*string{}
 	s.initial = map[string]string{}
+	s.secretInputs = map[string]*huh.Input{}
 	obj := s.item.Elem()
 	for _, field := range s.fields {
 		value := scalarDisplay(obj.FieldByName(field.GoName))
@@ -268,8 +270,11 @@ func (s *entryFormScreen) buildForm(override map[string]string) {
 			value = typed
 		}
 		input := huh.NewInput().Key(field.Name).Title(fieldTitle(field)).Description(fieldDescription(field)).Value(&value)
-		if field.Secret && !s.reveal {
-			input = input.EchoMode(huh.EchoModePassword)
+		if field.Secret {
+			s.secretInputs[field.Name] = input
+			if !s.reveal {
+				input.EchoMode(huh.EchoModePassword)
+			}
 		}
 		s.values[field.Name] = &value
 		s.initial[field.Name] = value
@@ -282,6 +287,19 @@ func (s *entryFormScreen) buildForm(override map[string]string) {
 		Title(fmt.Sprintf("%s[%d]", s.list.field().spec.Name, s.index))).
 		WithShowHelp(false).WithShowErrors(true)
 	_ = s.form.Init()
+}
+
+// applyReveal 原地切换凭据掩码；重建表单会丢失当前聚焦字段。
+func (s *entryFormScreen) applyReveal() {
+	mode := huh.EchoModePassword
+	if s.reveal {
+		mode = huh.EchoModeNormal
+	}
+	for _, input := range s.secretInputs {
+		input.EchoMode(mode)
+	}
+	// huh 的 Group 在 Update 时才重建 viewport；空按键无副作用，只触发重绘。
+	s.form.Update(tea.KeyPressMsg{})
 }
 
 func (s *entryFormScreen) Kind() screenKind { return screenForm }
@@ -334,11 +352,7 @@ func (s *entryFormScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		switch key.String() {
 		case keyReveal:
 			s.reveal = !s.reveal
-			current := map[string]string{}
-			for name, ptr := range s.values {
-				current[name] = *ptr
-			}
-			s.buildForm(current)
+			s.applyReveal()
 			return s, nil
 		case keyBack:
 			if err := s.commit(); err != nil {
