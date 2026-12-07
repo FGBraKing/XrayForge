@@ -90,6 +90,19 @@ go test -race ./...
 
 `golangci-lint` 属开发依赖（OQ-1 已批准），配置在 `.golangci.yml`。本机是否可用以当次执行输出为准；不可用时注明「未执行」，不得记为通过。
 
+### 6.1 发版检查单
+
+按顺序执行，每步以当次实测输出为准，不得凭记忆写结论：
+
+1. 改 `internal/app/views.go` 的 `Version`；`TestVersionMatchesChangelog` 负责守护它与 CHANGELOG 顶部版本一致。
+2. 同步 CHANGELOG 与 [roadmap.md](./roadmap.md) §2 的版本与发布状态：补记本轮用户可见变化，清空「未发布」小节，写明已合回 / 已打 tag / 推送状态（未获授权前写「待授权，未推送」，不得写「已发布」）。
+3. 门禁全绿：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff` 无差异、`golangci-lint run`、真实 Xray 下 `go test -race ./...`。
+4. `git merge --no-ff dev` 合回 `main`（主线上留合并提交）。
+5. 打 tag 并核对 `git tag --points-at main` 含该版本。
+6. 推送 `main` 与 tag：**需业主明确授权**，未授权则停在此步，文档保持「待授权」。
+7. 推送后复核三方一致：`xrayforge --version` 输出、`git tag --points-at main`、`git ls-remote --heads --tags origin` 指向同一版本。
+8. 完成后删除本轮 `docs/plans/` 下的临时计划文件。
+
 ## 7. 手工验证清单
 
 自动化测试不能覆盖的部分，每个里程碑结束时人工走查并在完成报告中记录结果：
