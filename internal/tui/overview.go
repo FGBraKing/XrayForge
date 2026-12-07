@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"XrayForge/internal/app"
+	"XrayForge/internal/validation"
 )
 
 type overviewScreen struct {
@@ -15,7 +16,7 @@ type overviewScreen struct {
 }
 
 func overviewSections() []string {
-	return []string{"inbounds", "outbounds", "routing", "dns", "log", "policy", "api"}
+	return []string{"inbounds", "outbounds", "routing", "dns", "sniffing", "log", "policy", "api", "stats"}
 }
 
 func newOverviewScreen(a *App) Screen      { return &overviewScreen{app: a} }
@@ -53,7 +54,12 @@ func (s *overviewScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		case "dns":
 			s.app.push(newDNSScreen(s.app))
 		case "log", "policy", "api":
-			s.app.push(newSegmentScreen(s.app, sections[s.cursor]))
+			s.app.openSegmentForm(sections[s.cursor])
+		case "sniffing":
+			s.app.push(newSniffingListScreen(s.app))
+		case "stats":
+			s.app.session.SetStatsEnabled(s.app.session.StatsState() == "—")
+			s.app.message = "stats 是空对象开关；统计项请在 policy 中配置，API services 添加 statsservice"
 		}
 	case keyBack:
 		if s.app.configs != nil {
@@ -83,16 +89,23 @@ func (s *overviewScreen) View(width int) string {
 		"outbounds": fmt.Sprintf("%d 项", len(cfg.Outbounds)),
 		"routing":   routingSummary(s.app.session),
 		"dns":       dnsSummary(s.app.session),
+		"sniffing":  s.app.session.SniffingSummary(),
 		"log":       presentSummary(cfg.Log != nil),
 		"policy":    presentSummary(cfg.Policy != nil),
 		"api":       presentSummary(cfg.API != nil),
+		"stats":     s.app.session.StatsState(),
 	}
+	issueCounts := sectionIssueCounts(s.app.session.ValidateLocal())
 	for i, section := range overviewSections() {
 		marker := "  "
 		if i == s.cursor {
 			marker = "› "
 		}
-		fmt.Fprintf(&b, "%s%-12s %s\n", marker, section, counts[section])
+		state := counts[section]
+		if count := issueCounts[section]; count > 0 {
+			state += "  " + warnStyle.Render(fmt.Sprintf("⚠ %d", count))
+		}
+		fmt.Fprintf(&b, "%s%-12s %s\n", marker, section, state)
 	}
 	for _, extra := range s.app.session.ExtraSegments() {
 		state := hintStyle.Render("原样保留")
@@ -108,6 +121,22 @@ func (s *overviewScreen) View(width int) string {
 		b.WriteString("\n" + s.app.message + "\n")
 	}
 	return b.String()
+}
+
+func sectionIssueCounts(issues []validation.Issue) map[string]int {
+	counts := map[string]int{}
+	for _, issue := range issues {
+		path := strings.TrimPrefix(issue.Path, "$.")
+		section := path
+		if i := strings.IndexAny(path, "[."); i >= 0 {
+			section = path[:i]
+		}
+		switch section {
+		case "log", "api", "inbounds", "outbounds", "routing", "dns", "policy", "stats":
+			counts[section]++
+		}
+	}
+	return counts
 }
 
 func presentSummary(present bool) string {

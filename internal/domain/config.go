@@ -17,6 +17,7 @@ type Config struct {
 	Routing   *RoutingConfig
 	DNS       *DNSConfig
 	Policy    *PolicyConfig
+	Stats     jsonx.Value
 }
 
 type Inbound struct {
@@ -132,6 +133,7 @@ func init() {
 		{Name: "routing", GoName: "Routing", Shape: ShapeObject, Source: "infra/conf/router.go:71-76", Verified: true},
 		{Name: "dns", GoName: "DNS", Shape: ShapeObject, Source: "infra/conf/dns.go:164-178", Verified: true},
 		{Name: "policy", GoName: "Policy", Shape: ShapeObject, Source: "infra/conf/policy.go:73-76", Verified: true},
+		{Name: "stats", GoName: "Stats", Shape: ShapeRaw, Source: "infra/conf/xray.go:433-438：空对象，未知键原样保留", Verified: true},
 	})
 	InboundSpec = MustRegister[Inbound]("Inbound", []FieldSpec{
 		{Name: "listen", GoName: "Listen", Shape: ShapeScalar, Source: "infra/conf/xray.go", Verified: true},

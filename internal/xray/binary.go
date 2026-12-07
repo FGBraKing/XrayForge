@@ -46,16 +46,20 @@ func Probe(ctx context.Context, path string) ProbeResult {
 	if strings.TrimSpace(path) == "" {
 		return ProbeResult{State: StateUnset}
 	}
-	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
+	resolved, err := ResolveBinary(path)
+	if err != nil {
 		return ProbeResult{State: StateNotFound, Detail: path}
 	}
+	info, err := os.Stat(resolved)
+	if err != nil || info.IsDir() {
+		return ProbeResult{State: StateNotFound, Detail: resolved}
+	}
 	if info.Mode().Perm()&0o111 == 0 {
-		return ProbeResult{State: StateNotExecutable, Detail: path}
+		return ProbeResult{State: StateNotExecutable, Detail: resolved}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, path, "version")
+	cmd := exec.CommandContext(ctx, resolved, "version")
 	out, err := cmd.Output()
 	if err != nil {
 		return ProbeResult{State: StateNotXray, Detail: err.Error()}

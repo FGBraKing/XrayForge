@@ -6,16 +6,19 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"XrayForge/internal/app"
+	"XrayForge/internal/validation"
 )
 
 type fakeConfigView struct {
-	items    []ConfigSummary
-	loaded   *app.Session
-	saved    int
-	deleted  string
-	renamed  string
-	exported bool
-	confirm  bool
+	items     []ConfigSummary
+	loaded    *app.Session
+	saved     int
+	deleted   string
+	renamed   string
+	copied    string
+	exported  bool
+	confirm   bool
+	validated int
 }
 
 func (f *fakeConfigView) ListSummaries() ([]ConfigSummary, error) { return f.items, nil }
@@ -32,8 +35,15 @@ func (f *fakeConfigView) Rename(_, name string) error {
 	f.renamed = name
 	return nil
 }
-func (f *fakeConfigView) Copy(string) (string, error) { return "copy", nil }
+func (f *fakeConfigView) Copy(_, name string) (string, error) {
+	f.copied = name
+	return "copy", nil
+}
 func (f *fakeConfigView) MoveToTrash(id string) error { f.deleted = id; return nil }
+func (f *fakeConfigView) RecordValidation(string, []validation.Issue) error {
+	f.validated++
+	return nil
+}
 func (f *fakeConfigView) ExportView(*app.Session, string, bool) (ExportResult, error) {
 	f.exported = true
 	if f.confirm {
@@ -47,6 +57,8 @@ type fakeSettingsView struct {
 }
 
 func (f *fakeSettingsView) LoadView() (SettingsView, error) { return SettingsView{}, nil }
+func (f *fakeSettingsView) SuggestBinary() string           { return "/opt/homebrew/bin/xray" }
+func (f *fakeSettingsView) PrepareSession(*app.Session)     {}
 func (f *fakeSettingsView) SaveView(v SettingsView) (XrayProbeView, error) {
 	f.saved = v
 	return XrayProbeView{Ready: true, Version: "26.11.9"}, nil
@@ -108,7 +120,9 @@ func TestOutboundFormEditAndRestoreAfterReorder(t *testing.T) {
 	}
 	*form.values["settings.address"] = "example.com"
 	*form.values["settings.id"] = "abc"
-	form.commit()
+	if err := form.commit(); err != nil {
+		t.Fatal(err)
+	}
 	if a.session.Working.Outbounds[0].Tag.IsSet() {
 		t.Fatal("不应意外写 tag")
 	}
@@ -130,7 +144,9 @@ func TestInboundPortListStringPreserved(t *testing.T) {
 	a.openInbound(0)
 	form := a.stack[len(a.stack)-1].(*inboundForm)
 	*form.values["port"] = "8000-8010"
-	form.commit()
+	if err := form.commit(); err != nil {
+		t.Fatal(err)
+	}
 	if got := a.session.Working.Inbounds[0].PortText(); got != "8000-8010" {
 		t.Fatalf("port = %q", got)
 	}
@@ -184,10 +200,16 @@ func TestProtocolSwitchKeepsRawSettings(t *testing.T) {
 	a.openInbound(0)
 	form := a.stack[len(a.stack)-1].(*inboundForm)
 	*form.values["protocol"] = "socks"
-	form.commit()
+	*form.values["tag"] = "renamed-before-switch"
+	if err := form.commit(); err != nil {
+		t.Fatal(err)
+	}
 	in := a.session.Working.Inbounds[0]
 	if in.Protocol != "socks" || in.Settings == nil || in.Settings.Raw == nil {
 		t.Fatalf("协议切换丢失 settings: %#v", in.Settings)
+	}
+	if tag, _ := in.Tag.Value(); tag != "renamed-before-switch" {
+		t.Fatalf("协议切换丢失 tag: %q", tag)
 	}
 }
 

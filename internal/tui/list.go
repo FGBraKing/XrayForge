@@ -79,11 +79,7 @@ func (s *configListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		}
 	case "c":
 		if len(s.items) > 0 && s.app.configs != nil {
-			if _, err := s.app.configs.Copy(s.items[s.cursor].ID); err != nil {
-				s.message = err.Error()
-			} else {
-				s.reload()
-			}
+			s.app.push(newPathInputScreen(s.app, pathCopy, s.items[s.cursor]))
 		}
 	case "d":
 		if len(s.items) > 0 {
@@ -111,7 +107,7 @@ func (s *configListScreen) openCurrent() {
 		s.message = err.Error()
 		return
 	}
-	s.app.openSession(session)
+	s.app.requestOpenSession(session)
 }
 
 func (s *configListScreen) View(width int) string {
@@ -126,14 +122,17 @@ func (s *configListScreen) View(width int) string {
 		if i == s.cursor {
 			marker = "› "
 		}
-		issues := "✓ 0"
-		if item.Errors > 0 {
-			issues = errStyle.Render(fmt.Sprintf("✗ %d", item.Errors))
-		} else if item.Warnings > 0 {
-			issues = warnStyle.Render(fmt.Sprintf("⚠ %d", item.Warnings))
+		issues := hintStyle.Render("未校验")
+		if item.Validated {
+			issues = okStyle.Render("✓ 0")
+			if item.Errors > 0 {
+				issues = errStyle.Render(fmt.Sprintf("✗ %d", item.Errors))
+			} else if item.Warnings > 0 {
+				issues = warnStyle.Render(fmt.Sprintf("⚠ %d", item.Warnings))
+			}
 		}
-		fmt.Fprintf(&b, "%s%s  %s  %s\n", marker, item.Name,
-			hintStyle.Render(item.Modified.Format(time.DateTime)), issues)
+		fmt.Fprintf(&b, "%s%s  %s  ↑%d ↓%d  %s\n", marker, item.Name,
+			hintStyle.Render(item.Modified.Format(time.DateTime)), item.Inbounds, item.Outbounds, issues)
 	}
 	if s.message != "" {
 		b.WriteString("\n" + warnStyle.Render(s.message) + "\n")
@@ -145,7 +144,20 @@ func (s *configListScreen) View(width int) string {
 }
 
 func (a *App) openSession(session *app.Session) {
+	if a.settings != nil {
+		a.settings.PrepareSession(session)
+	}
 	a.session = session
 	a.stack = []Screen{newOverviewScreen(a)}
 	a.message = ""
+	a.pending = nil
+}
+
+func (a *App) requestOpenSession(session *app.Session) {
+	if a.session != nil && a.session.Dirty {
+		a.pending = session
+		a.pushExitConfirm()
+		return
+	}
+	a.openSession(session)
 }

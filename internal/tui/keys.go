@@ -7,6 +7,8 @@ const (
 	keyValidate = "ctrl+v"
 	keyPreview  = "ctrl+p"
 	keyExport   = "ctrl+e"
+	keyStream   = "ctrl+t"
+	keyLevels   = "ctrl+l"
 	keySettings = ","
 	keyHelp     = "?"
 	keyBack     = "esc"

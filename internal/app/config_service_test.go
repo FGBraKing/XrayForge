@@ -72,7 +72,7 @@ func TestSaveLoadListRenameAndValidationCounts(t *testing.T) {
 	if err := svc.Rename(session.ID, "renamed"); err != nil {
 		t.Fatal(err)
 	}
-	copyID, err := svc.Copy(session.ID)
+	copyID, err := svc.Copy(session.ID, "副本配置")
 	if err != nil || copyID == session.ID {
 		t.Fatalf("copyID=%q err=%v", copyID, err)
 	}

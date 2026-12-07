@@ -26,11 +26,14 @@ const (
 	screenOutbounds
 	screenSegment
 	screenRouting
+	screenStream
 	screenDNS
 	screenSettings
 	screenPathInput
 	screenConfirm
 	screenExport
+	screenJSONEdit
+	screenSniffing
 )
 
 // App 是根模型，持有屏幕栈并统一拦截全局按键。
@@ -45,6 +48,7 @@ type App struct {
 	configs    app.ConfigServiceView
 	settings   app.SettingsServiceView
 	xrayStatus string
+	pending    *app.Session
 }
 
 // Screen 由所有子屏幕实现。
@@ -90,13 +94,20 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			a.message = msg.err.Error()
 		} else {
+			if a.configs != nil && a.session != nil && a.session.ID != "" && !a.session.Dirty {
+				if err := a.configs.RecordValidation(a.session.ID, msg.issues); err != nil {
+					a.message = "校验结果保存失败：" + err.Error()
+				}
+			}
 			a.pushIssues(msg.issues)
 		}
 		return a, nil
 	case tea.KeyPressMsg:
 		key := msg.String()
 		if key == keyQuit {
-			a.commitTopForm()
+			if !a.commitTopForm() {
+				return a, nil
+			}
 			if a.session != nil && a.session.Dirty && !a.confirmingExit() {
 				a.pushExitConfirm()
 				return a, nil
@@ -104,21 +115,37 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.quitting = true
 			return a, tea.Quit
 		}
-		if key == keySave && a.session != nil {
-			a.commitTopForm()
-			if err := a.save(); err != nil {
-				a.message = err.Error()
-			} else {
-				a.message = "已保存"
+		// 模态编辑器先消费自己的 Ctrl+S；其余屏幕才是保存整个配置。
+		if key == keySave {
+			switch top := a.stack[len(a.stack)-1].(type) {
+			case *jsonEditScreen:
+				_, cmd := top.Update(msg)
+				return a, cmd
+			case *settingsScreen:
+				return a, top.save()
 			}
-			return a, nil
+			if a.session != nil {
+				if !a.commitTopForm() {
+					return a, nil
+				}
+				if err := a.save(); err != nil {
+					a.message = err.Error()
+				} else {
+					a.message = "已保存"
+				}
+				return a, nil
+			}
 		}
 		if key == keyValidate && a.session != nil {
-			a.commitTopForm()
+			if !a.commitTopForm() {
+				return a, nil
+			}
 			return a, a.runValidation()
 		}
 		if key == keyPreview && a.session != nil {
-			a.commitTopForm()
+			if !a.commitTopForm() {
+				return a, nil
+			}
 			text, err := a.session.JSON()
 			if err != nil {
 				a.message = err.Error()
@@ -128,17 +155,29 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		}
 		if key == keyExport && a.session != nil {
-			a.commitTopForm()
+			if !a.commitTopForm() {
+				return a, nil
+			}
 			a.push(newExportScreen(a))
 			return a, nil
 		}
-		if key == keySettings && a.configs != nil {
+		if key == keySettings && a.configs != nil && !a.topCapturesText() {
 			a.push(newSettingsScreen(a))
 			return a, nil
 		}
-		if key == keyHelp {
+		if key == keyHelp && !a.topCapturesText() {
 			a.push(&helpScreen{app: a})
 			return a, nil
+		}
+		if key == keyLevels && a.session != nil {
+			if form, ok := a.stack[len(a.stack)-1].(*segmentForm); ok && form.title == "policy" {
+				if err := form.commit(); err != nil {
+					a.message = err.Error()
+					return a, nil
+				}
+				a.push(newPolicyLevelsScreen(a))
+				return a, nil
+			}
 		}
 	}
 	if len(a.stack) == 0 {
@@ -275,16 +314,50 @@ func (a *App) runValidation() tea.Cmd {
 	}
 }
 
-func (a *App) commitTopForm() {
+// topCapturesText 表示当前屏幕的普通字符应进入输入框，而不是触发全局字符快捷键。
+func (a *App) topCapturesText() bool {
 	if len(a.stack) == 0 {
-		return
+		return false
 	}
+	switch a.stack[len(a.stack)-1].(type) {
+	case *inboundForm, *protocolForm, *scalarForm, *segmentForm, *routingRuleForm,
+		*dnsServerForm, *balancerForm, *policyLevelForm, *streamScalarForm,
+		*jsonEditScreen, *pathInputScreen, *exportScreen, *settingsScreen:
+		return true
+	default:
+		return false
+	}
+}
+
+// commitTopForm 在全局动作前应用当前表单；返回 false 表示校验/解析失败，动作应中止。
+func (a *App) commitTopForm() bool {
+	if len(a.stack) == 0 {
+		return true
+	}
+	var err error
 	switch form := a.stack[len(a.stack)-1].(type) {
 	case *inboundForm:
-		form.commit()
+		err = form.commit()
 	case *protocolForm:
-		form.commit()
+		err = form.commit()
+	case *scalarForm:
+		err = form.commit()
+	case *segmentForm:
+		err = form.commit()
+	case *routingRuleForm:
+		err = form.commit()
+	case *dnsServerForm:
+		err = form.commit()
+	case *balancerForm:
+		err = form.commit()
+	case *policyLevelForm:
+		err = form.commit()
 	}
+	if err != nil {
+		a.message = err.Error()
+		return false
+	}
+	return true
 }
 
 var (

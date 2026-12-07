@@ -12,12 +12,13 @@ type inboundForm struct {
 }
 
 func newInboundForm(a *App, index int) *inboundForm {
-	inner := &protocolForm{app: a, kind: domain.ProtocolInbound, index: index, values: map[string]*string{}}
+	inner := &protocolForm{app: a, kind: domain.ProtocolInbound, index: index,
+		values: map[string]*string{}, initial: map[string]string{}}
 	inner.rebuild()
 	return &inboundForm{protocolForm: inner}
 }
 
-func (f *inboundForm) commit() { f.protocolForm.commit() }
+func (f *inboundForm) commit() error { return f.protocolForm.commit() }
 
 func (f *inboundForm) Update(msg tea.Msg) (Screen, tea.Cmd) { return f.protocolForm.Update(msg) }
 

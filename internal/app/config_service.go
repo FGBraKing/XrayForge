@@ -166,10 +166,18 @@ func (s *ConfigService) ListSummaries() ([]ConfigSummary, error) {
 	}
 	out := make([]ConfigSummary, 0, len(items))
 	for _, item := range items {
-		out = append(out, ConfigSummary{
+		summary := ConfigSummary{
 			ID: item.ID, Name: item.Name, Modified: item.Modified,
 			Errors: item.Meta.LastValidation.Error, Warnings: item.Meta.LastValidation.Warning,
-		})
+			Validated: item.Meta.LastValidation.At != nil,
+		}
+		if data, err := s.store.Load(item.ID); err == nil {
+			if cfg, _, err := s.Parse(data); err == nil {
+				summary.Inbounds = len(cfg.Inbounds)
+				summary.Outbounds = len(cfg.Outbounds)
+			}
+		}
+		out = append(out, summary)
 	}
 	return out, nil
 }
@@ -183,9 +191,18 @@ func (s *ConfigService) Rename(id, name string) error {
 	return err
 }
 
-func (s *ConfigService) Copy(id string) (string, error) {
+// Copy 创建副本并按用户输入重命名；名称为空时沿用存储层默认名。
+func (s *ConfigService) Copy(id, name string) (string, error) {
 	newID, _, err := s.store.Copy(id)
-	return newID, err
+	if err != nil {
+		return "", err
+	}
+	if name != "" {
+		if _, err := s.store.Rename(newID, name); err != nil {
+			return newID, err
+		}
+	}
+	return newID, nil
 }
 
 func (s *ConfigService) MoveToTrash(id string) error {

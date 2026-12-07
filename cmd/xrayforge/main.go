@@ -78,6 +78,7 @@ func main() {
 	settingsService := app.NewSettingsService(settingsStore, runner)
 	root.SetSettingsService(app.NewSettingsServiceAdapter(settingsService))
 	if probe := xray.Probe(context.Background(), runner.Binary); probe.State == xray.StateReady {
+		settingsService.RememberVersion(probe.Version.String())
 		root.SetXrayStatus("Xray: 可用 (" + probe.Version.String() + ")")
 	} else {
 		root.SetXrayStatus("Xray: 未就绪（按 , 设置）")

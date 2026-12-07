@@ -15,7 +15,9 @@ type routingScreen struct {
 
 func newRoutingScreen(a *App) Screen      { return &routingScreen{app: a} }
 func (s *routingScreen) Kind() screenKind { return screenRouting }
-func (s *routingScreen) Footer() string   { return "Enter 查看规则 JSON  J/K 排序  Esc 返回" }
+func (s *routingScreen) Footer() string {
+	return "Enter 编辑规则  e 完整 JSON  n 新增  d 删除  J/K 排序  b balancers  f 段设置  Esc 返回"
+}
 func (s *routingScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	key, ok := msg.(tea.KeyPressMsg)
 	if !ok || s.app.session == nil {
@@ -43,8 +45,41 @@ func (s *routingScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		}
 	case keyEnter:
 		if s.cursor < len(rules) {
+			s.app.push(newRoutingRuleForm(s.app, rules[s.cursor].Index))
+		}
+	case "e":
+		if s.cursor < len(rules) {
 			rule := rules[s.cursor]
-			s.app.push(&segmentDetailScreen{app: s.app, title: fmt.Sprintf("routing.rules[%d]", rule.Index), text: rule.JSON})
+			index := rule.Index
+			s.app.push(newJSONEditScreen(s.app, fmt.Sprintf("routing.rules[%d]", index), rule.JSON,
+				func(raw string) error { return s.app.session.UpdateRoutingRule(index, raw) }))
+		}
+	case "f":
+		s.app.openSegmentForm("routing")
+	case "b":
+		s.app.push(newBalancerListScreen(s.app))
+	case "n":
+		if err := s.app.session.AddRoutingRule(`{}`); err != nil {
+			s.app.message = err.Error()
+			return s, nil
+		}
+		s.cursor = len(s.app.session.RoutingRules()) - 1
+		form := newRoutingRuleForm(s.app, s.cursor)
+		form.newlyAdded = true
+		s.app.push(form)
+	case "d":
+		if s.cursor < len(rules) {
+			index := s.cursor
+			s.app.pushConfirm(confirmDeleteItem, "", fmt.Sprintf("routing.rules[%d]", index))
+			if confirm := s.app.stack[len(s.app.stack)-1].(*confirmScreen); confirm != nil {
+				confirm.action = func() error {
+					s.app.session.DeleteRoutingRule(index)
+					if s.cursor > 0 {
+						s.cursor--
+					}
+					return nil
+				}
+			}
 		}
 	}
 	return s, nil
@@ -67,69 +102,83 @@ func (s *routingScreen) View(width int) string {
 	return b.String()
 }
 
-type dnsScreen struct{ app *App }
+type dnsScreen struct {
+	app    *App
+	cursor int
+}
 
 func newDNSScreen(a *App) Screen      { return &dnsScreen{app: a} }
 func (s *dnsScreen) Kind() screenKind { return screenDNS }
-func (s *dnsScreen) Footer() string   { return "Esc 返回" }
+func (s *dnsScreen) Footer() string {
+	return "Enter 编辑 server  e 完整 JSON  n 新增  d 删除  f 顶层字段  Esc 返回"
+}
 func (s *dnsScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
+	key, ok := msg.(tea.KeyPressMsg)
+	if !ok {
+		return s, nil
+	}
+	count := s.app.session.DNSserverCount()
+	switch key.String() {
+	case keyBack:
 		s.app.pop()
+	case keyUp, "k":
+		if s.cursor > 0 {
+			s.cursor--
+		}
+	case keyDown, "j":
+		if s.cursor < count-1 {
+			s.cursor++
+		}
+	case keyEnter:
+		if s.cursor < count {
+			s.app.push(newDNSServerForm(s.app, s.cursor))
+		}
+	case "e":
+		if s.cursor < count {
+			index := s.cursor
+			s.app.push(newJSONEditScreen(s.app, fmt.Sprintf("dns.servers[%d]", index),
+				s.app.session.DNSServerJSON(index),
+				func(raw string) error { return s.app.session.UpdateDNSServer(index, raw) }))
+		}
+	case "f":
+		s.app.openSegmentForm("dns")
+	case "n":
+		if err := s.app.session.AddDNSServer(`{"address":"https://1.1.1.1/dns-query"}`); err != nil {
+			s.app.message = err.Error()
+			return s, nil
+		}
+		s.cursor = s.app.session.DNSserverCount() - 1
+		s.app.push(newDNSServerForm(s.app, s.cursor))
+	case "d":
+		if s.cursor < count {
+			index := s.cursor
+			s.app.pushConfirm(confirmDeleteItem, "", fmt.Sprintf("dns.servers[%d]", index))
+			confirm := s.app.stack[len(s.app.stack)-1].(*confirmScreen)
+			confirm.action = func() error {
+				s.app.session.DeleteDNSServer(index)
+				if s.cursor > 0 {
+					s.cursor--
+				}
+				return nil
+			}
+		}
 	}
 	return s, nil
 }
 func (s *dnsScreen) View(width int) string {
-	if s.app.session.Working.DNS == nil {
-		return "dns：未配置\n"
+	var b strings.Builder
+	b.WriteString(titleStyle.Render("dns servers") + "\n\n")
+	servers := s.app.session.DNSServers()
+	for i, server := range servers {
+		marker := "  "
+		if i == s.cursor {
+			marker = "› "
+		}
+		fmt.Fprintf(&b, "%s%2d  %s  %s\n", marker, server.Index, server.Address,
+			hintStyle.Render(server.Tag))
 	}
-	return "dns\n\n" + s.app.session.DNSJSON()
-}
-
-type segmentScreen struct {
-	app  *App
-	name string
-}
-
-func newSegmentScreen(a *App, name string) Screen {
-	return &segmentScreen{app: a, name: name}
-}
-func (s *segmentScreen) Kind() screenKind { return screenSegment }
-func (s *segmentScreen) Footer() string   { return "Esc 返回" }
-func (s *segmentScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
-		s.app.pop()
+	if len(servers) == 0 {
+		b.WriteString("（无 server；按 n 新增，按 f 编辑顶层字段）\n")
 	}
-	return s, nil
+	return b.String()
 }
-func (s *segmentScreen) View(width int) string {
-	cfg := s.app.session.Working
-	present := false
-	switch s.name {
-	case "log":
-		present = cfg.Log != nil
-	case "policy":
-		present = cfg.Policy != nil
-	case "api":
-		present = cfg.API != nil
-	}
-	if !present {
-		return s.name + "：未配置\n"
-	}
-	return s.name + "：已配置；完整内容请使用 Ctrl+P 查看 JSON。\n"
-}
-
-type segmentDetailScreen struct {
-	app   *App
-	title string
-	text  string
-}
-
-func (s *segmentDetailScreen) Kind() screenKind { return screenSegment }
-func (s *segmentDetailScreen) Footer() string   { return "Esc 返回" }
-func (s *segmentDetailScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
-		s.app.pop()
-	}
-	return s, nil
-}
-func (s *segmentDetailScreen) View(width int) string { return s.title + "\n\n" + s.text }

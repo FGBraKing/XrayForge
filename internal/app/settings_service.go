@@ -9,8 +9,9 @@ import (
 
 // SettingsService 组合设置持久化与 Xray 探测；TUI 只依赖该用例层。
 type SettingsService struct {
-	store  *storage.SettingsStore
-	runner *xray.Runner
+	store   *storage.SettingsStore
+	runner  *xray.Runner
+	version string
 }
 
 func NewSettingsService(store *storage.SettingsStore, runner *xray.Runner) *SettingsService {
@@ -45,6 +46,29 @@ func (s *SettingsService) ApplyToRunner(settings storage.Settings) xray.ProbeRes
 
 func (s *SettingsService) Runner() *xray.Runner { return s.runner }
 
+// RememberVersion 缓存启动/设置保存时探测到的版本，避免每次打开配置都阻塞 UI。
+func (s *SettingsService) RememberVersion(version string) { s.version = version }
+
+// PrepareSession 为从配置库打开的会话接入原生校验器。
+func (s *SettingsService) PrepareSession(session *Session) {
+	if session == nil || s.runner == nil {
+		return
+	}
+	session.SetNativeChecker(NewNativeAdapter(s.runner), s.version)
+}
+
+// SuggestBinary 只给出 PATH 中的候选路径，是否采用由用户在设置页确认。
+func (s *SettingsService) SuggestBinary() string {
+	if s.runner == nil || s.runner.Binary != "" {
+		return ""
+	}
+	resolved, err := xray.ResolveBinary("xray")
+	if err != nil {
+		return ""
+	}
+	return resolved
+}
+
 func (s *SettingsService) LoadView() (SettingsView, error) {
 	settings, err := s.Load()
 	if err != nil {
@@ -65,7 +89,12 @@ func (s *SettingsService) SaveView(view SettingsView) (XrayProbeView, error) {
 	}
 	probe, err := s.Save(settings)
 	version := DetectedVersion(probe)
-	return XrayProbeView{Ready: version != "", Version: version, Detail: probe.Detail}, err
+	if err == nil {
+		s.version = version
+	}
+	return XrayProbeView{
+		Ready: version != "", Version: version, State: probe.State.String(), Detail: probe.Detail,
+	}, err
 }
 
 func stringPtrOrNil(v string) *string {

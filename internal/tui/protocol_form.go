@@ -19,11 +19,14 @@ type protocolForm struct {
 	index    int
 	form     *huh.Form
 	values   map[string]*string
+	initial  map[string]string
 	focusKey string
 }
 
 func (f *protocolForm) Kind() screenKind { return screenForm }
-func (f *protocolForm) Footer() string   { return footerForm }
+func (f *protocolForm) Footer() string {
+	return "Tab 切换  Esc 返回（保留）  Ctrl+T 传输  e settings JSON  Ctrl+S 应用"
+}
 
 func (f *protocolForm) item() (protocol, tag string) {
 	if f.kind == domain.ProtocolInbound {
@@ -37,6 +40,10 @@ func (f *protocolForm) item() (protocol, tag string) {
 }
 
 func (f *protocolForm) rebuild() {
+	if f.values == nil {
+		f.values = map[string]*string{}
+	}
+	f.initial = map[string]string{}
 	protocol, _ := f.item()
 	fields := []huh.Field{}
 	add := func(key, title, value string, secret bool) {
@@ -46,6 +53,7 @@ func (f *protocolForm) rebuild() {
 			input = input.EchoMode(huh.EchoModePassword)
 		}
 		f.values[key] = &v
+		f.initial[key] = value
 		fields = append(fields, input)
 	}
 	if f.kind == domain.ProtocolInbound {
@@ -76,9 +84,9 @@ func (f *protocolForm) rebuild() {
 			add("settings."+field.Name, fieldTitle(field), text, field.Secret)
 		}
 	}
-	if len(fields) == 0 {
-		fields = append(fields, huh.NewNote().Title("该协议暂无可编辑字段，settings 原样保留"))
-	}
+	fields = append(fields, huh.NewNote().
+		Title("streamSettings · Ctrl+T · settings JSON · e").
+		Description("Ctrl+T 编辑传输；e 查看/整体替换完整 settings。未展开的 users/clients 等复杂列表可在 JSON 中编辑。"))
 	group := huh.NewGroup(fields...).Title(fmt.Sprintf("%ss[%d] · %s", kindName(f.kind), f.index, protocol))
 	f.form = huh.NewForm(group).WithShowHelp(false).WithShowErrors(true)
 	_ = f.form.Init()
@@ -136,19 +144,39 @@ func isOptionalValue(v reflect.Value) bool {
 	return v.Kind() == reflect.Struct && strings.HasPrefix(v.Type().Name(), "Optional[")
 }
 
-func (f *protocolForm) commit() {
+func (f *protocolForm) commit() error {
 	if f.app.session == nil {
-		return
+		return nil
 	}
 	oldProtocol := f.protocol()
 	newProtocol := oldProtocol
 	if v := f.values["protocol"]; v != nil && strings.TrimSpace(*v) != "" {
 		newProtocol = strings.TrimSpace(*v)
 	}
+	if err := f.commitSettings(); err != nil {
+		return err
+	}
+	if !f.formValuesChanged() && newProtocol == oldProtocol {
+		return nil
+	}
+	f.commitTopLevel()
 	if newProtocol != oldProtocol {
 		f.changeProtocol(newProtocol)
-		return
 	}
+	f.app.session.MarkDirty()
+	return nil
+}
+
+func (f *protocolForm) formValuesChanged() bool {
+	for key, ptr := range f.values {
+		if *ptr != f.initial[key] {
+			return true
+		}
+	}
+	return false
+}
+
+func (f *protocolForm) commitTopLevel() {
 	if f.kind == domain.ProtocolInbound {
 		in := f.app.session.Working.Inbounds[f.index]
 		if v := f.values["listen"]; v != nil {
@@ -166,13 +194,10 @@ func (f *protocolForm) commit() {
 			setOptionalString(&out.Tag, *v)
 		}
 	}
-	f.commitSettings()
-	f.app.session.MarkDirty()
 }
 
 func (f *protocolForm) changeProtocol(newProtocol string) {
-	// 先提交旧协议字段，再把旧 settings 完整保留到 Raw，最后按新协议重建。
-	f.commitSettings()
+	// 旧 settings 已由 commitSettings 写回；协议切换时完整保留 Raw 并重建强类型视图。
 	if f.kind == domain.ProtocolInbound {
 		f.app.session.ChangeInboundProtocol(f.index, newProtocol)
 	} else {
@@ -184,10 +209,11 @@ func (f *protocolForm) changeProtocol(newProtocol string) {
 
 func (f *protocolForm) protocolFormRebuild() {
 	f.values = map[string]*string{}
+	f.initial = map[string]string{}
 	f.rebuild()
 }
 
-func (f *protocolForm) commitSettings() {
+func (f *protocolForm) commitSettings() error {
 	var value reflect.Value
 	var spec *domain.TypeSpec
 	if f.kind == domain.ProtocolInbound && f.app.session.Working.Inbounds[f.index].Settings != nil {
@@ -199,7 +225,7 @@ func (f *protocolForm) commitSettings() {
 		spec, value = protocolFormSpec(f.kind, f.protocol(), settings)
 	}
 	if spec == nil || !value.IsValid() {
-		return
+		return nil
 	}
 	for _, field := range spec.Fields() {
 		ptr := f.values["settings."+field.Name]
@@ -208,9 +234,10 @@ func (f *protocolForm) commitSettings() {
 		}
 		fv := value.FieldByName(field.GoName)
 		if err := setScalarFromString(fv, *ptr); err != nil {
-			continue // 非法输入保留原值，校验会提示；不丢用户文本由 huh 持有到返回。
+			return fmt.Errorf("settings.%s: %w", field.Name, err)
 		}
 	}
+	return nil
 }
 
 func (f *protocolForm) protocol() string {
@@ -270,14 +297,39 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		switch key.String() {
 		case keyBack:
-			f.commit()
+			if err := f.commit(); err != nil {
+				f.app.message = err.Error()
+				return f, nil
+			}
 			f.app.pop()
 			return f, nil
 		case "ctrl+s":
-			f.commit()
+			if err := f.commit(); err != nil {
+				f.app.message = err.Error()
+			}
 			return f, nil
 		case "ctrl+v":
-			f.commit()
+			if err := f.commit(); err != nil {
+				f.app.message = err.Error()
+				return f, nil
+			}
+		case "ctrl+t":
+			if err := f.commit(); err != nil {
+				f.app.message = err.Error()
+				return f, nil
+			}
+			f.app.push(newStreamScreen(f.app, f.kind, f.index))
+			return f, nil
+		case "e":
+			if err := f.commit(); err != nil {
+				f.app.message = err.Error()
+				return f, nil
+			}
+			initial := f.app.session.ProtocolSettingsJSON(f.kind, f.index)
+			f.app.push(newJSONEditScreen(f.app, "settings", initial, func(raw string) error {
+				return f.app.session.SetProtocolSettingsJSON(f.kind, f.index, raw)
+			}))
+			return f, nil
 		}
 	}
 	model, cmd := f.form.Update(msg)
@@ -295,7 +347,8 @@ func (a *App) openOutbound(index int) {
 	if index < 0 || index >= len(a.session.Working.Outbounds) {
 		return
 	}
-	form := &protocolForm{app: a, kind: domain.ProtocolOutbound, index: index, values: map[string]*string{}}
+	form := &protocolForm{app: a, kind: domain.ProtocolOutbound, index: index,
+		values: map[string]*string{}, initial: map[string]string{}}
 	form.rebuild()
 	a.push(form)
 }

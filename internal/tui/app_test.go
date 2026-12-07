@@ -68,7 +68,9 @@ func TestNavigationAndDraftPreservedOnEsc(t *testing.T) {
 		t.Fatalf("声明表生成的字段过少: %d", len(form.values))
 	}
 	*form.values["tag"] = "draft-tag"
-	form.commit()
+	if err := form.commit(); err != nil {
+		t.Fatal(err)
+	}
 	pressKey(a, "esc")
 	if a.stack[len(a.stack)-1].Kind() != screenInbounds {
 		t.Fatal("Esc 应返回列表")

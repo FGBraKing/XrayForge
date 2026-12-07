@@ -145,6 +145,8 @@ Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯�
 | CB-20 | 未支持协议 / 未支持段 / 未知字段 | P0 | 在界面上标为「未支持（原样保留）」，可查看但不可结构化编辑，保存导出后内容与顺序不变；**与「未知协议」（Xray 会拒绝，error）区分显示** |
 | CB-21 | 脚本类字段（`routing.script`、`dns.script`） | P1 | 只提供多行文本编辑，不做语法检查；提示「脚本语法由 Xray 原生校验检查」 |
 
+> M7 核对后的实际完成范围与顺延项统一登记在 OQ-21；表中 P1 表示目标优先级，不代表所有条目均已完成。复杂结构的完整 JSON 编辑不等同于专用列表/向导控件。
+
 ### 4.3 校验
 
 | 编号 | 层级 | 检查内容 | 优先级 |
@@ -155,6 +157,8 @@ Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯�
 | V-4 | 引用 | `inboundTag` ↔ 入站 `tag`、`outboundTag` / `balancerTag` / `selector` ↔ 出站 `tag`、DNS 服务器 `tag` 等 | P0 |
 | V-5 | 版本 | 二进制版本与对齐版本是否一致；字段是否超出 `since` / `until` | P1 |
 | V-6 | 原生 | 调用 `xray run -test -c <临时文件> -format json`，解析输出 | P0 |
+
+> V-5 当前只有二进制整体版本不一致提示，尚未按字段 `since/until` 生成版本规则；该缺口见 OQ-21④。
 
 统一校验结果模型：
 

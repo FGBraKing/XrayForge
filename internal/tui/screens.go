@@ -123,6 +123,8 @@ func (s *helpScreen) View(width int) string {
 		", Xray 设置\n" +
 		"J/K 调整条目或规则顺序\n" +
 		"n 新建 / 添加，d 删除（需确认）\n" +
+		"Enter 编辑；e 完整 JSON；b balancers；f 段设置\n" +
+		"协议表单：Ctrl+T 传输，e 编辑 settings；policy：Ctrl+L 级别\n" +
 		"Enter 进入 / 编辑\n" +
 		"Esc 返回（表单修改保留）\n" +
 		"u 还原本条目\n" +
@@ -151,6 +153,7 @@ func (s *exitConfirmScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	}
 	switch key.String() {
 	case keyBack:
+		s.app.pending = nil
 		s.app.pop()
 	case "left", "h":
 		if s.choice > exitSave {
@@ -165,12 +168,26 @@ func (s *exitConfirmScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		case exitCancel:
 			s.app.pop()
 		case exitDiscard:
+			if s.app.pending != nil {
+				pending := s.app.pending
+				s.app.pending = nil
+				s.app.pop()
+				s.app.openSession(pending)
+				return s, nil
+			}
 			s.app.quitting = true
 			return s, tea.Quit
 		case exitSave:
 			if err := s.app.save(); err != nil {
 				s.app.message = err.Error()
 				s.app.pop()
+				return s, nil
+			}
+			if s.app.pending != nil {
+				pending := s.app.pending
+				s.app.pending = nil
+				s.app.pop()
+				s.app.openSession(pending)
 				return s, nil
 			}
 			s.app.quitting = true

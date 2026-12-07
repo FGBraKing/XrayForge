@@ -15,6 +15,7 @@ type pathInputKind int
 const (
 	pathImport pathInputKind = iota
 	pathRename
+	pathCopy
 )
 
 type pathInputScreen struct {
@@ -28,10 +29,14 @@ type pathInputScreen struct {
 func newPathInputScreen(a *App, kind pathInputKind, items ...ConfigSummary) *pathInputScreen {
 	s := &pathInputScreen{app: a, kind: kind}
 	title := "导入 JSON/JSONC 文件路径"
-	if kind == pathRename && len(items) > 0 {
+	if (kind == pathRename || kind == pathCopy) && len(items) > 0 {
 		s.item = items[0]
 		s.value = s.item.Name
 		title = "新的配置名称"
+		if kind == pathCopy {
+			s.value = s.item.Name + " 副本"
+			title = "副本名称（原配置保持不变）"
+		}
 	}
 	input := huh.NewInput().Key("path").Title(title).Value(&s.value)
 	s.form = huh.NewForm(huh.NewGroup(input)).WithShowHelp(false).WithShowErrors(true)
@@ -43,9 +48,15 @@ func (s *pathInputScreen) Kind() screenKind { return screenPathInput }
 func (s *pathInputScreen) Footer() string   { return "Enter 确认  Esc 取消" }
 
 func (s *pathInputScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
-		s.app.pop()
-		return s, nil
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if key.String() == keyBack {
+			s.app.pop()
+			return s, nil
+		}
+		if key.String() == keyEnter && strings.TrimSpace(s.value) == "" {
+			s.app.message = "路径或名称不能为空"
+			return s, nil
+		}
 	}
 	model, cmd := s.form.Update(msg)
 	if updated, ok := model.(*huh.Form); ok {
@@ -59,8 +70,15 @@ func (s *pathInputScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			if err := s.app.configs.Rename(s.item.ID, strings.TrimSpace(s.value)); err != nil {
 				s.app.message = err.Error()
 			}
+		case pathCopy:
+			if _, err := s.app.configs.Copy(s.item.ID, strings.TrimSpace(s.value)); err != nil {
+				s.app.message = err.Error()
+			}
 		}
 		s.app.pop()
+		if list, ok := s.app.stack[len(s.app.stack)-1].(*configListScreen); ok {
+			list.reload()
+		}
 	}
 	return s, cmd
 }

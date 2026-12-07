@@ -8,6 +8,16 @@
 
 ## 未发布
 
+### M7 收尾与 P1 补齐（B10）
+
+- 路由规则新增结构化表单，覆盖 `RawFieldRule` 的域名/IP/端口/来源/入站标签/协议/进程/系统/attrs/webhook 等全部键；仍可用 `e` 编辑完整 JSON，未暴露的未知键保持原样。
+- 新增 balancer 列表与编辑（tag、selector、策略与 fallbackTag）、DNS server 全字段表单、policy `levels` 逐级别编辑与 `system` 统计开关、入站 sniffing 表单；`stats` 支持空对象启停，未知内容不被删除。
+- Log/API/DNS/routing/policy 段支持标量、Raw JSON 与多行 `script` 编辑；stream 支持 network/security 及全部已核实传输/TLS/REALITY Raw 子结构；协议表单可用 `e` 查看并整体替换 settings，复杂 users/clients/vnext 等可直接编辑完整 JSON。
+- 配置复制要求输入新名称；列表区分「未校验」与最近错误/警告；总览按段显示本地问题数，未建模段继续标记原样保留/已移除。
+- 设置页在未配置二进制时提供 PATH 候选并显示具体探测状态；从列表打开配置会接入原生校验器，校验计数只记录已保存版本。
+- 修复：JSON 编辑器/设置页的 Ctrl+S 不再被全局保存截获；逗号、问号等字符不再从输入框触发全局快捷键；切换配置取消后不会残留待打开会话；仅打开表单或空 stream 字段不再意外产生空段/脏标记；协议切换前保留监听、端口与标签。
+- 测试覆盖路由/DNS/balancer/policy/sniffing/stream、无修改不置脏、非法 JSON、切换三选一与输入框按键；真实 Xray 26.11.9 集成与伪终端导航/表单渲染通过。剩余 P1 与终端走查债务见 OQ-21。
+
 ### M6 TUI 核心 · 导入摘要与协议切换（B9 子批 2）
 
 - 导入前显示入站/出站/规则/注释数量与「注释原样保留」说明，确认后才写入配置库。

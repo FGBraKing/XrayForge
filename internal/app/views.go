@@ -1,14 +1,21 @@
 package app
 
-import "time"
+import (
+	"time"
+
+	"XrayForge/internal/validation"
+)
 
 // ConfigSummary 是 TUI 使用的配置列表视图，避免表现层依赖 storage。
 type ConfigSummary struct {
-	ID       string
-	Name     string
-	Modified time.Time
-	Errors   int
-	Warnings int
+	ID        string
+	Name      string
+	Modified  time.Time
+	Inbounds  int
+	Outbounds int
+	Errors    int
+	Warnings  int
+	Validated bool
 }
 
 // SettingsView 是设置页可编辑的三个路径；空串表示未设置。
@@ -22,6 +29,7 @@ type SettingsView struct {
 type XrayProbeView struct {
 	Ready   bool
 	Version string
+	State   string
 	Detail  string
 }
 
@@ -40,13 +48,16 @@ type ConfigServiceView interface {
 	ImportAndStore(path, name string) (*Session, error)
 	Save(*Session) error
 	Rename(id, name string) error
-	Copy(id string) (string, error)
+	Copy(id, name string) (string, error)
 	MoveToTrash(id string) error
 	ExportView(*Session, string, bool) (ExportResult, error)
+	RecordValidation(id string, issues []validation.Issue) error
 }
 
 // SettingsServiceView 是 TUI 所需的设置能力。
 type SettingsServiceView interface {
 	LoadView() (SettingsView, error)
 	SaveView(SettingsView) (XrayProbeView, error)
+	SuggestBinary() string
+	PrepareSession(*Session)
 }

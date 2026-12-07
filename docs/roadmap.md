@@ -18,7 +18,7 @@
 
 ## 2. 当前状态
 
-M0、M0.5 已完成（2026-12-07）：工程骨架、JSONC 有序值树、声明表编解码、四级校验、xray 子进程、最小存储、会话与切片 TUI 均已落地；96 个 Xray 可解析的官方 `.jsonc` 样本经 `parse → decode → encode → parse` 值树等价（另 2 个上游尾逗号样本被 Xray 同样拒绝，不计入），真实 xray 26.11.9 原生校验与伪终端交互通过。M1 主体（B3/B4）完成：P0 协议与段顶层声明、通用类型/枚举/标签/凭据清单已核实，嵌套子结构的剩余核实项已在 config-spec §3 登记并随 M3 关闭。M2（B5）完成：官方样本以 `go:embed` 固化为测试资产（96 个可解析样本往返、2 个上游无效样本明确排除），六条无损不变式均有测试；新增 PortList/Address/StringList/NetworkList/Duration 解析视图与共享 Cursor，显式 `null` 的已知对象段也能原样保留。M3（B6）完成：声明驱动的 required/enum/range/pattern/condition 覆盖已建声明表，routing target/balancer/selector/fallback、端口冲突、内部 handler/DNS 标签引用均有正反例；枚举按 Xray 实际语义区分 error 与静默回退 warning。未展开的嵌套结构继续由 Raw 与原生校验兜底，剩余引用/DNS 组合问题见 OQ-19/OQ-20。M4（B7）完成：Runner 覆盖成功/拒绝/超时/未知退出/不可用分支，环境缺失由 validation 统一分类，原生输出可提取常见数组路径并继续脱敏；真实 Xray 26.11.9 的成功、routing 拒绝、证书缺失回归通过，OQ-9 已关闭。版本探测已接入启动装配，设置页持久化随 B8。M5（B8）服务层完成：配置/元数据、复制/重命名/回收站、按份保留策略、设置损坏恢复、导出确认与单份 `.bak` 均有测试；ConfigService 接通来源、最近校验计数与设置到 Runner 的应用，启动时读取 `settings.json` 并清理回收站。配置列表、导入/删除对话框与设置界面归入 B9。M6（B9）核心流程已落地：配置库、总览、入站/出站表单与排序还原、路由顺序、设置、导入摘要与导出确认均已接入；问题可跳转出站/routing/DNS。复杂 users/clients 编辑、逐字段精确聚焦、log/policy/DNS 的完整表单仍以 Raw/JSON 预览兜底，真实终端单色与缩放走查待 M7 收尾。M7 进行中。技术栈见 [ADR-0001](./adr/0001-go-bubbletea-stack.md)。
+M0、M0.5 已完成（2026-12-07）：工程骨架、JSONC 有序值树、声明表编解码、四级校验、xray 子进程、最小存储、会话与切片 TUI 均已落地；96 个 Xray 可解析的官方 `.jsonc` 样本经 `parse → decode → encode → parse` 值树等价（另 2 个上游尾逗号样本被 Xray 同样拒绝，不计入），真实 xray 26.11.9 原生校验与伪终端交互通过。M1 主体（B3/B4）完成：P0 协议与段顶层声明、通用类型/枚举/标签/凭据清单已核实，嵌套子结构的剩余核实项已在 config-spec §3 登记并随 M3 关闭。M2（B5）完成：官方样本以 `go:embed` 固化为测试资产（96 个可解析样本往返、2 个上游无效样本明确排除），六条无损不变式均有测试；新增 PortList/Address/StringList/NetworkList/Duration 解析视图与共享 Cursor，显式 `null` 的已知对象段也能原样保留。M3（B6）完成：声明驱动的 required/enum/range/pattern/condition 覆盖已建声明表，routing target/balancer/selector/fallback、端口冲突、内部 handler/DNS 标签引用均有正反例；枚举按 Xray 实际语义区分 error 与静默回退 warning。未展开的嵌套结构继续由 Raw 与原生校验兜底，剩余引用/DNS 组合问题见 OQ-19/OQ-20。M4（B7）完成：Runner 覆盖成功/拒绝/超时/未知退出/不可用分支，环境缺失由 validation 统一分类，原生输出可提取常见数组路径并继续脱敏；真实 Xray 26.11.9 的成功、routing 拒绝、证书缺失回归通过，OQ-9 已关闭。版本探测已接入启动装配，设置页持久化随 B8。M5（B8）服务层完成：配置/元数据、复制/重命名/回收站、按份保留策略、设置损坏恢复、导出确认与单份 `.bak` 均有测试；ConfigService 接通来源、最近校验计数与设置到 Runner 的应用，启动时读取 `settings.json` 并清理回收站。配置列表、导入/删除对话框与设置界面归入 B9。M6（B9）核心流程已落地：配置库、总览、入站/出站表单与排序还原、路由顺序、设置、导入摘要与导出确认均已接入；问题可跳转出站/routing/DNS。复杂 users/clients 编辑、逐字段精确聚焦、log/policy/DNS 的完整表单仍以 Raw/JSON 预览兜底，真实终端单色与缩放走查待 M7 收尾。M7（B10）主体完成：路由规则覆盖 `RawFieldRule` 全部键并支持完整 JSON，balancer、DNS server、policy levels/system、sniffing、stats 空对象与 stream 标量/Raw 均可编辑；脚本字段使用多行文本；配置复制要求命名，列表区分「未校验」，切换配置取消会清除 pending，PATH 二进制仅作为设置建议。Ctrl+S 在 JSON/设置页不再误触发整配置保存，字符快捷键不再从输入框抢键。全量 `go build`、`go vet`、`golangci-lint`、`go test -race ./...` 通过，真实 Xray 26.11.9 集成与伪终端冒烟通过。P1 余项（协议向导、逐用户专用控件、字段级版本规则等）登记 OQ-21；真实终端单色/中文/逐帧缩放走查与 0.1.0 版本号/合回 main 仍需业主确认，因此 M7 暂不标记「全部完成」。技术栈见 [ADR-0001](./adr/0001-go-bubbletea-stack.md)。
 
 ## 3. 前置条件
 
@@ -115,6 +115,8 @@ M0、M0.5 已完成（2026-12-07）：工程骨架、JSONC 有序值树、声明
 范围：协议向导、Policy / API / Stats 表单、版本校验提示。
 
 退出条件：spec 中 P1 条目逐项核对，未做的移入后续计划并更新 spec.md。
+
+> 2026-12-07 核对：CB-3、CB-9、CB-12、CB-16、CB-17（stats 为空对象开关，无字段）、CB-21、XI-6 已有入口；CB-5/CB-6/CB-7 所需的复杂 users/clients/vnext/servers 仍通过 settings 完整 JSON 编辑，不等同于专用列表控件；CB-19 协议向导与 V-5 字段级版本规则未做。未完成项统一见 OQ-21，spec 中保留 P1 优先级与验收标准，不将 JSON 透传记为专用控件完成。M7 的真实终端走查与发布节点见 OQ-21⑤。
 
 ## 5. P0 协议的实现顺序
 

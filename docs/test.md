@@ -110,6 +110,14 @@ go test -race ./...
 
 尚未完成真实终端的单色配色、中文视觉对齐与缩放逐帧走查；M6 收尾时仍需按上表逐项确认。
 
+### 7.2 2026-12-07 B10 冒烟记录
+
+- 使用 120×40 伪终端和隔离 `HOME`，以 `XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray` 启动；启动状态显示 `Xray: 可用 (26.11.9)`。
+- 实际进入并渲染：routing 规则结构化表单（含 outboundTag/domain）、balancer 列表与编辑表单（strategy/fallbackTag）、DNS server 表单、设置页；Esc 返回与设置页打开正常。
+- 走查中发现并修复：输入框内 `,` / `?` 被全局快捷键截获、简单字符串 DNS server 仅打开即被转对象、已有 policy.system 在打开表单时被临时摘除、脚本字段重复生成、空 policy 分组导致 huh panic、未修改协议表单或空 stream 字段产生脏标记。
+- 自动化补充了上述回归及 80×24 / 120×40 / 200×60 渲染测试。单色配色、中文视觉对齐与缩放**逐帧**走查仍未完成，登记 OQ-21⑤；不把本次记录视为该项已验收。
+- 真实二进制：`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/xray ./internal/validation` 通过；提交前 `go build ./...`、`go vet ./...`、`golangci-lint run`（0 issues）、`go test -race ./...` 全部通过。
+
 ## 8. 文档一致性检查
 
 文档层面的漂移用以下命令抽查（建议接进 CI）：

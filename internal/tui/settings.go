@@ -21,6 +21,12 @@ func newSettingsScreen(a *App) *settingsScreen {
 		} else {
 			s.status = err.Error()
 		}
+		if view.Binary == "" {
+			view.Binary = a.settings.SuggestBinary()
+			if view.Binary != "" {
+				s.status = "检测到 PATH 中的 Xray；Ctrl+S 确认使用"
+			}
+		}
 	}
 	fields := []huh.Field{}
 	for _, item := range []struct{ key, title, value string }{
@@ -40,6 +46,30 @@ func newSettingsScreen(a *App) *settingsScreen {
 func (s *settingsScreen) Kind() screenKind { return screenSettings }
 func (s *settingsScreen) Footer() string   { return "Ctrl+S 保存并探测  Esc 返回" }
 
+// save 供根模型在全局快捷键分发时调用。
+func (s *settingsScreen) save() tea.Cmd {
+	if s.app.settings == nil {
+		return nil
+	}
+	probe, err := s.app.settings.SaveView(SettingsView{
+		Binary: *s.values["binary"], AssetDir: *s.values["asset"], CertDir: *s.values["cert"],
+	})
+	if err != nil {
+		s.status = err.Error()
+	} else if probe.Ready {
+		s.status = "Xray: 可用 (" + probe.Version + ")"
+	} else if probe.State != "" {
+		s.status = "Xray: " + probe.State
+		if probe.Detail != "" {
+			s.status += "（" + probe.Detail + "）"
+		}
+	} else {
+		s.status = "Xray: 不可用（" + probe.Detail + "）"
+	}
+	s.app.xrayStatus = s.status
+	return nil
+}
+
 func (s *settingsScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		switch key.String() {
@@ -47,20 +77,7 @@ func (s *settingsScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			s.app.pop()
 			return s, nil
 		case keySave:
-			if s.app.settings != nil {
-				probe, err := s.app.settings.SaveView(SettingsView{
-					Binary: *s.values["binary"], AssetDir: *s.values["asset"], CertDir: *s.values["cert"],
-				})
-				if err != nil {
-					s.status = err.Error()
-				} else if probe.Ready {
-					s.status = "Xray: 可用 (" + probe.Version + ")"
-				} else {
-					s.status = "Xray: 不可用（" + probe.Detail + "）"
-				}
-				s.app.xrayStatus = s.status
-			}
-			return s, nil
+			return s, s.save()
 		}
 	}
 	model, cmd := s.form.Update(msg)
