@@ -24,7 +24,7 @@
 - 提交前门禁补上 `gofmt -l internal cmd` 与 `golangci-lint fmt --diff`；清理未使用字段与格式漂移（D-06）。
 - 版本号同步为 `0.1.1`，新增 `TestVersionMatchesChangelog` 防止 `--version` 与 CHANGELOG 漂移（R2-01）。
 - 正式文档清除临时批次编号，统一改用里程碑或功能名表述（R2-03）。
-- 发布动作：已打 tag `v0.1.1`（指向 `61d2f67`）；已合回 `main` 并推送（合并提交 `cce1128`，远端 `origin/main` 已指向该提交）。tag 推送未完成：`git push origin v0.1.1` 连续遇到代理 502 / HTTP2 framing 失败，**远端仍只有 `v0.1.0` tag**，待网络恢复后补推。评审记录见 `docs/reviews/2026-12-07-0.1.1-closure-review.md`。
+- 发布动作：已打 tag `v0.1.1`（指向 `61d2f67`）并推送；已合回 `main`（`--no-ff`，合并提交 `cce1128`）并推送。`git ls-remote --heads --tags origin` 复核：`origin/main` = `cce1128`，远端 tag 含 `v0.1.1` = `61d2f67`。评审记录见 `docs/reviews/2026-12-07-0.1.1-closure-review.md`。
 - 验证：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff`、`golangci-lint run` 0 issues、`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 全绿；界面新建用户后导出的配置经真实 Xray 26.11.9 `run -test` 通过。评审记录见 `docs/reviews/2026-12-07-0.1.0-review.md`。
 
 ## [0.1.0] - 2026-12-07
