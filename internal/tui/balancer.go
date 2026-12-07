@@ -73,7 +73,10 @@ func (s *balancerListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 
 func (s *balancerListScreen) View(width int) string {
 	out := "routing.balancers\n\n"
-	for i, item := range s.app.session.Balancers() {
+	items := s.app.session.Balancers()
+	start, end := listWindow(s.cursor, len(items), s.app.listLimit())
+	for i := start; i < end; i++ {
+		item := items[i]
 		marker := "  "
 		if i == s.cursor {
 			marker = "› "

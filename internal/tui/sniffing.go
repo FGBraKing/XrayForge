@@ -62,7 +62,10 @@ func (s *sniffingListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 func (s *sniffingListScreen) View(width int) string {
 	var b strings.Builder
 	b.WriteString(titleStyle.Render("sniffing · 入站") + "\n\n")
-	for i, in := range s.app.session.Working.Inbounds {
+	inbounds := s.app.session.Working.Inbounds
+	start, end := listWindow(s.cursor, len(inbounds), s.app.listLimit())
+	for i := start; i < end; i++ {
+		in := inbounds[i]
 		marker := "  "
 		if i == s.cursor {
 			marker = "› "

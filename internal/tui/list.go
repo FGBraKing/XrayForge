@@ -25,7 +25,7 @@ func newConfigListScreen(a *App) *configListScreen {
 
 func (s *configListScreen) Kind() screenKind { return screenConfigList }
 func (s *configListScreen) Footer() string {
-	return "Enter 打开  n 新建  i 导入  r 重命名  c 复制  d 删除  , 设置  ? 帮助  Ctrl+Q 退出"
+	return "Enter 打开  n 新建  i 导入  r 重命名  c 复制  d 删除  T 清空回收站  , 设置  ? 帮助  Ctrl+Q 退出"
 }
 
 func (s *configListScreen) reload() {
@@ -85,6 +85,10 @@ func (s *configListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		if len(s.items) > 0 {
 			s.app.pushConfirm(confirmDeleteConfig, s.items[s.cursor].ID, s.items[s.cursor].Name)
 		}
+	case "T":
+		if s.app.configs != nil {
+			s.app.pushConfirm(confirmEmptyTrash, "", "")
+		}
 	case ",":
 		s.app.push(newSettingsScreen(s.app))
 	case keyBack:
@@ -117,7 +121,9 @@ func (s *configListScreen) View(width int) string {
 	if len(s.items) == 0 {
 		b.WriteString("（暂无配置；按 n 新建，按 i 导入 JSON/JSONC）\n")
 	}
-	for i, item := range s.items {
+	start, end := listWindow(s.cursor, len(s.items), s.app.listLimit())
+	for i := start; i < end; i++ {
+		item := s.items[i]
 		marker := "  "
 		if i == s.cursor {
 			marker = "› "

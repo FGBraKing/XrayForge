@@ -6,6 +6,9 @@ import (
 	"XrayForge/internal/validation"
 )
 
+// Version 是当前源码版本；发布 tag 时保持一致。
+const Version = "0.1.0"
+
 // ConfigSummary 是 TUI 使用的配置列表视图，避免表现层依赖 storage。
 type ConfigSummary struct {
 	ID        string
@@ -50,6 +53,7 @@ type ConfigServiceView interface {
 	Rename(id, name string) error
 	Copy(id, name string) (string, error)
 	MoveToTrash(id string) error
+	EmptyTrash() error
 	ExportView(*Session, string, bool) (ExportResult, error)
 	RecordValidation(id string, issues []validation.Issue) error
 }

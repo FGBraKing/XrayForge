@@ -138,6 +138,7 @@ type confirmKind int
 const (
 	confirmDeleteConfig confirmKind = iota
 	confirmDeleteItem
+	confirmEmptyTrash
 )
 
 type confirmScreen struct {
@@ -169,6 +170,8 @@ func (s *confirmScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			err = s.action()
 		} else if s.kind == confirmDeleteConfig && s.app.configs != nil {
 			err = s.app.configs.MoveToTrash(s.id)
+		} else if s.kind == confirmEmptyTrash && s.app.configs != nil {
+			err = s.app.configs.EmptyTrash()
 		}
 		if err != nil {
 			s.app.message = err.Error()
@@ -182,5 +185,8 @@ func (s *confirmScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 }
 
 func (s *confirmScreen) View(width int) string {
+	if s.kind == confirmEmptyTrash {
+		return warnStyle.Render("确认清空回收站？") + "\n\n其中的配置与元数据将被永久删除，无法在应用内恢复。"
+	}
 	return warnStyle.Render("确认："+s.name+"？") + "\n\n该操作会移入回收站，可在存储目录中恢复。"
 }

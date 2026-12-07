@@ -75,7 +75,9 @@ func (s *policyLevelsScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 func (s *policyLevelsScreen) View(width int) string {
 	levels := s.app.session.PolicyLevels()
 	out := "policy.levels\n\n"
-	for i, level := range levels {
+	start, end := listWindow(s.cursor, len(levels), s.app.listLimit())
+	for i := start; i < end; i++ {
+		level := levels[i]
 		marker := "  "
 		if i == s.cursor {
 			marker = "› "

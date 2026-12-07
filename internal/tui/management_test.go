@@ -14,6 +14,7 @@ type fakeConfigView struct {
 	loaded    *app.Session
 	saved     int
 	deleted   string
+	emptied   bool
 	renamed   string
 	copied    string
 	exported  bool
@@ -40,6 +41,7 @@ func (f *fakeConfigView) Copy(_, name string) (string, error) {
 	return "copy", nil
 }
 func (f *fakeConfigView) MoveToTrash(id string) error { f.deleted = id; return nil }
+func (f *fakeConfigView) EmptyTrash() error           { f.emptied = true; return nil }
 func (f *fakeConfigView) RecordValidation(string, []validation.Issue) error {
 	f.validated++
 	return nil
@@ -95,6 +97,15 @@ func TestConfigListOpenCreateDeleteAndSettings(t *testing.T) {
 	pressKey(a, "y")
 	if fake.deleted != "aaaaaaaaaaaa" {
 		t.Fatalf("deleted=%q", fake.deleted)
+	}
+	a.stack = []Screen{newConfigListScreen(a)}
+	pressKey(a, "T")
+	if _, ok := a.stack[len(a.stack)-1].(*confirmScreen); !ok {
+		t.Fatal("清空回收站应弹确认")
+	}
+	pressKey(a, "y")
+	if !fake.emptied {
+		t.Fatal("确认后未清空回收站")
 	}
 	a.stack = []Screen{newConfigListScreen(a)}
 	pressKey(a, ",")

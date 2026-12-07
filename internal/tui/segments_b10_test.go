@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"XrayForge/internal/app"
 	"XrayForge/internal/domain"
@@ -232,6 +233,36 @@ func TestInvalidSegmentBlocksGlobalSave(t *testing.T) {
 	pressKey(a, "ctrl+s")
 	if saved || a.message == "" || !containsText(a.message, "hosts") {
 		t.Fatalf("非法 JSON 应阻止保存，saved=%v msg=%q", saved, a.message)
+	}
+}
+
+func TestSectionColumnUsesTerminalWidth(t *testing.T) {
+	if got := sectionColumn("配置", 8); lipgloss.Width(got) != 8 {
+		t.Fatalf("中文列宽=%d text=%q", lipgloss.Width(got), got)
+	}
+	if got := sectionColumn("routing", 12); lipgloss.Width(got) != 12 {
+		t.Fatalf("英文列宽=%d", lipgloss.Width(got))
+	}
+}
+
+func TestListWindowFollowsCursor(t *testing.T) {
+	start, end := listWindow(19, 100, 10)
+	if start != 10 || end != 20 {
+		t.Fatalf("window=%d:%d", start, end)
+	}
+	start, end = listWindow(99, 100, 10)
+	if start != 90 || end != 100 {
+		t.Fatalf("tail window=%d:%d", start, end)
+	}
+}
+
+func TestWindowSizeReachesFormWithoutPanic(t *testing.T) {
+	a := testApp(t)
+	a.openInbound(0)
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	if view := a.View().Content; view == "" {
+		t.Fatal("表单视图为空")
 	}
 }
 

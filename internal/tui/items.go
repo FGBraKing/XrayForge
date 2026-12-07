@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -189,7 +188,8 @@ func (s *itemListScreen) View(width int) string {
 	var b strings.Builder
 	b.WriteString(titleStyle.Render(title))
 	b.WriteString("\n\n")
-	for i := 0; i < s.count(); i++ {
+	start, end := listWindow(s.cursor, s.count(), s.app.listLimit())
+	for i := start; i < end; i++ {
 		marker := "  "
 		if i == s.cursor {
 			marker = "› "
@@ -200,7 +200,7 @@ func (s *itemListScreen) View(width int) string {
 		} else if !info.Supported {
 			protocol = "(未支持) " + protocol
 		}
-		fmt.Fprintf(&b, "%s%-24s %s\n", marker, protocol, s.tag(i))
+		b.WriteString(marker + sectionColumn(protocol, 24) + " " + s.tag(i) + "\n")
 	}
 	if s.count() == 0 {
 		b.WriteString("（空；按 n 添加）\n")

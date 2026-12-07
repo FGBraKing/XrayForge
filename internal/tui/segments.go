@@ -91,7 +91,10 @@ func (s *routingScreen) View(width int) string {
 		b.WriteString("未配置 routing 段\n")
 		return b.String()
 	}
-	for i, rule := range s.app.session.RoutingRules() {
+	rules := s.app.session.RoutingRules()
+	start, end := listWindow(s.cursor, len(rules), s.app.listLimit())
+	for i := start; i < end; i++ {
+		rule := rules[i]
 		marker := "  "
 		if i == s.cursor {
 			marker = "› "
@@ -169,7 +172,9 @@ func (s *dnsScreen) View(width int) string {
 	var b strings.Builder
 	b.WriteString(titleStyle.Render("dns servers") + "\n\n")
 	servers := s.app.session.DNSServers()
-	for i, server := range servers {
+	start, end := listWindow(s.cursor, len(servers), s.app.listLimit())
+	for i := start; i < end; i++ {
+		server := servers[i]
 		marker := "  "
 		if i == s.cursor {
 			marker = "› "

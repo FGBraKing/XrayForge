@@ -209,6 +209,13 @@ func (s *ConfigService) MoveToTrash(id string) error {
 	return s.store.MoveToTrash(id)
 }
 
+func (s *ConfigService) EmptyTrash() error {
+	if s.store == nil {
+		return nil
+	}
+	return s.store.EmptyTrash()
+}
+
 func (s *ConfigService) Export(session *Session, path string, overwrite bool) (storage.ExportResult, error) {
 	text, err := session.JSON()
 	if err != nil {

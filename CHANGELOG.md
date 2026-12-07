@@ -4,9 +4,16 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 规则见 [docs/development/doc-rules.md](./docs/development/doc-rules.md) §5。
 
-项目尚未发布任何版本；首个版本号在 M6 完成后确定（预计 `0.1.0`）。
+项目尚未发布任何版本；首个源码版本定为 `0.1.0`，发布 tag 与 main 合并另行确认。
 
 ## 未发布
+
+### M7 发布前补丁
+
+- 长列表与问题列表按终端高度滚动，JSON 预览限制首屏行数；窗口尺寸转发给 huh 表单，长表单可限高滚动。
+- 总览与协议列表按终端显示宽度对齐，中文标签不再因字节宽度计算错位。
+- 配置库新增 `T` 清空回收站（二次确认，永久删除）；应用内恢复单个回收配置仍未提供，见 OQ-21⑥。
+- 首个源码版本定为 `0.1.0`，支持 `xrayforge --version`；尚未打 tag 或合并 main。
 
 ### M7 收尾与 P1 补齐（B10）
 

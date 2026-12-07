@@ -62,7 +62,9 @@ func (s *issuesScreen) View(width int) string {
 			break
 		}
 	}
-	for i, is := range s.issues {
+	start, end := listWindow(s.cursor, len(s.issues), s.app.listLimit()-3)
+	for i := start; i < end; i++ {
+		is := s.issues[i]
 		marker := "  "
 		if i == s.cursor {
 			marker = "› "
@@ -98,8 +100,10 @@ func (s *previewScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 }
 func (s *previewScreen) View(width int) string {
 	lines := strings.Split(s.text, "\n")
-	if len(lines) > 200 {
-		lines = lines[:200]
+	limit := max(s.app.height-6, 5)
+	if len(lines) > limit {
+		lines = lines[:limit]
+		lines = append(lines, "…（仅显示前 "+strconv.Itoa(limit)+" 行；导出可查看完整文件）")
 	}
 	return hintStyle.Render(strings.Join(lines, "\n"))
 }

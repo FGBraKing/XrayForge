@@ -15,6 +15,10 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		fmt.Println("xrayforge " + app.Version)
+		return
+	}
 	dataDir, err := storage.DataDir()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "xrayforge: %v\n", err)

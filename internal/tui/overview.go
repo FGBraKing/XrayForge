@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"XrayForge/internal/app"
 	"XrayForge/internal/validation"
@@ -96,7 +97,10 @@ func (s *overviewScreen) View(width int) string {
 		"stats":     s.app.session.StatsState(),
 	}
 	issueCounts := sectionIssueCounts(s.app.session.ValidateLocal())
-	for i, section := range overviewSections() {
+	sections := overviewSections()
+	start, end := listWindow(s.cursor, len(sections), s.app.listLimit()-len(s.app.session.ExtraSegments()))
+	for i := start; i < end; i++ {
+		section := sections[i]
 		marker := "  "
 		if i == s.cursor {
 			marker = "› "
@@ -105,7 +109,7 @@ func (s *overviewScreen) View(width int) string {
 		if count := issueCounts[section]; count > 0 {
 			state += "  " + warnStyle.Render(fmt.Sprintf("⚠ %d", count))
 		}
-		fmt.Fprintf(&b, "%s%-12s %s\n", marker, section, state)
+		b.WriteString(marker + sectionColumn(section, 12) + " " + state + "\n")
 	}
 	for _, extra := range s.app.session.ExtraSegments() {
 		state := hintStyle.Render("原样保留")
@@ -115,12 +119,17 @@ func (s *overviewScreen) View(width int) string {
 		case "empty":
 			state = hintStyle.Render("null/空对象（不生效）")
 		}
-		fmt.Fprintf(&b, "  %-12s %s\n", extra.Key, state)
+		b.WriteString("  " + sectionColumn(extra.Key, 12) + " " + state + "\n")
 	}
 	if s.app.message != "" {
 		b.WriteString("\n" + s.app.message + "\n")
 	}
 	return b.String()
+}
+
+func sectionColumn(text string, width int) string {
+	padding := max(width-lipgloss.Width(text), 0)
+	return text + strings.Repeat(" ", padding)
 }
 
 func sectionIssueCounts(issues []validation.Issue) map[string]int {

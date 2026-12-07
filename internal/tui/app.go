@@ -86,9 +86,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		a.width, a.height = msg.Width, msg.Height
 		for _, s := range a.stack {
-			if ws, ok := s.(sizeAware); ok {
-				ws.Resize(msg.Width, msg.Height)
-			}
+			// huh 表单监听 WindowSizeMsg 来限高和计算宽度；其他屏幕按需处理。
+			_, _ = s.Update(msg)
 		}
 	case validationDoneMsg:
 		if msg.err != nil {
@@ -205,7 +204,7 @@ func (a *App) View() tea.View {
 	if a.message != "" {
 		footer = a.message
 	}
-	content := titleStyle.Render("XrayForge") + "\n" + strings.Repeat("─", max(a.width-2, 20)) + "\n" + body
+	content := titleStyle.Render("XrayForge "+app.Version) + "\n" + strings.Repeat("─", max(a.width-2, 20)) + "\n" + body
 	if a.height > 0 {
 		lines := strings.Count(content, "\n") + 1
 		if lines < a.height-2 {
@@ -299,7 +298,24 @@ func (a *App) openInbound(index int) {
 	a.push(newInboundForm(a, index))
 }
 
-type sizeAware interface{ Resize(width, height int) }
+func (a *App) listLimit() int {
+	if a.height <= 0 {
+		return 20
+	}
+	return max(a.height-8, 3)
+}
+
+func listWindow(cursor, total, limit int) (int, int) {
+	if total <= 0 {
+		return 0, 0
+	}
+	if limit <= 0 || total <= limit {
+		return 0, total
+	}
+	start := max(0, cursor-limit+1)
+	start = min(start, total-limit)
+	return start, start + limit
+}
 
 type validationDoneMsg struct {
 	issues []validation.Issue
