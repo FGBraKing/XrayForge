@@ -8,7 +8,14 @@ import (
 	"testing"
 )
 
-// TestVersionMatchesChangelog 防止发版时漏改 Version；--version 直接输出该常量。
+// TestVersionEmbedded 防止 version.txt 缺失或内容非法导致 --version 输出空值。
+func TestVersionEmbedded(t *testing.T) {
+	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(Version) {
+		t.Fatalf("version.txt 中的版本号非法: %q", Version)
+	}
+}
+
+// TestVersionMatchesChangelog 防止发版时漏改 version.txt；--version 输出 go:embed 读入的版本。
 func TestVersionMatchesChangelog(t *testing.T) {
 	_, thisFile, _, ok := runtime.Caller(0)
 	if !ok {

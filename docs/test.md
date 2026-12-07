@@ -94,7 +94,7 @@ go test -race ./...
 
 按顺序执行，每步以当次实测输出为准，不得凭记忆写结论：
 
-1. 改 `internal/app/views.go` 的 `Version`；`TestVersionMatchesChangelog` 负责守护它与 CHANGELOG 顶部版本一致。
+1. 改 `internal/app/version.txt`（`Version` 由 `go:embed` 读入，是程序的单一来源；CHANGELOG 顶部版本只作人读记录）；`TestVersionMatchesChangelog` 在仓库内守护两者一致。
 2. 同步 CHANGELOG 与 [roadmap.md](./roadmap.md) §2 的版本与发布状态：把**随本次发布**的用户可见变化写入版本节；**未随发布点 tag 发布**的内容保留在「未发布」小节，并注明「已合入 main、未包含在 tag 中」，待下一版本发布；写明已合回 / 已打 tag / 推送状态（未获授权前写「待授权，未推送」，不得写「已发布」），并把发布状态写成带复核日期的快照，不写成无日期的现在时断言。
 3. 门禁全绿：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff` 无差异、`golangci-lint run`、真实 Xray 下 `go test -race ./...`。
 4. `git merge --no-ff dev` 合回 `main`（主线上留合并提交）。
