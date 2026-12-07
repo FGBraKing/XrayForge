@@ -20,7 +20,7 @@
 
 > 状态约定：只允许「未开始 / 进行中 / 已完成（逐条附退出条件证据）/ 阻塞」，禁止「主体完成」这类模糊表述（见 [workflow.md](./development/workflow.md) §10）。
 > 2026-12-07 定版 0.1.0 结论：M0 ~ M7 全部完成。M6 的七项走查见 [test.md](./test.md) §7.3；M7 的 P1 逐项核对与顺延见 OQ-21（已关闭）。证据命令与门槛见 [test.md](./test.md) §9。同日发布 0.1.1 补丁：修复回收站崩溃、表单按键吞字符、新增空用户、恢复部分失败与向导残留，并补齐格式门禁；用户可见变化见 [CHANGELOG.md](../CHANGELOG.md)。
-> 0.1.1 发布状态（2026-12-07）：版本号为 `0.1.1`，已合回本地 `main`（`--no-ff`，`61d2f67`）并打 tag `v0.1.1`，三者一致；**尚未推送**，`origin/main` 与远端 tag 仍停在 `0.1.0`，推送需业主授权。`dev` 上另有一项凭据显隐焦点修复已实现但未发布，登记在 CHANGELOG「未发布」小节。评审证据见 [reviews/2026-12-07-0.1.1-closure-review.md](./reviews/2026-12-07-0.1.1-closure-review.md)。
+> 0.1.1 发布状态（2026-12-07）：版本号为 `0.1.1`，tag `v0.1.1` 指向 `61d2f67`；已合回 `main`（`--no-ff`，合并提交 `cce1128`）。`main` 与 tag **均已推送**：`git ls-remote --heads --tags origin` 复核 `origin/main` = `cce1128`、远端 tag 含 `v0.1.1` = `61d2f67`，与 `--version` 输出 `xrayforge 0.1.1` 三方一致。`dev` 上另有一项凭据显隐焦点修复已实现但未发布，登记在 CHANGELOG「未发布」小节。评审证据见 [reviews/2026-12-07-0.1.1-closure-review.md](./reviews/2026-12-07-0.1.1-closure-review.md)。
 
 - **M0、M0.5：已完成**（2026-12-07）。工程骨架、JSONC 有序值树、声明表编解码、四级校验、xray 子进程、最小存储、会话与切片 TUI 均已落地；96 个 Xray 可解析的官方 `.jsonc` 样本经 `parse → decode → encode → parse` 值树等价（另 2 个上游尾逗号样本被 Xray 同样拒绝，不计入），真实 xray 26.11.9 原生校验与伪终端交互通过。
 - **M1：已完成**。P0 协议与段顶层声明、通用类型/枚举/标签/凭据清单已核实；嵌套子结构的剩余核实项在 config-spec §3 登记。
