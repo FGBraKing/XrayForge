@@ -8,6 +8,15 @@
 
 ## 未发布
 
+### 收尾与 P1 余项（B15）
+
+- 新增配置向导：入站/出站列表按 `w` 按使用场景引导生成条目，产物与手工编辑等价且可直接继续编辑；覆盖 SOCKS/HTTP/VLESS/dokodemo-door 与 freedom/VLESS/SOCKS/blackhole。
+- 回收站支持单份恢复：按 `t` 打开回收站、Enter 确认恢复；原配置 ID 不变，若 ID 已被占用则拒绝覆盖；非法 key 被严格拒绝，避免路径穿越。
+- 真实终端七项走查记录见 `test.md` §7.3：导航、缩放、单色（`TERM=dumb`）、中文对齐、真实 Xray 校验（无临时文件/残留进程）逐帧通过；三选一退出与注释保留按实标注为自动化覆盖。
+- 按键事实来源 `keys.go` 补登 `t`/`T`/`w`，帮助面板与底部提示同步。
+- 退出条件中两项未做且需业主裁决：`vnext`/`servers` 旧形态结构化编辑（需展开域模型，建议独立批次）、V-5 字段级版本规则（与已批准的版本兼容策略冲突）。详见 OQ-21。
+- 验证：`go build ./...`、`go vet ./...`、真实 Xray 26.11.9 下 `go test -race ./...` 全绿；98 个官方样本逐字节一致；`app` 77.6%、`tui` 57.9%、`storage` 73.5%。`domain` 58.6% 低于 70% 门槛，是 B14 前既有基线，非本批引入。`golangci-lint` 未执行（本机未安装）。
+
 ### 校验与存储退出条件补齐（B14）
 
 - M3 退出条件补齐：`field.type_mismatch`、`structure.type_mismatch`、`structure.inbound_port_required` 三个错误码补上正反例测试；错误码目录 `design/validation.md` §3 增加实现状态说明，三个「未实现 / 不会触发」项标注后续出处。

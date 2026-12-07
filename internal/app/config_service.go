@@ -209,6 +209,34 @@ func (s *ConfigService) MoveToTrash(id string) error {
 	return s.store.MoveToTrash(id)
 }
 
+// ListTrash 返回回收站列表视图；存储未配置时返回空列表。
+func (s *ConfigService) ListTrash() ([]TrashItem, error) {
+	if s.store == nil {
+		return nil, nil
+	}
+	items, err := s.store.ListTrash()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]TrashItem, 0, len(items))
+	for _, item := range items {
+		out = append(out, TrashItem{Key: item.Key, ID: item.ID, Name: item.Name, DeletedAt: item.DeletedAt})
+	}
+	return out, nil
+}
+
+// RestoreFromTrash 恢复单份配置，返回恢复后的原 id。
+func (s *ConfigService) RestoreFromTrash(key string) (string, error) {
+	if s.store == nil {
+		return "", storage.ErrTrashNotFound
+	}
+	id, err := s.store.RestoreFromTrash(key)
+	if err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
 func (s *ConfigService) EmptyTrash() error {
 	if s.store == nil {
 		return nil

@@ -119,6 +119,77 @@ func TestMoveToTrashMovesBothAndPurgeGroups(t *testing.T) {
 	}
 }
 
+func TestListAndRestoreFromTrash(t *testing.T) {
+	store, _ := newTestStore(t)
+	id, _, err := store.Create("restore-me", []byte(`{"tag":"kept"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MoveToTrash(id); err != nil {
+		t.Fatal(err)
+	}
+	items, err := store.ListTrash()
+	if err != nil || len(items) != 1 {
+		t.Fatalf("ListTrash = %+v, %v", items, err)
+	}
+	if items[0].Key[:12] != id || items[0].ID != id || items[0].Name != "restore-me" {
+		t.Fatalf("回收站条目 = %+v", items[0])
+	}
+	if !validTrashKey(items[0].Key) {
+		t.Fatalf("key 格式非法: %q", items[0].Key)
+	}
+	restoredID, err := store.RestoreFromTrash(items[0].Key)
+	if err != nil || restoredID != id {
+		t.Fatalf("RestoreFromTrash = %q, %v", restoredID, err)
+	}
+	data, err := store.Load(id)
+	if err != nil || string(data) != `{"tag":"kept"}` {
+		t.Fatalf("恢复后内容 = %q, %v", data, err)
+	}
+	meta, err := store.ReadMeta(id)
+	if err != nil || meta.Name != "restore-me" {
+		t.Fatalf("恢复后元数据 = %+v, %v", meta, err)
+	}
+	if left, _ := store.ListTrash(); len(left) != 0 {
+		t.Fatalf("恢复后回收站应为空: %+v", left)
+	}
+}
+
+func TestRestoreFromTrashRejectsOccupiedIDAndBadKey(t *testing.T) {
+	store, _ := newTestStore(t)
+	id, _, err := store.Create("original", []byte(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MoveToTrash(id); err != nil {
+		t.Fatal(err)
+	}
+	items, _ := store.ListTrash()
+	key := items[0].Key
+	// 同 id 被新建占用时拒绝覆盖，回收站内容仍在。
+	if _, _, err := store.Create("occupied", []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	// 用存储层直接写入占用原 id（模拟极端冲突）。
+	if err := store.Save(id, []byte(`{"new":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RestoreFromTrash(key); !errors.Is(err, ErrIDAlreadyInUse) {
+		t.Fatalf("占用时应拒绝: %v", err)
+	}
+	if _, err := store.Load(id); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"", "../etc/passwd", "bad-key-20260101", id + "/../x", id + "-..-x"} {
+		if _, err := store.RestoreFromTrash(bad); !errors.Is(err, ErrTrashNotFound) {
+			t.Errorf("非法 key %q 应拒绝: %v", bad, err)
+		}
+	}
+	if _, err := store.RestoreFromTrash(id + "-20990101-000000000"); err == nil {
+		t.Error("不存在的回收站条目应拒绝")
+	}
+}
+
 func TestPurgeTrashKeepsLatestNEntries(t *testing.T) {
 	store, _ := newTestStore(t)
 	base := fixedClock()

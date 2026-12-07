@@ -33,7 +33,7 @@ func (s *itemListScreen) Kind() screenKind {
 }
 
 func (s *itemListScreen) Footer() string {
-	return "Enter 编辑  n 添加  d 删除  J/K 排序  u 还原  Esc 返回"
+	return "Enter 编辑  n 添加  w 向导  d 删除  J/K 排序  u 还原  Esc 返回"
 }
 
 func (s *itemListScreen) count() int {
@@ -167,6 +167,8 @@ func (s *itemListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		}
 	case "n":
 		s.add()
+	case "w":
+		s.app.push(newWizardScreen(s.app, s.kind))
 	case "d":
 		if s.cursor < s.count() {
 			s.confirm = true

@@ -19,7 +19,7 @@
 ## 2. 当前状态
 
 > 状态约定：只允许「未开始 / 进行中 / 已完成（逐条附退出条件证据）/ 阻塞」，禁止「主体完成」这类模糊表述（见 [workflow.md](./development/workflow.md) §10）。
-> 2026-12-07 只读复核结论：M0 / M0.5 / M1 / M2 / M3 / M4 / M5 达成（M3 / M5 于 B14 补齐退出条件）；M6 / M7 进行中。证据命令与门槛见 [test.md](./test.md) §9。
+> 2026-12-07 B15 结论：M0 / M0.5 / M1 / M2 / M3 / M4 / M5 达成；M6 已完成（七项走查记录见 [test.md](./test.md) §7.3）；M7 阻塞于两项需业主裁决/分批的 P1（OQ-21②④）。证据命令与门槛见 [test.md](./test.md) §9。
 
 - **M0、M0.5：已完成**（2026-12-07）。工程骨架、JSONC 有序值树、声明表编解码、四级校验、xray 子进程、最小存储、会话与切片 TUI 均已落地；96 个 Xray 可解析的官方 `.jsonc` 样本经 `parse → decode → encode → parse` 值树等价（另 2 个上游尾逗号样本被 Xray 同样拒绝，不计入），真实 xray 26.11.9 原生校验与伪终端交互通过。
 - **M1：已完成**。P0 协议与段顶层声明、通用类型/枚举/标签/凭据清单已核实；嵌套子结构的剩余核实项在 config-spec §3 登记。
@@ -27,8 +27,8 @@
 - **M3：已完成**（2026-12-07，B14）。声明驱动的 required/enum/range/pattern/condition 覆盖已建声明表，routing target/balancer/selector/fallback、端口冲突、内部 handler/DNS 标签引用均有正反例；枚举按 Xray 实际语义区分 error 与静默回退 warning。退出条件证据：每个错误码有正反例测试（`TestStructuralTypeMismatchHasBothExamples`、`TestFieldTypeMismatchHasBothExamples`、`TestInboundPortRequiredHasBothExamples` 及 `engine_test.go` / `rules_test.go` / `native_test.go` 其余用例），`field.type_mismatch` 零测试缺口已消除；未核实字段不产生规则的测试 `TestUnverifiedFieldProducesNoRules` 通过；版本降级测试 `TestDowngradeOnlyFieldAndSemantic` / `TestDowngradeAppliesToSemanticErrors` 通过；错误码目录与实现已在 `design/validation.md` §3 对齐。未展开的嵌套结构继续由 Raw 与原生校验兜底，剩余引用/DNS 组合问题见 OQ-19/OQ-20（不阻塞本里程碑）。
 - **M4：已完成**。Runner 覆盖成功/拒绝/超时/未知退出/不可用分支，环境缺失由 validation 统一分类，原生输出可提取常见数组路径并继续脱敏；真实 Xray 26.11.9 的成功、routing 拒绝、证书缺失回归通过，OQ-9 已关闭。版本探测已接入启动装配。
 - **M5：已完成**（2026-12-07，B14）。配置/元数据、复制/重命名/回收站、按份保留策略、设置损坏恢复、导出确认与单份 `.bak` 均有测试；ConfigService 接通来源、最近校验计数与设置到 Runner 的应用，启动时读取 `settings.json` 并清理回收站。退出条件证据：[design/storage.md](./design/storage.md) §7 全部测试通过，其中原子写失败注入由 `TestWriteAtomicRenameFailureLeavesTargetIntact` / `TestWriteAtomicMkdirFailureLeavesNoTemp` 覆盖（原文件不变、无临时文件残留，spec CM-9）；`internal/app` 覆盖率由 13.3% 升至 78.7%（`go test -cover ./internal/app`，门槛 50%）。
-- **M6：进行中**。配置库、总览、入站/出站表单与排序还原、路由顺序、设置、导入摘要与导出确认均已接入；问题可跳转入站/出站/routing/DNS/log/policy/api/stats/sniffing/streamSettings；面包屑、帮助同源、未知字段只读查看器、默认值灰字、总览未核实计数、预览搜索与滚动、`r` 重新校验及 [design/tui.md](./design/tui.md) §8 的七类界面测试均已补齐（B13）。**未达成**：[test.md](./test.md) §7 手工清单 7 项未逐项走查；字段级精确聚焦仍以路径匹配替代，见 OQ-21③⑤。
-- **M7：进行中**。路由规则覆盖 `RawFieldRule` 全部键并支持完整 JSON；balancer、DNS server、policy levels/system、sniffing、stats 空对象与 stream 标量/Raw 均可编辑；脚本字段使用多行文本；配置复制要求命名，列表区分「未校验」，切换配置取消会清除 pending，PATH 二进制仅作为设置建议；Ctrl+S 在 JSON/设置页不再误触发整配置保存。P0 协议表单的 `users`/`clients`/`accounts` 条目列表控件已在 B12 补齐并通过真实 Xray 原生校验；`vnext`/`servers` 旧形态仍以完整 settings JSON 编辑。**未达成**：CB-19 协议向导、V-5 字段级 `since`/`until`、回收站单份恢复未做；真实终端单色/中文/逐帧缩放走查未完成；0.1.0 版本号与合回 main 需业主授权。剩余项见 OQ-21。
+- **M6：已完成**（2026-12-07，B15）。配置库、总览、入站/出站表单与排序还原、路由顺序、设置、导入摘要与导出确认均已接入；问题可跳转入站/出站/routing/DNS/log/policy/api/stats/sniffing/streamSettings；面包屑、帮助同源、未知字段只读查看器、默认值灰字、总览未核实计数、预览搜索与滚动、`r` 重新校验及 [design/tui.md](./design/tui.md) §8 的七类界面测试均已补齐（B13）。退出条件证据：[test.md](./test.md) §7 手工清单七项逐项走查并记录于 §7.3（键盘导航、缩放、单色、中文对齐、真实 Xray 校验与临时目录/进程检查逐帧通过；三选一退出由自动化覆盖、注释保留由往返测试覆盖，已如实标注）。字段级精确聚焦仍以路径匹配替代（OQ-21③，huh v2 无公开 API，不阻塞里程碑）。
+- **M7：阻塞**（2026-12-07，B15 后）。路由规则覆盖 `RawFieldRule` 全部键并支持完整 JSON；balancer、DNS server、policy levels/system、sniffing、stats 空对象与 stream 标量/Raw 均可编辑；脚本字段使用多行文本；配置复制要求命名，列表区分「未校验」，切换配置取消会清除 pending，PATH 二进制仅作为设置建议；Ctrl+S 在 JSON/设置页不再误触发整配置保存。P0 协议表单的 `users`/`clients`/`accounts` 条目列表控件已在 B12 补齐并通过真实 Xray 原生校验。B15 补齐：CB-19 协议向导（入站/出站按场景生成、产物可继续编辑）、回收站单份恢复（storage/app/TUI 三层，原 id 不变、占用拒绝覆盖）、真实终端七项走查（见 test.md §7.3）。退出条件中仍未达成两项，均需业主裁决：① `vnext`/`servers` 旧形态的结构化编辑（Xray 26.11.9 实测仍接受，但需展开域模型，风险高，建议独立批次）；② V-5 字段级 `since`/`until`（与已批准的 `version-compatibility.md` §4「首版留空、不触发」冲突，需决定是否提 ADR）。0.1.0 tag、合回 main 与 push 需业主授权。剩余项见 OQ-21。
 - **验收环境**：`go build ./...`、`go vet ./...`、`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 通过（9 个包）；`golangci-lint` 本机未安装，提交前 lint 检查暂无法执行。技术栈见 [ADR-0001](./adr/0001-go-bubbletea-stack.md)。
 
 ## 3. 前置条件

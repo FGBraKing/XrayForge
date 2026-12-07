@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
@@ -139,6 +140,7 @@ const (
 	confirmDeleteConfig confirmKind = iota
 	confirmDeleteItem
 	confirmEmptyTrash
+	confirmRestoreTrash
 )
 
 type confirmScreen struct {
@@ -151,6 +153,10 @@ type confirmScreen struct {
 
 func (a *App) pushConfirm(kind confirmKind, id, name string) {
 	a.push(&confirmScreen{app: a, kind: kind, id: id, name: name})
+}
+
+func (a *App) pushConfirmWith(kind confirmKind, id, name string, action func() error) {
+	a.push(&confirmScreen{app: a, kind: kind, id: id, name: name, action: action})
 }
 
 func (s *confirmScreen) Kind() screenKind { return screenConfirm }
@@ -177,8 +183,14 @@ func (s *confirmScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			s.app.message = err.Error()
 		}
 		s.app.pop()
-		if list, ok := s.app.stack[len(s.app.stack)-1].(*configListScreen); ok {
-			list.reload()
+		if len(s.app.stack) > 0 {
+			top := s.app.stack[len(s.app.stack)-1]
+			switch screen := top.(type) {
+			case *configListScreen:
+				screen.reload()
+			case *trashScreen:
+				screen.reload()
+			}
 		}
 	}
 	return s, nil
@@ -188,5 +200,88 @@ func (s *confirmScreen) View(width int) string {
 	if s.kind == confirmEmptyTrash {
 		return warnStyle.Render("确认清空回收站？") + "\n\n其中的配置与元数据将被永久删除，无法在应用内恢复。"
 	}
+	if s.kind == confirmRestoreTrash {
+		return warnStyle.Render("确认恢复「"+s.name+"」？") + "\n\n恢复后将使用原配置 ID；若该 ID 已被占用则不会覆盖。"
+	}
 	return warnStyle.Render("确认："+s.name+"？") + "\n\n该操作会移入回收站，可在存储目录中恢复。"
+}
+
+type trashScreen struct {
+	app    *App
+	items  []app.TrashItem
+	cursor int
+	msg    string
+}
+
+func newTrashScreen(a *App) *trashScreen {
+	s := &trashScreen{app: a}
+	s.reload()
+	return s
+}
+
+func (s *trashScreen) reload() {
+	items, err := s.app.configs.ListTrash()
+	if err != nil {
+		s.msg = err.Error()
+		return
+	}
+	s.items = items
+	if s.cursor >= len(s.items) {
+		s.cursor = max(0, len(s.items)-1)
+	}
+}
+
+func (s *trashScreen) Kind() screenKind { return screenTrash }
+func (s *trashScreen) Footer() string   { return "Enter 恢复  Esc 返回  T 清空回收站" }
+
+func (s *trashScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
+	key, ok := msg.(tea.KeyPressMsg)
+	if !ok {
+		return s, nil
+	}
+	switch key.String() {
+	case keyUp, "k":
+		if s.cursor > 0 {
+			s.cursor--
+		}
+	case keyDown, "j":
+		if s.cursor < len(s.items)-1 {
+			s.cursor++
+		}
+	case keyEnter:
+		if len(s.items) == 0 {
+			return s, nil
+		}
+		item := s.items[s.cursor]
+		s.app.pushConfirmWith(confirmRestoreTrash, item.Key, item.Name, func() error {
+			_, err := s.app.configs.RestoreFromTrash(item.Key)
+			return err
+		})
+	case "T":
+		s.app.pushConfirm(confirmEmptyTrash, "", "")
+	case keyBack:
+		s.app.pop()
+	}
+	return s, nil
+}
+
+func (s *trashScreen) View(width int) string {
+	var b strings.Builder
+	b.WriteString(titleStyle.Render("回收站") + "\n\n")
+	if len(s.items) == 0 {
+		b.WriteString("（回收站为空）\n")
+	}
+	start, end := listWindow(s.cursor, len(s.items), s.app.listLimit())
+	for i := start; i < end; i++ {
+		item := s.items[i]
+		marker := "  "
+		if i == s.cursor {
+			marker = "› "
+		}
+		fmt.Fprintf(&b, "%s%s  %s\n", marker, item.Name, hintStyle.Render(item.DeletedAt.Format(time.DateTime)))
+	}
+	if s.msg != "" {
+		b.WriteString("\n" + warnStyle.Render(s.msg) + "\n")
+	}
+	return b.String()
 }

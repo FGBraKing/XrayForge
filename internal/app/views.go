@@ -42,6 +42,14 @@ type ExportResult struct {
 	BackedUp  bool
 }
 
+// TrashItem 是回收站列表视图，避免表现层依赖 storage。
+type TrashItem struct {
+	Key       string
+	ID        string
+	Name      string
+	DeletedAt time.Time
+}
+
 // ConfigServiceView 是 TUI 所需的配置管理能力。
 type ConfigServiceView interface {
 	ListSummaries() ([]ConfigSummary, error)
@@ -53,6 +61,8 @@ type ConfigServiceView interface {
 	Rename(id, name string) error
 	Copy(id, name string) (string, error)
 	MoveToTrash(id string) error
+	ListTrash() ([]TrashItem, error)
+	RestoreFromTrash(key string) (string, error)
 	EmptyTrash() error
 	ExportView(*Session, string, bool) (ExportResult, error)
 	RecordValidation(id string, issues []validation.Issue) error

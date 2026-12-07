@@ -20,6 +20,8 @@ type fakeConfigView struct {
 	exported  bool
 	confirm   bool
 	validated int
+	trash     []app.TrashItem
+	restored  string
 }
 
 func (f *fakeConfigView) ListSummaries() ([]ConfigSummary, error) { return f.items, nil }
@@ -41,7 +43,14 @@ func (f *fakeConfigView) Copy(_, name string) (string, error) {
 	return "copy", nil
 }
 func (f *fakeConfigView) MoveToTrash(id string) error { f.deleted = id; return nil }
-func (f *fakeConfigView) EmptyTrash() error           { f.emptied = true; return nil }
+func (f *fakeConfigView) ListTrash() ([]app.TrashItem, error) {
+	return f.trash, nil
+}
+func (f *fakeConfigView) RestoreFromTrash(key string) (string, error) {
+	f.restored = key
+	return "", nil
+}
+func (f *fakeConfigView) EmptyTrash() error { f.emptied = true; return nil }
 func (f *fakeConfigView) RecordValidation(string, []validation.Issue) error {
 	f.validated++
 	return nil
@@ -233,6 +242,39 @@ func TestIssueJumpToOutboundAndRouting(t *testing.T) {
 	a.NavigateToIssue("$.routing.rules[0].outboundTag")
 	if a.stack[len(a.stack)-1].Kind() != screenRouting {
 		t.Fatal("routing issue 未进入路由页")
+	}
+}
+
+func TestTrashScreenListsAndRestores(t *testing.T) {
+	a := NewEmptyApp()
+	fake := &fakeConfigView{
+		trash: []app.TrashItem{{Key: "aaaaaaaaaaaa-20261207-100000000", ID: "aaaaaaaaaaaa", Name: "老配置"}},
+	}
+	a.SetConfigService(fake)
+	list := a.stack[0].(*configListScreen)
+	list.reload()
+	pressKey(a, "t")
+	trash, ok := a.stack[len(a.stack)-1].(*trashScreen)
+	if !ok {
+		t.Fatalf("按 t 未进入回收站: %T", a.stack[len(a.stack)-1])
+	}
+	if !containsText(trash.View(120), "老配置") {
+		t.Fatalf("回收站未显示条目: %s", trash.View(120))
+	}
+	pressKey(a, "enter")
+	confirm, ok := a.stack[len(a.stack)-1].(*confirmScreen)
+	if !ok || confirm.kind != confirmRestoreTrash {
+		t.Fatalf("恢复未弹确认: %T %+v", a.stack[len(a.stack)-1], confirm)
+	}
+	if !containsText(confirm.View(120), "恢复") {
+		t.Fatalf("确认文案错误: %s", confirm.View(120))
+	}
+	pressKey(a, "y")
+	if fake.restored != "aaaaaaaaaaaa-20261207-100000000" {
+		t.Fatalf("restored=%q", fake.restored)
+	}
+	if _, ok := a.stack[len(a.stack)-1].(*trashScreen); !ok {
+		t.Fatal("恢复后应回到回收站列表")
 	}
 }
 

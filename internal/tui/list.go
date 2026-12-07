@@ -25,7 +25,7 @@ func newConfigListScreen(a *App) *configListScreen {
 
 func (s *configListScreen) Kind() screenKind { return screenConfigList }
 func (s *configListScreen) Footer() string {
-	return "Enter 打开  n 新建  i 导入  r 重命名  c 复制  d 删除  T 清空回收站  , 设置  ? 帮助  Ctrl+Q 退出"
+	return "Enter 打开  n 新建  i 导入  r 重命名  c 复制  d 删除  t 回收站  T 清空回收站  , 设置  ? 帮助  Ctrl+Q 退出"
 }
 
 func (s *configListScreen) reload() {
@@ -84,6 +84,10 @@ func (s *configListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	case "d":
 		if len(s.items) > 0 {
 			s.app.pushConfirm(confirmDeleteConfig, s.items[s.cursor].ID, s.items[s.cursor].Name)
+		}
+	case "t":
+		if s.app.configs != nil {
+			s.app.push(newTrashScreen(s.app))
 		}
 	case "T":
 		if s.app.configs != nil {

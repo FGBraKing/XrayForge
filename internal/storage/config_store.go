@@ -15,8 +15,10 @@ import (
 )
 
 var (
-	ErrNotFound  = errors.New("配置不存在")
-	ErrInvalidID = errors.New("无效配置 ID")
+	ErrNotFound       = errors.New("配置不存在")
+	ErrInvalidID      = errors.New("无效配置 ID")
+	ErrTrashNotFound  = errors.New("回收站条目不存在")
+	ErrIDAlreadyInUse = errors.New("配置 ID 已被占用")
 )
 
 const MetaSchema = 1
@@ -46,6 +48,14 @@ type Summary struct {
 	Name     string
 	Meta     Meta
 	Modified time.Time
+}
+
+// TrashItem 是回收站中的一份配置：<id>-<时间戳> 为唯一键，恢复后 id 不变。
+type TrashItem struct {
+	Key      string
+	ID       string
+	Name     string
+	DeletedAt time.Time
 }
 
 // ConfigStore 管理 <id>.json、<id>.meta.json 与 trash/。
@@ -370,6 +380,124 @@ func (s *ConfigStore) PurgeTrash(maxEntries int, maxAge time.Duration) (int, err
 		}
 	}
 	return removed, nil
+}
+
+func validTrashKey(key string) bool {
+	if len(key) < 14 || !validID(key[:12]) || key[12] != '-' {
+		return false
+	}
+	for _, r := range key[13:] {
+		if (r < '0' || r > '9') && r != '-' && r != '.' {
+			return false
+		}
+	}
+	return true
+}
+
+// ListTrash 列出回收站中的配置，按删除时间倒序。
+func (s *ConfigStore) ListTrash() ([]TrashItem, error) {
+	entries, err := os.ReadDir(s.layout.TrashDir())
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	type group struct {
+		key      string
+		id       string
+		modTime  time.Time
+		hasJSON  bool
+		metaPath string
+	}
+	groups := map[string]*group{}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		var g *group
+		switch {
+		case strings.HasSuffix(name, ".meta.json"):
+			base := strings.TrimSuffix(name, ".meta.json")
+			g = groups[base]
+			if g == nil {
+				g = &group{key: base}
+				groups[base] = g
+			}
+			g.metaPath = filepath.Join(s.layout.TrashDir(), name)
+		case strings.HasSuffix(name, ".json"):
+			base := strings.TrimSuffix(name, ".json")
+			g = groups[base]
+			if g == nil {
+				g = &group{key: base}
+				groups[base] = g
+			}
+			g.hasJSON = true
+		default:
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		if info.ModTime().After(g.modTime) {
+			g.modTime = info.ModTime()
+		}
+	}
+	var out []TrashItem
+	for _, g := range groups {
+		if !g.hasJSON || !validID(g.key[:12]) {
+			continue
+		}
+		id := g.key[:12]
+		name := id
+		if g.metaPath != "" {
+			if data, err := os.ReadFile(g.metaPath); err == nil {
+				var meta Meta
+				if json.Unmarshal(data, &meta) == nil && meta.Name != "" {
+					name = meta.Name
+				}
+			}
+		}
+		out = append(out, TrashItem{Key: g.key, ID: id, Name: name, DeletedAt: g.modTime})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].DeletedAt.After(out[j].DeletedAt) })
+	return out, nil
+}
+
+// RestoreFromTrash 恢复单份配置：原 id 保持不变；若该 id 已被占用则拒绝，避免覆盖。
+func (s *ConfigStore) RestoreFromTrash(key string) (string, error) {
+	// key 来自界面传入的文件名，必须严格约束为 <12位id>-<时间戳[-序号]>，防止路径穿越。
+	if !validTrashKey(key) {
+		return "", ErrTrashNotFound
+	}
+	id := key[:12]
+	if _, err := os.Stat(s.layout.ConfigPath(id)); err == nil {
+		return "", ErrIDAlreadyInUse
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	if err := s.layout.Ensure(); err != nil {
+		return "", err
+	}
+	pairs := []struct{ suffix, dest string }{
+		{".json", s.layout.ConfigPath(id)},
+		{".meta.json", s.layout.MetaPath(id)},
+	}
+	for _, pair := range pairs {
+		source := filepath.Join(s.layout.TrashDir(), key+pair.suffix)
+		if _, err := os.Stat(source); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err := os.Rename(source, pair.dest); err != nil {
+			return "", fmt.Errorf("恢复回收站配置: %w", err)
+		}
+	}
+	if _, err := s.Load(id); err != nil {
+		return "", ErrTrashNotFound
+	}
+	return id, nil
 }
 
 func (s *ConfigStore) EmptyTrash() error {

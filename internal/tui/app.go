@@ -36,6 +36,7 @@ const (
 	screenExport
 	screenJSONEdit
 	screenSniffing
+	screenTrash
 )
 
 // App 是根模型，持有屏幕栈并统一拦截全局按键。
@@ -92,6 +93,8 @@ func screenLabel(kind screenKind) string {
 		return "导出"
 	case screenJSONEdit:
 		return "JSON 编辑"
+	case screenTrash:
+		return "回收站"
 	case screenSegment:
 		return "段"
 	case screenForm:
