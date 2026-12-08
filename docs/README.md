@@ -22,6 +22,7 @@
 | [version-compatibility.md](version-compatibility.md) | 版本兼容策略 |
 | [roadmap.md](roadmap.md) | 路线图与里程碑 |
 | [oq.md](oq.md) | 开放问题登记 |
+| [debt.md](debt.md) | 技术债务与已知限制登记 |
 | [test.md](test.md) | 测试规范 |
 | [AGENTS.md](../AGENTS.md) | Agent 约定索引（仓库根） |
 | [CHANGELOG.md](../CHANGELOG.md) | 变更记录（仓库根） |
@@ -30,7 +31,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| [adr/](adr/) | 重大决策的完整论证（ADR-0001 ~ ADR-0007） |
+| [adr/](adr/) | 重大决策的完整论证（ADR-0001 ~ ADR-0008） |
 | [design/](design/) | 各层详细设计：领域模型、序列化、校验、Xray 集成、存储、TUI、配置规范 |
 | [development/](development/) | 开发规范：工作方式、架构规则、配置规则、TUI 规则、Go 规范、Git 规范、文档规则 |
 | [legacy/](legacy/) | 原始需求，只读，不修改 |
@@ -51,3 +52,4 @@
 | 草稿与还原怎么设计 | [design/tui.md](design/tui.md) §3 |
 | 提交前要跑什么 | [test.md](test.md) §6 |
 | 现在卡在哪些问题上 | [oq.md](oq.md) |
+| 有哪些已知限制和欠账 | [debt.md](debt.md) |

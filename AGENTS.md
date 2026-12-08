@@ -24,6 +24,7 @@ XrayForge 的 Agent 开发约定已迁移到 `docs/development/`，本文件只�
 | 架构设计 | [docs/architecture.md](./docs/architecture.md) |
 | 路线图与里程碑 | [docs/roadmap.md](./docs/roadmap.md) |
 | 开放问题 | [docs/oq.md](./docs/oq.md) |
+| 技术债务与已知限制 | [docs/debt.md](./docs/debt.md) |
 | Xray-core 事实出处 | [docs/reference.md](./docs/reference.md) |
 | 变更记录 | [CHANGELOG.md](./CHANGELOG.md) |
 

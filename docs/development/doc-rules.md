@@ -13,6 +13,7 @@
 | 测试规范 | [test.md](../test.md) |
 | 开发规范（约束与禁令） | [development/](./README.md) |
 | 开放问题 | [oq.md](../oq.md) |
+| 技术债务与已知限制 | [debt.md](../debt.md) |
 | Xray-core 已核实事实与出处 | [reference.md](../reference.md) |
 | 版本兼容策略 | [version-compatibility.md](../version-compatibility.md) |
 | 字段级规范与待核实清单 | [design/config-spec.md](../design/config-spec.md) |

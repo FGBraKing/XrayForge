@@ -20,7 +20,7 @@
 | TUI | Bubble Tea v2 + Bubbles v2 + Lip Gloss v2；表单用 huh v2 |
 | JSON | 自写 scanner + 有序值树（[ADR-0005](./0005-jsonc-ordered-value-tree.md)），**不用** `encoding/json` 直接解码到结构体 |
 | 数据目录 | 标准库解析（`os.UserConfigDir` / `XDG_DATA_HOME`），不引第三方 |
-| 测试 | `go test` + `go-cmp`；界面测试工具待定（OQ-17） |
+| 测试 | `go test` + `go-cmp`；界面测试直接驱动 `App.Update` / `App.View`（OQ-17，2026-12-07 定） |
 | 依赖版本 | 精确锁定。Charm 生态 2026 年刚完成 v2 迁移，import path 改为 `charm.land/...` |
 
 ## 备选方案

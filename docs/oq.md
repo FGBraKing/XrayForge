@@ -30,7 +30,6 @@
 | OQ-26 | M3「每个错误码有正反例」的口径 | 评估 | 2026-12-08 关闭：**补反例，退出条件不动**。9 个仅触发侧错误码补齐对照式反例（另为 `field.required`/`enum`/`range` 补显式反例），`TestFieldPositiveExamples` 不再给 `reference.unknown_outbound_tag` 开例外。新增 `TestErrorCodeExamplesCovered` / `TestErrorCodeCatalogMatchesImplementation` 目录守护：26 个已实现码各有触发与不触发侧断言，`xray.*` 白名单写明理由。先红后绿已验证：临时把 `semantic.target_conflict` 条件从 `&&` 改为 `||` 后反例测试失败，复位后通过。`validation` 覆盖率 80.6%，`go test -race ./...` 全绿 | [design/validation.md](./design/validation.md) §3 |
 | OQ-19 | 内部 handler 与 DNS 标签引用如何完整建模 | 核实 | 2026-12-08 关闭：已建 `internal/domain/refs.go` 本地引用图（7 类计划来源 + 1 个 `api` 兼容条目），`referenceRules` 改为消费索引，删除 `auxiliaryHandlerTags` 临时收集与无条件 `append(tags, "api")`。新增 `reference.dangling_dns_tag` info（查询照常发出、走默认出站，`+local` 直连）；`TestTagIndexCoversAllSources` / `TestDanglingDNSTagBothExamples` / `TestAPIBuiltinNameHandled` / `TestOfficialSamplesNoFalseReferenceIssues` 通过。既有 `reference.*` 错误码语义与消息未变，OQ-26 反例全绿。样本守护：95/96 零 error 级引用问题，1 个上游模板缺陷（`ReverseProxy__Shadowsocks-2022__client.jsonc` 引用 `proxy` 但无任何 tag 声明）显式登记为例外；样本中无 `dns.servers[].tag`，故 dangling info 为 0。事实与兼容边界见 reference.md §3.6，遗留问题登记 OQ-29 | [design/validation.md](./design/validation.md) §4.4 |
 | OQ-25 | 声明表 `Source` 出处的精度与语义分层 | 核实 | 2026-12-08 关闭：`TestSourceProvenance` + `TestSourceGuardCatchesViolations` 把出处变成构建期约束（无行号、行号偏移、指向非键定义三类均判失败，并有内联自检）。196 条键名出处全部指向含 `json` tag 的行；9 条粗引用补齐行号、7 处行号偏移修正、14 处语义混用拆到新增的 `FieldSpec.ConstraintSource`（18 条约束出处只校验文件与行号有效）；17 个协议分派槽位显式标 `FieldKindDispatch` 并由守护测试跳过，不再隐式无出处。213 字段 = 196 + 17；`go test -race ./...` 全绿，`domain` 覆盖率 59.9% | [design/config-spec.md](./design/config-spec.md) §1、[design/domain-model.md](./design/domain-model.md) §3.1 |
-
 | OQ-11 | 是否需要「显式写 `null`」的表单入口 | 核实 | 2026-12-08 业主裁决后关闭：**不提供入口**。导入保留 `null` 并原样写回（M2 不变式 2 有测试），目前无「必须显式 `null` 才有意义」的字段；将来遇到再重开 | [design/serialization.md](./design/serialization.md) §9、[design/tui.md](./design/tui.md) §4.4 |
 | OQ-12 | 字段级规范待核实清单 | 核实 | 2026-12-08 业主裁决后关闭：**改为按需展开**——只有表单或校验需要某个子结构时才展开并核实，不再追求全部字段核完；剩余子结构继续列在 config-spec §3，本表不复制 | [design/config-spec.md](./design/config-spec.md) §3 |
 | OQ-14 | 诊断日志轮转参数（3 份 × 1 MB）是否合适 | 评估 | 2026-12-08 业主裁决后关闭：**确认 3 份 × 1 MB**。本地诊断日志足够排障，不引第三方轮转库 | [architecture.md](./architecture.md) §7.4 |
@@ -40,13 +39,17 @@
 | OQ-20 | DNS 单栈 queryStrategy 的组合校验是否需要 | 核实 | 2026-12-08 业主裁决后关闭：**不做**。多 server 组合是运行时行为，本地推断易误报，交由原生校验 | [design/validation.md](./design/validation.md) §4.2 |
 | OQ-28 | 后续里程碑是否恢复「进入前写详细计划」 | 决策 | 2026-12-08 业主裁决后关闭：**按类型分档恢复**——新交互、跨模块、改无损契约的工作必须进入前写详细计划与编号化退出条件；纯补齐、修缺陷类可豁免，但在 roadmap 写明范围与退出条件 | [reviews/2026-12-08-m0-m7-acceptance.md](./reviews/2026-12-08-m0-m7-acceptance.md) D-07 |
 | OQ-27 | 文档事实漂移清理（4 处） | 核实 | 2026-12-08 业主裁决后关闭：4 处已全修——① architecture.md §1.1 的 OQ-17 表述统一为「已关闭，直接驱动 `Update` / `View`」；② test.md §9.2 的 2026-12-07 快照 `tui` 更正为 58.6%；③ roadmap M2 退出条件、spec N-1、intent S2、serialization 往返行与 test.md 样本表统一为「96 个可解析 + 2 个上游无效」口径（与代码断言 `checked==96 && invalid==2` 一致）；④ architecture.md §1.1 的 `bubbles/v2` 改注为「仅经 huh 间接引入，不直接 import」 | [reviews/2026-12-08-m0-m7-acceptance.md](./reviews/2026-12-08-m0-m7-acceptance.md) D-05、D-06 |
+| OQ-10 | 是否实施 `tools/specgen` | 评估 | 2026-12-09 关闭（确认 2026-12-08 裁决）：**保留但暂不实施**，用途为对齐 Xray-core 新版本时生成字段差异草稿；触发条件：对齐新版本的里程碑立项时。关闭以从开放列表移除「已裁决延期」项 | [ADR-0007](./adr/0007-specgen-dev-tool.md) |
 
 ## 2. 开放
 
+> 2026-12-09 处置方案见 [reviews/2026-12-09-open-issues-disposition-review.md](./reviews/2026-12-09-open-issues-disposition-review.md)；可执行步骤在临时计划目录，本文不展开。
+
 | ID | 问题 | 类型 | 下一步 / 触发条件 | 详细出处 |
 |---|---|---|---|---|
-| OQ-10 | 是否实施 `tools/specgen` | 评估 | 2026-12-08 业主裁决：**保留**，用途改为**版本升级辅助工具**——对齐 Xray-core 新版本时生成字段差异草稿，降低核对成本（开发期生成草稿的收益已在 M1 后消失，故暂不实施）。触发条件：对齐新版本的里程碑立项时 | [ADR-0007](./adr/0007-specgen-dev-tool.md) |
-| OQ-29 | `"api"` 兼容名与 legacy reverse 标签的事实边界 | 核实 | 2026-12-08 M8 核实：本 Xray 快照**没有**内置 `api` handler（`api.tag` 必填且注册为 outbound handler），也**没有** `reverse.bridges/portals` 字段（legacy reverse 已移除，替代为 VLESS Reverse Proxy 的 `account.reverse.tag`）。但官方样本存在引用 `"api"` 却未声明 `api` 段的写法。当前实现把这些作为显式兼容条目保留（`internal/domain/refs.go` 的 `TagAPILegacyCompat`、`TagReverseBridge`、`TagReversePortal`），不宣称是源码核实事实。待业主裁决：是否继续兼容旧样本；是否把 VLESS reverse 的 `account.reverse.tag` 纳入引用图（portal→outbound、bridge→inbound） | [reference.md](./reference.md) §3.6 |
+| OQ-29 | `"api"` 兼容名与 legacy reverse 标签的事实边界 | 核实 | 2026-12-09 业主裁决：**严格对齐源码**——移除 `"api"` 兼容放行（`TagAPILegacyCompat`）；官方样本 `VLESS-gRPC-REALITY/config_client.jsonc` 的 `"api"` 引用随之产生 `reference.unknown_inbound_tag` / `unknown_outbound_tag`，需登记为已知样本例外并调整样本守护计数；legacy `reverse.bridges/portals` 仅保留只读兼容解析，不宣称可核实事实。实施并同步 reference.md §3.6、design/validation.md §4.4，复核 OQ-19 历史结论中的兼容条目表述后关闭 | [reference.md](./reference.md) §3.6 |
+| OQ-30 | 配置库列表在启动与回收站恢复后不刷新 | 实测 | 2026-12-08 真实终端复验发现：① 磁盘已有配置时**不带启动参数**启动，首屏显示「暂无配置；…」与「配置库未连接；可通过启动参数导入」，已有配置不出现（`NewEmptyApp` 在注入 `ConfigService` 前构建列表屏，`SetConfigService` 后未 reload）；② 从回收站恢复后返回配置库，恢复的条目仍不显示（确认框只 reload 了 `trashScreen`，未 reload 下层 `configListScreen`）。临时绕过：新建一次配置再 Esc 返回可重载出全部条目。2026-12-09 业主裁决：**与 OQ-31 合并为一个 TUI 缺陷修复计划**——注入后刷新首屏、恢复后刷新下层列表，补自动化测试后关闭 | [test.md](./test.md) §7.6 |
+| OQ-31 | 帮助面板在 120×40 下截断且不可滚动 | 实测 | 2026-12-08 真实终端复验发现：120×40 下 `?` 帮助在「条目列表」分组后截断，`t`/`T`（回收站）、`w`（向导）等后续按键不可见；`helpScreen.View` 返回全文、无滚动，`j`/PgDn 不生效；200×60 下可完整显示。与 [test.md](./test.md) §7.3「确认含向导与回收站按键」的记录不再一致。2026-12-09 业主裁决：**与 OQ-30 合并**——帮助面板按可用高度裁剪并支持滚动，补 120×40 回归测试后关闭 | [test.md](./test.md) §7.6 |
 
 ## 3. 维护规则
 

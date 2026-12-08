@@ -179,6 +179,40 @@ go test -race ./...
 
 热键选择教训：最初绑定 `Ctrl+M`，真实终端中 `Ctrl+M` 就是回车（ASCII CR），被 huh 表单当成 Enter，无法进入迁移预览；自动化用 `tea.KeyPressMsg{Code:'m', Mod:tea.ModCtrl}` 构造时却能通过，属于模型测试无法替代真实终端的证据。已改为 `Ctrl+K`（不与列表的 `K` 排序冲突），并在键位表/帮助/footer 同步。
 
+### 7.6 2026-12-08 验收评审 §6 未核实项复验记录
+
+对应 [reviews/2026-12-08-m0-m7-acceptance.md](./reviews/2026-12-08-m0-m7-acceptance.md) §6「真实终端走查只能追溯文字、视觉表现未重新走查」。本轮为纯验证，未改产品代码；目的是让 §7.1 七项与 §7.4 两项在变更后可重放。
+
+环境：`go build -o /tmp/xrayforge-walk ./cmd/xrayforge`；`HOME=/tmp/xf-walk-home`（隔离数据目录）；`XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray`；`tmux` 会话 120×40 启动，按需 `resize-window` 到 80×24 / 200×60。
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 键盘导航 | 部分通过 | 配置库 → 总览 → `inbounds` 列表 → `inbounds[0] · vless` 表单，逐层 `Esc` 返回正确；`t` 进回收站、`Enter` 弹「确认恢复」、`Esc` 返回正确。但 120×40 下 `?` 帮助面板在「条目列表」分组处截断，`t`/`T`/`w` 等后段按键不可见且无法滚动，见 OQ-31 |
+| 终端缩放 | 通过 | 120×40 → 80×24 → 200×60 → 120×40 逐帧捕获；标题、条目与底部提示均完整；80×24 面包屑按预期折叠为 `XrayForge 0.1.1 … › 表单`，窄屏未截断关键信息 |
+| 单色配色 | 通过 | `TERM=dumb` 启动，标题、`Xray: 可用 (26.11.9)`、条目与 `›`/`↑↓`/`✗` 标记、底部提示全部以文本可读，信息不依赖颜色 |
+| 中文标签对齐 | 通过 | 120×40 与 80×24 下，入站表单「监听地址」「端口 / 端口区间」「协议」「标签」，条目表单「id/level/email」均与相邻值对齐，无错位 |
+| 未保存退出三选一 | 通过 | 条目表单改脏后 `Ctrl+Q` 出现「保存并继续 / 放弃修改 / 取消」三选一，`←/→` 可切换：取消留在原屏，保存并继续与放弃修改均正常退出会话 |
+| 真实 Xray 校验 | 通过 | 以 `VLESS-TCP/config_client.jsonc` 启动，`Ctrl+V` 输出 Xray 判定 `Failed to start: main: failed to load config files: [.../xrayforge-check-…]` 并附本地 `settings.id` 必填错误；校验后 `ls -d "$TMPDIR"xrayforge-check-*` 无匹配、`pgrep -fl 'xray run -test'` 无输出。注：`/tmp` 下若干 `xrayforge-b10`/`b27`/`audit` 等文件为 12-07 人工走查遗留，非本次产生，也未新增 `xrayforge-check-*` |
+| 注释导入导出 | 通过（替代样本） | 实查 `Shadowsocks-TCP/client.jsonc` **不含注释**（计划指定的样本与其目的不符）；改用同库官方示例 `VLESS-TCP-REALITY (without being stolen)/config_client.jsonc`（含首行注释与 `id` 行尾注释）复制到 `/tmp/walk-comment.jsonc`，导入后 `Ctrl+E` 导出并确认覆盖：`diff` 仅显示缩进规范化与行尾空格差异，两处注释均保留在原位，旧文件存为 `.bak` |
+
+视觉复验（§7.4 两项，在 `users[0]` 条目表单中重放）：
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 凭据显隐焦点 | 通过 | 初始焦点 `id`、值为掩码；`Ctrl+B` 后 `id` 变明文 `b27bfa2f-…`，焦点仍在 `id`；焦点移到 `level` 后再按 `Ctrl+B`，仅 `id` 在明文/掩码间切换，`level` 保持高亮 |
+| 字段切换 | 通过 | `Tab` 依次 `id` → `level` → `email`；`Escape [Z`（Shift+Tab）由 `email` 退回 `level`，高亮与字段一一对应 |
+
+§7.5 迁移记录核对：`git log ae7b503..HEAD -- internal/tui/protocol_form.go internal/tui/keys.go internal/tui/items.go internal/app/legacy_migrate.go` 无输出（走查后无相关代码变更）；`Ctrl+K`、预览标题「旧 → 扁平迁移 · settings」、列表 `u` →「已还原本条目」均与 §7.5 一致。以含 `vnext` 的 VMess 出站冒烟：`j` → `Enter` → `Enter` → `Ctrl+K`，预览显示 `address`/`port` 与「未映射字段已原样保留…alterId」，与 §7.5 一致，故不重走整轮。
+
+本轮发现两个缺陷，已在 [oq.md](./oq.md) 登记，不在本复验计划内修复：
+
+- **OQ-30**：磁盘已有配置时不带启动参数启动，首屏仍显示「暂无配置」与「配置库未连接」；`n` 新建一次后 `Esc` 返回才列出全部条目。从回收站恢复后返回配置库同样不刷新。
+- **OQ-31**：120×40 下帮助面板截断且不可滚动（200×60 下完整）。
+
+已知限制：伪终端走查覆盖文本层与布局，**不覆盖真实字体渲染差异**；`TERM=dumb` 只验证「信息不依赖颜色」，不验证彩色下的对比度。
+
+门禁（当次实跑）：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd`（无输出）通过；`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 9 个包全部 ok（`xray` 3.103s、`tui` 2.904s、`arch` 2.513s）。
+
 ## 8. 文档一致性检查
 
 文档层面的漂移用以下命令抽查（建议接进 CI）：
