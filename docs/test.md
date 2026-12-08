@@ -32,7 +32,7 @@
 
 | 来源 | 作用 |
 |---|---|
-| `reference/Xray-examples` 中全部 **98 个 `.jsonc`** 的副本 | 真实世界配置的往返（含注释） |
+| `reference/Xray-examples` 中全部 **98 个 `.jsonc`** 的副本 | 真实世界配置的往返（含注释）；其中 96 个参与往返，2 个上游无效语法样本用于错误测试 |
 | `reference/Xray-core/infra/conf/*_test.go` 中的配置片段 | 覆盖源码自己测试的边界情况 |
 | 手工构造 | 三态、未知字段、未支持协议、未知协议、已移除段（`transport` / `reverse`）、仅大小写不同的键、深层嵌套、空数组 |
 
@@ -220,7 +220,7 @@ go test -coverpkg=./internal/... -coverprofile=/tmp/xf-cover.out ./internal/... 
 
 > 本节是覆盖率数字与门槛的唯一登记处，其他文档只引用不重述。
 
-提交前下限（单包视角 `go test -cover ./...`）：`app` / `tui` ≥ 50%、`domain` ≥ 55%，其余包 ≥ 70%（分档依据见 OQ-24）。2026-12-07 0.1.1 复核实测：`app` 77.6%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 58.5%、`validation` 80.6%、`xray` 83.0%，各包均达标；2026-12-08 OQ-22 迁移复核实测：`app` 79.2%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 59.7%、`validation` 80.6%、`xray` 83.0%，仍全部达标。跨包 `jsonx/value.go` 的 `isValue` 为纯接口标记方法（无语句可测）；跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
+提交前下限（单包视角 `go test -cover ./...`）：`app` / `tui` ≥ 50%、`domain` ≥ 55%，其余包 ≥ 70%（分档依据见 OQ-24）。2026-12-07 0.1.1 复核实测：`app` 77.6%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 58.6%、`validation` 80.6%、`xray` 83.0%，各包均达标；2026-12-08 OQ-22 迁移复核实测：`app` 79.2%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 59.7%、`validation` 80.6%、`xray` 83.0%，仍全部达标。跨包 `jsonx/value.go` 的 `isValue` 为纯接口标记方法（无语句可测）；跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
 
 ### 9.3 官方样本库完整性
 

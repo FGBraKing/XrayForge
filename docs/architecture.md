@@ -24,8 +24,8 @@
 
 | 类别 | 依赖 |
 |---|---|
-| 运行时 | `charm.land/bubbletea/v2`、`charm.land/bubbles/v2`、`charm.land/lipgloss/v2`、`charm.land/huh/v2`、`github.com/google/go-cmp` |
-| 开发 | `golangci-lint`；界面测试工具待定（OQ-17） |
+| 运行时 | `charm.land/bubbletea/v2`、`charm.land/lipgloss/v2`、`charm.land/huh/v2`、`github.com/google/go-cmp`；`charm.land/bubbles/v2` 仅经 huh 间接引入（`go.mod` 为 indirect），本项目不直接 import |
+| 开发 | `golangci-lint`；界面测试不引入额外工具，直接驱动 `Update` / `View`（OQ-17 已关闭） |
 | 可选（开发期） | `tools/specgen` 独立 module，依赖上游源码（[ADR-0007](./adr/0007-specgen-dev-tool.md)） |
 
 Charm 生态在 2026 年刚完成 v2 迁移，import path 改为 `charm.land/...`、`View()` 返回类型变化。**所有依赖必须精确锁版本**（OQ-7），并按 v2 文档实现，不参考 v1 时代的示例代码。

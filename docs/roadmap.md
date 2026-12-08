@@ -96,7 +96,7 @@
 
 范围：`jsonx/`、`domain/`、`serialization/` 全量。
 
-退出条件：`reference/Xray-examples` 全部 98 个 `.jsonc` 样本与手工构造样本的往返测试通过；[design/domain-model.md](./design/domain-model.md) §10 的六条不变式有对应测试。
+退出条件：`reference/Xray-examples` 的 96 个可解析 `.jsonc` 样本与手工构造样本的往返测试通过（另 2 个上游无效语法样本用于语法错误测试，不计入往返通过数，见 [reference.md](./reference.md) §2）；[design/domain-model.md](./design/domain-model.md) §10 的六条不变式有对应测试。
 
 ### M3 · 校验（结构、字段、语义、引用）
 

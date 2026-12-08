@@ -36,6 +36,7 @@
 | OQ-18 | M0.5 遗留实现债务何时清偿 | 评估 | 2026-12-08 业主裁决后关闭：8 项均已解决（快照迁移、端口区间、专用列表控件、设置重探测、导入入库、注释往返）或转为一键迁移（CB-22 / ADR-0008） | [roadmap.md](./roadmap.md) M0.5 结论 |
 | OQ-20 | DNS 单栈 queryStrategy 的组合校验是否需要 | 核实 | 2026-12-08 业主裁决后关闭：**不做**。多 server 组合是运行时行为，本地推断易误报，交由原生校验 | [design/validation.md](./design/validation.md) §4.2 |
 | OQ-28 | 后续里程碑是否恢复「进入前写详细计划」 | 决策 | 2026-12-08 业主裁决后关闭：**按类型分档恢复**——新交互、跨模块、改无损契约的工作必须进入前写详细计划与编号化退出条件；纯补齐、修缺陷类可豁免，但在 roadmap 写明范围与退出条件 | [reviews/2026-12-08-m0-m7-acceptance.md](./reviews/2026-12-08-m0-m7-acceptance.md) D-07 |
+| OQ-27 | 文档事实漂移清理（4 处） | 核实 | 2026-12-08 业主裁决后关闭：4 处已全修——① architecture.md §1.1 的 OQ-17 表述统一为「已关闭，直接驱动 `Update` / `View`」；② test.md §9.2 的 2026-12-07 快照 `tui` 更正为 58.6%；③ roadmap M2 退出条件、spec N-1、intent S2、serialization 往返行与 test.md 样本表统一为「96 个可解析 + 2 个上游无效」口径（与代码断言 `checked==96 && invalid==2` 一致）；④ architecture.md §1.1 的 `bubbles/v2` 改注为「仅经 huh 间接引入，不直接 import」 | [reviews/2026-12-08-m0-m7-acceptance.md](./reviews/2026-12-08-m0-m7-acceptance.md) D-05、D-06 |
 
 ## 2. 开放
 
@@ -45,7 +46,6 @@
 | OQ-19 | 内部 handler 与 DNS 标签引用如何完整建模 | 核实 | 2026-12-08 业主裁决：**做完整本地引用图，单独成里程碑**（进入前写详细计划）。范围：`routing` 的 `inboundTag`/`outboundTag`/`balancerTag`、`dns.servers[].tag`、`api.tag`、`reverse.bridges/portals[].tag` 全部纳入本地引用图，并实现 `reference.dangling_dns_tag` 的 info 与 `api` 内置名处理。既有事实：官方样本存在引用未声明 `api` 段的情况（如 VLESS-gRPC-REALITY client），当前对 `api` 内置名放行；`dns.servers[].tag` 是 DNS 客户端发起查询时使用的 inbound 标签，可被 `routing.inboundTag` 匹配（`app/dns/dns.go:143-146,224-226`），M3 已纳入 | [design/validation.md](./design/validation.md) §4.4 |
 | OQ-25 | 声明表 `Source` 出处的精度与语义分层 | 核实 | 2026-12-08 业主裁决：**做**——① 加出处守护测试（断言每条 `Source` 引用行含该字段 `json` tag，把行号漂移变成构建期失败）；② 修正已知的 7 处行号偏移与 9 处无行号粗引用；③ 拆分「键名出处」与「约束出处」（拆字段或统一写法）。背景：196 条出处中 166 条首行命中、17 个协议分派槽位无出处 | [reviews/2026-12-08-m0-m7-acceptance.md](./reviews/2026-12-08-m0-m7-acceptance.md) D-01~D-03 |
 | OQ-26 | M3「每个错误码有正反例」的口径 | 评估 | 2026-12-08 业主裁决：**补反例，退出条件不动**——为 warning / info 级的 `field.enum_fallback`、`semantic.duplicate_tag`、`semantic.target_conflict`、`reference.unknown_*`、`version.binary_mismatch`、`structure.duplicate_key(_ci)` 补「不应触发」断言 | [reviews/2026-12-08-m0-m7-acceptance.md](./reviews/2026-12-08-m0-m7-acceptance.md) D-04 |
-| OQ-27 | 文档事实漂移清理（4 处） | 核实 | 2026-12-08 业主裁决：**全部修**，第 ③ 处按「96 个可解析样本 + 2 个上游无效语法样本」口径统一改写 roadmap M2 退出条件、spec N-1、intent S2；① architecture.md §1.1 的 OQ-17 表述、② test.md §9.2 历史快照 58.5%、④ bubbles 依赖清单按事实修正 | [reviews/2026-12-08-m0-m7-acceptance.md](./reviews/2026-12-08-m0-m7-acceptance.md) D-05、D-06 |
 
 ## 3. 维护规则
 
