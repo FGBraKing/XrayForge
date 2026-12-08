@@ -39,13 +39,12 @@
 | DEBT-04 | 字段规范只完成机器化比对与抽样，剩余子结构未逐条人工核实 | 规范缺口 | 未核实子结构的表单与校验可能不完整 | 表单或校验需要该子结构时按需展开（OQ-12 口径） | 持有 | [design/config-spec.md](./design/config-spec.md) §3、[oq.md](./oq.md) OQ-12 |
 | DEBT-05 | 界面测试无 golden / 渲染快照；伪终端走查不覆盖真实字体渲染与彩色对比度 | 测试缺口 | 视觉回归只能人工走查，样式退化不会在门禁暴露 | 引入截图 / golden 测试，或把发布前视觉验收制度化 | 持有 | [test.md](./test.md) §7.6、[oq.md](./oq.md) OQ-17 |
 | DEBT-06 | 文档一致性检查只有命令，未接入 CI | 工程缺口 | 相对链接失效、引用 `docs/plans/` 等漂移可能漏检 | 建立 CI 流水线时纳入 | 持有 | [test.md](./test.md) §8 |
-| DEBT-07 | 旧形态出站迁移（CB-22）的独立验收未完成 | 验收缺口 | ADR-0008 的迁移无损性与交互缺独立复核证据 | 按评审 §8 建议完成独立验收并写入 `docs/reviews/` | 持有 | [reviews/2026-12-08-m0-m7-acceptance.md](./reviews/2026-12-08-m0-m7-acceptance.md) §8、[reviews/2026-12-09-open-issues-disposition-review.md](./reviews/2026-12-09-open-issues-disposition-review.md) §3.3 |
 
 ## 4. 已偿还
 
 | ID | 债务 | 偿还日期 | 证据 |
 |---|---|---|---|
-| — | （暂无） | — | — |
+| DEBT-07 | 旧形态出站迁移（CB-22）的独立验收 | 2026-12-09 | [reviews/2026-12-09-legacy-migration-acceptance.md](./reviews/2026-12-09-legacy-migration-acceptance.md)；`TestMigratedFlatOutboundPassesNativeValidation`、`TestLegacyOutboundFormsNativeStatus`、`TestMigrateLegacySettingsByProtocol` 等通过 |
 
 ## 5. 维护规则
 

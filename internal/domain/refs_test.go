@@ -20,10 +20,6 @@ func TestTagIndexCoversAllSources(t *testing.T) {
 			Servers: &jsonx.Array{Items: []jsonx.Value{tagObject("dns-server")}},
 		},
 	}
-	cfg.Extra = []RawField{{Key: "reverse", Value: &jsonx.Object{Keys: []jsonx.Key{
-		{Name: "bridges", Value: &jsonx.Array{Items: []jsonx.Value{tagObject("bridge")}}},
-		{Name: "portals", Value: &jsonx.Array{Items: []jsonx.Value{tagObject("portal")}}},
-	}}}}
 	index := BuildTagIndex(cfg)
 
 	cases := []struct {
@@ -36,9 +32,6 @@ func TestTagIndexCoversAllSources(t *testing.T) {
 		{"api-tag", TagAPI, "$.api.tag"},
 		{"dns-global", TagDNS, "$.dns.tag"},
 		{"dns-server", TagDNSServer, "$.dns.servers[0].tag"},
-		{"bridge", TagReverseBridge, "$.reverse.bridges[0].tag"},
-		{"portal", TagReversePortal, "$.reverse.portals[0].tag"},
-		{"api", TagAPILegacyCompat, "$"},
 	}
 	for _, tc := range cases {
 		ref, ok := index.Declared(tc.tag)
@@ -51,8 +44,15 @@ func TestTagIndexCoversAllSources(t *testing.T) {
 		}
 	}
 
+	// 未声明的 "api" 与 legacy reverse 标签不得再被隐式登记。
+	for _, tag := range []string{"api", "bridge", "portal"} {
+		if _, ok := index.Declared(tag); ok {
+			t.Errorf("标签 %s 不应被隐式登记", tag)
+		}
+	}
+
 	inbound := index.InboundLike()
-	for _, tag := range []string{"in", "api-tag", "dns-global", "dns-server", "bridge", "portal", "api"} {
+	for _, tag := range []string{"in", "api-tag", "dns-global", "dns-server"} {
 		if !hasTagRef(inbound, tag) {
 			t.Errorf("InboundLike 缺少 %s", tag)
 		}
@@ -62,7 +62,7 @@ func TestTagIndexCoversAllSources(t *testing.T) {
 	}
 
 	outbound := index.OutboundLike()
-	for _, tag := range []string{"out", "api-tag", "portal", "api"} {
+	for _, tag := range []string{"out", "api-tag"} {
 		if !hasTagRef(outbound, tag) {
 			t.Errorf("OutboundLike 缺少 %s", tag)
 		}

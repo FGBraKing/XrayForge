@@ -38,6 +38,7 @@ func (s *configListScreen) reload() {
 		s.message = err.Error()
 		return
 	}
+	s.message = ""
 	s.items = items
 	if s.cursor >= len(items) {
 		s.cursor = max(0, len(items)-1)

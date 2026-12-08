@@ -6,8 +6,7 @@ import (
 	"XrayForge/internal/jsonx"
 )
 
-// TagSource 标识标签的声明来源。前七类对应可路由的标签命名空间，
-// TagAPILegacyCompat 是为官方样本保留的兼容条目，不是源码可核实的内置 handler。
+// TagSource 标识标签的声明来源。五类均对应可核实的标签命名空间。
 type TagSource int
 
 const (
@@ -16,9 +15,6 @@ const (
 	TagAPI
 	TagDNS
 	TagDNSServer
-	TagReverseBridge
-	TagReversePortal
-	TagAPILegacyCompat
 )
 
 func (s TagSource) String() string {
@@ -33,12 +29,6 @@ func (s TagSource) String() string {
 		return "dns"
 	case TagDNSServer:
 		return "dnsServer"
-	case TagReverseBridge:
-		return "reverseBridge"
-	case TagReversePortal:
-		return "reversePortal"
-	case TagAPILegacyCompat:
-		return "apiLegacyCompat"
 	default:
 		return "unknown"
 	}
@@ -106,34 +96,6 @@ func BuildTagIndex(cfg *Config) TagIndex {
 			}
 		}
 	}
-	if raw, ok := cfg.Raw("reverse"); ok {
-		if obj, ok := raw.Value.(*jsonx.Object); ok {
-			for _, key := range []string{"bridges", "portals"} {
-				source := TagReverseBridge
-				if key == "portals" {
-					source = TagReversePortal
-				}
-				entries, ok := jsonxObjectField(obj, key).(*jsonx.Array)
-				if !ok {
-					continue
-				}
-				for i, item := range entries.Items {
-					entry, ok := item.(*jsonx.Object)
-					if !ok {
-						continue
-					}
-					if tag := jsonxStringField(entry, "tag"); tag != "" {
-						idx.add(TagRef{Tag: tag, Source: source,
-							Path: root.Field("reverse").Field(key).Index(i).Field("tag").String()})
-					}
-				}
-			}
-		}
-	}
-	// 官方样本存在引用 "api" 却未声明 api 段的配置。当前 reference/Xray-core
-	// 快照没有名为 "api" 的内置 handler（见 docs/reference.md），此条目只是
-	// 保留既有兼容行为的显式声明，不宣称是源码核实过的事实。
-	idx.add(TagRef{Tag: "api", Source: TagAPILegacyCompat, Path: root.String()})
 	return idx
 }
 
@@ -147,17 +109,17 @@ func (t TagIndex) Declared(tag string) (TagRef, bool) {
 }
 
 // DeclaredIn 判断该标签是否可被 routing.inboundTag 匹配。
-// 保持 M3 既有语义：除入站外，辅助 handler（api/dns/reverse 及兼容别名）也允许出现在 inboundTag 中。
+// 保持 M3 既有语义：除出站外，api/dns/dnsServer 等辅助 handler 也允许出现在 inboundTag 中。
 func (t TagIndex) DeclaredIn(tag string) (TagRef, bool) {
 	return t.declaredWhere(tag, func(s TagSource) bool {
 		return s != TagOutbound
 	})
 }
 
-// DeclaredOut 判断该标签是否可作为路由目标出站。api 兼容条目同时可见于此命名空间。
+// DeclaredOut 判断该标签是否可作为路由目标出站；仅出站与 api.tag 属于该命名空间。
 func (t TagIndex) DeclaredOut(tag string) (TagRef, bool) {
 	return t.declaredWhere(tag, func(s TagSource) bool {
-		return s == TagOutbound || s == TagAPI || s == TagReversePortal || s == TagAPILegacyCompat
+		return s == TagOutbound || s == TagAPI
 	})
 }
 
@@ -178,7 +140,7 @@ func (t TagIndex) InboundLike() []TagRef {
 // OutboundLike 返回可作为路由目标的声明，按声明顺序。
 func (t TagIndex) OutboundLike() []TagRef {
 	return t.filter(func(s TagSource) bool {
-		return s == TagOutbound || s == TagAPI || s == TagReversePortal || s == TagAPILegacyCompat
+		return s == TagOutbound || s == TagAPI
 	})
 }
 

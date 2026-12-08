@@ -213,6 +213,21 @@ go test -race ./...
 
 门禁（当次实跑）：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd`（无输出）通过；`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 9 个包全部 ok（`xray` 3.103s、`tui` 2.904s、`arch` 2.513s）。
 
+### 7.7 2026-12-09 OQ-30 / OQ-31 修复复验记录
+
+对应 [oq.md](./oq.md) 中 OQ-30、OQ-31 的关闭。修复为：注入配置服务后刷新栈内配置列表；确认框动作后统一刷新所有列表屏幕；帮助面板按可用高度裁剪并支持滚动。
+
+环境：`go build -o /tmp/xrayforge-tui ./cmd/xrayforge`；`tmux` 120×40 伪终端；隔离 `HOME`（空配置库）；`XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray`。
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 启动首屏刷新 | 通过 | 空配置库不带启动参数启动，首屏显示「配置库」与「（暂无配置；按 n 新建…）」，**不再出现**「配置库未连接；可通过启动参数导入」。注入后列表已按 `ListSummaries` 重载，对应自动化 `TestConfigListRefreshesAfterServiceInjection` |
+| 回收站恢复后列表刷新 | 通过（自动化） | `TestTrashRestoreRefreshesConfigList` 覆盖：从回收站恢复并返回配置库后，恢复条目出现在下层列表中 |
+| 帮助高度裁剪 | 通过 | 120×40 下 `?` 打开帮助，正文按可用高度裁剪，底部提示始终可见；自动化 `TestHelpPanelScrollsWithinHeight` 断言渲染行数不超过 `app.listLimit()` |
+| 帮助滚动 | 通过 | 连续 `j` 滚到底后，帮助可见「打开回收站」「清空回收站」「引导生成条目」，即 `t`/`T`/`w` 等后段按键可到达；`k` 可滚回顶部，缩放后偏移夹紧，footer 提示为「j/k 滚动 PgUp/PgDn 翻页 Esc 返回」 |
+
+本轮为缺陷修复，未改变无损契约、声明表结构与存储格式；四条新回归测试与既有 `TestHelpPanelMatchesKeys`、`TestTrashScreenListsAndRestores` 均通过。
+
 ## 8. 文档一致性检查
 
 文档层面的漂移用以下命令抽查（建议接进 CI）：

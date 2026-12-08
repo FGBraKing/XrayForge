@@ -372,3 +372,45 @@ func TestNavigateToIssueCoversAllSegments(t *testing.T) {
 		t.Fatalf("stats 应停在总览，实际 %v", got)
 	}
 }
+
+// 120×40 下帮助正文应被裁剪并可滚动到靠后的配置库按键。
+func TestHelpPanelScrollsWithinHeight(t *testing.T) {
+	a := testApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	pressKey(a, "?")
+	help, ok := a.stack[len(a.stack)-1].(*helpScreen)
+	if !ok {
+		t.Fatalf("未打开帮助: %T", a.stack[len(a.stack)-1])
+	}
+	limit := a.listLimit()
+	renderedLines := func() int { return strings.Count(help.View(120), "\n") + 1 }
+	if got := renderedLines(); got > limit {
+		t.Fatalf("初始帮助渲染 %d 行，超过可用高度 %d", got, limit)
+	}
+	for i := 0; i < 80; i++ {
+		pressKey(a, "j")
+	}
+	view := help.View(120)
+	for _, want := range []string{"打开回收站", "清空回收站", "引导生成条目"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("滚动到底后缺少 %q:\n%s", want, view)
+		}
+	}
+	if got := renderedLines(); got > limit {
+		t.Errorf("滚到底后帮助渲染 %d 行，超过可用高度 %d", got, limit)
+	}
+	for i := 0; i < 80; i++ {
+		pressKey(a, "k")
+	}
+	if help.offset != 0 {
+		t.Errorf("滚回顶部 offset=%d, want 0", help.offset)
+	}
+	// 缩放后偏移必须夹紧，不留下越界空屏。
+	help.offset = 9999
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
+	limit = a.listLimit()
+	total := len(strings.Split(helpText(), "\n"))
+	if maxOffset := max(total-limit, 0); help.offset > maxOffset {
+		t.Errorf("缩放后 offset=%d 超过上限 %d", help.offset, maxOffset)
+	}
+}

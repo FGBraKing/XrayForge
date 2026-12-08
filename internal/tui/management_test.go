@@ -365,3 +365,69 @@ func containsText(s, sub string) bool {
 		return false
 	})()
 }
+
+// restoreAwareConfigView 在恢复时把回收站条目并回配置列表，用于验证下层列表刷新。
+type restoreAwareConfigView struct {
+	*fakeConfigView
+}
+
+func (f *restoreAwareConfigView) RestoreFromTrash(key string) (string, error) {
+	f.restored = key
+	for i, item := range f.trash {
+		if item.Key == key {
+			f.items = append(f.items, ConfigSummary{ID: item.ID, Name: item.Name})
+			f.trash = append(f.trash[:i], f.trash[i+1:]...)
+			break
+		}
+	}
+	return "", nil
+}
+
+// 注入配置服务后首屏应列出已有配置，而不是停留在「配置库未连接」。
+func TestConfigListRefreshesAfterServiceInjection(t *testing.T) {
+	a := NewEmptyApp()
+	if list := a.stack[0].(*configListScreen); len(list.items) != 0 {
+		t.Fatalf("注入前不应有配置: %#v", list.items)
+	}
+	fake := &fakeConfigView{items: []ConfigSummary{{ID: "aaaaaaaaaaaa", Name: "server"}}}
+	a.SetConfigService(fake)
+	list := a.stack[0].(*configListScreen)
+	if len(list.items) != 1 || list.items[0].Name != "server" {
+		t.Fatalf("注入后首屏未刷新: %#v", list.items)
+	}
+	if containsText(a.View().Content, "配置库未连接") {
+		t.Error("注入后仍显示未连接提示")
+	}
+}
+
+// 从回收站恢复后返回配置库，下层列表应能看到恢复的条目。
+func TestTrashRestoreRefreshesConfigList(t *testing.T) {
+	a := NewEmptyApp()
+	fake := &restoreAwareConfigView{fakeConfigView: &fakeConfigView{
+		trash: []app.TrashItem{{Key: "k1", ID: "aaaaaaaaaaaa", Name: "restored"}},
+	}}
+	a.SetConfigService(fake)
+	pressKey(a, "t")
+	if a.stack[len(a.stack)-1].Kind() != screenTrash {
+		t.Fatalf("未进入回收站: %v", a.stack[len(a.stack)-1].Kind())
+	}
+	pressKey(a, "enter")
+	pressKey(a, "y")
+	if a.stack[len(a.stack)-1].Kind() != screenTrash {
+		t.Fatalf("确认后未回到回收站: %v", a.stack[len(a.stack)-1].Kind())
+	}
+	pressKey(a, "esc")
+	list, ok := a.stack[len(a.stack)-1].(*configListScreen)
+	if !ok {
+		t.Fatalf("未返回配置库: %T", a.stack[len(a.stack)-1])
+	}
+	found := false
+	for _, item := range list.items {
+		if item.Name == "restored" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("恢复后配置列表未刷新: %#v", list.items)
+	}
+}

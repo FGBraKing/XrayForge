@@ -183,15 +183,9 @@ func (s *confirmScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			s.app.message = err.Error()
 		}
 		s.app.pop()
-		if len(s.app.stack) > 0 {
-			top := s.app.stack[len(s.app.stack)-1]
-			switch screen := top.(type) {
-			case *configListScreen:
-				screen.reload()
-			case *trashScreen:
-				screen.reload()
-			}
-		}
+		// 确认动作可能改变回收站与配置库两处状态：恢复时栈顶是回收站，
+		// 只刷新栈顶会漏掉下层的配置列表，因此统一刷新所有列表屏幕。
+		s.app.reloadListScreens()
 	}
 	return s, nil
 }
@@ -225,6 +219,7 @@ func (s *trashScreen) reload() {
 		s.msg = err.Error()
 		return
 	}
+	s.msg = ""
 	s.items = items
 	if s.cursor >= len(s.items) {
 		s.cursor = max(0, len(s.items)-1)

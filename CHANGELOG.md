@@ -10,13 +10,16 @@
 
 ### 新增
 
-- 标签引用改为本地引用图：入站/出站/API/DNS/DNS 客户端/reverse 的标签声明统一索引并带精确路径，路由引用检查不再依赖临时收集逻辑；新增 `reference.dangling_dns_tag` info 提示（DNS 客户端标签未被路由引用时不影响解析，仅走默认出站）。源码核实发现「内置 `api`」与 legacy `reverse.bridges/portals` 在本版本无依据，已作为显式兼容条目保留并登记 OQ-29；既有错误码语义不变。
+- 标签引用改为本地引用图：入站/出站/API/DNS/DNS 客户端/reverse 的标签声明统一索引并带精确路径，路由引用检查不再依赖临时收集逻辑；新增 `reference.dangling_dns_tag` info 提示（DNS 客户端标签未被路由引用时不影响解析，仅走默认出站）。源码核实发现「内置 `api`」与 legacy `reverse.bridges/portals` 在本版本无依据；2026-12-09 严格对齐后已移除两者，见下方行为变化。
 - 校验错误码补反例：9 个原本只有「会触发」断言的错误码（`field.enum_fallback`、`semantic.duplicate_tag` / `target_conflict`、`reference.unknown_*`、`version.binary_mismatch`、`structure.duplicate_key(_ci)` 等）现有「不应触发」的对照断言，合法配置不再对 `reference.unknown_outbound_tag` 开例外；新增目录守护测试确保每个已实现错误码都有正反例。对校验行为本身无变化。
 - 字段声明表的源码出处改为构建期守护：`Source` 必须指向含 `json` tag 的键定义行（缺行号、行号漂移、指向非键定义都会让测试失败），约束逻辑另填 `ConstraintSource`，协议分派槽位显式标 `FieldKindDispatch`。本次修正 9 条粗引用、7 处行号偏移与 14 处语义混用；对配置行为无影响，但每条字段出处现在可直接复核。
 - 出站协议表单新增 `Ctrl+K`「旧 → 扁平迁移」：对 VMess/VLESS/Shadowsocks/Trojan/Socks 的单服务器 `settings.vnext` / `settings.servers` 先预览迁移后的扁平 JSON，确认后应用，可用 `u` 还原到迁移前条目；数组非单元素、目标键已存在时安全中止，未知子键原样保留并告警，VLESS 缺 `encryption` 时按源码要求补 `"none"`。旧形态在源码快照的出站结构中无对应 JSON 键，本机 26.11.9 二进制仍兼容数字端口旧形态，详见 [ADR-0008](./docs/adr/0008-legacy-outbound-migration.md) 与 [reference.md](./docs/reference.md) §2。真实终端走查见 [test.md](./docs/test.md) §7.5。
 
 ### 补丁修复
 
+- 校验行为变化（OQ-29，严格对齐源码）：不再把未声明的 `"api"` 当作内置标签，也不再解析 `reverse.bridges/portals` 的标签。引用这两类标签的配置会新增 `reference.unknown_inbound_tag` / `reference.unknown_outbound_tag`；官方样本守护因此更新为 88/96 零 error + 8 个显式例外（`VLESS-gRPC-REALITY__config_client.jsonc` 的 `"api"`、6 个 ReverseProxy 模板引用已移除 `reverse` 段的标签、既有 `proxy` 模板缺陷）。错误码语义不变，详见 [reference.md](./docs/reference.md) §3.6 与 [design/validation.md](./docs/design/validation.md) §4.4。
+- 修复配置库列表刷新（OQ-30）：注入配置服务后立即重载列表，启动首屏不再停留在「配置库未连接」；删除或从回收站恢复后统一刷新栈内所有列表屏幕，恢复的条目会出现在配置库中。
+- 修复帮助面板在窄终端被截断（OQ-31）：120×40 下正文按可用高度裁剪，支持 `j`/`k`/`PgUp`/`PgDn` 滚动，缩放后自动夹紧偏移；靠后的 `t`/`T`/`w` 等按键现在可以滚到。复验见 [test.md](./docs/test.md) §7.7。
 - 条目表单凭据显隐（`Ctrl+B`）改为原地切换掩码，不再重置焦点；明文切换后仍停留在原字段。字段切换（Tab / Shift+Tab）补回归测试守护。此修复（`e562e5a`）已合入 `main`（`cce1128`）并推送，但发布点 tag `v0.1.1`（`61d2f67`）早于它，未包含在 0.1.1 中，将随下一版本发布（2026-12-07 复核）。详见 [docs/reviews/2026-12-07-0.1.1-closure-review.md](./docs/reviews/2026-12-07-0.1.1-closure-review.md)。
 
 ## [0.1.1] - 2026-12-07

@@ -138,7 +138,7 @@ type NativeResult struct {
 - Xray UUID 解析并非严格 RFC 4122：1~30 字符的字符串会派生 UUID；32/36 位按十六进制组解析；31 及 33~35 字符通常失败。`domain.ValidXrayUUID` 复刻该边界。
 - `routing.rules[].outboundTag` 是字符串而不是数组；引用扫描同时接受字符串与数组以兼容旧样本。空 `outboundTag` 表示默认出站，不报错。
 - `routing.balancers[].selector` 按 `strings.HasPrefix(出站 tag, selector)` 匹配（`app/proxyman/outbound/outbound.go:164-188`），不是精确匹配。
-- `api.tag`、`dns.tag`、`dns.servers[].tag`、`reverse.bridges/portals[].tag` 都可能作为路由标签；其中 DNS server tag 是 DNS 客户端查询时的 inbound 标签。本 Xray 快照没有内置 `api` handler，也未实现 legacy `reverse.bridges/portals`；这些兼容条目由 `domain.TagIndex` 显式标注，事实与边界见 reference.md §3.6 与 OQ-29。
+- `api.tag`、`dns.tag`、`dns.servers[].tag` 可作为路由标签；其中 DNS server tag 是 DNS 客户端查询时的 inbound 标签。本 Xray 快照没有内置 `api` handler，也未实现 legacy `reverse.bridges/portals`；`domain.TagIndex` 只登记实际声明的 `api.tag`，不再隐式放行 `"api"`，也不解析 reverse 标签。事实与边界见 reference.md §3.6 与 OQ-29。
 - 未展开的 `servers`/`vnext` 等旧形态在用户显式迁移（CB-22）前仍按 Raw 原样保留；顶层单服务器必填规则只对相应强类型结构生效，避免对旧形态误报。二进制仍兼容数字端口旧形态、源码出站结构无这些键的差异事实见 ADR-0008 与 reference.md §2；原生校验按真实结果呈现。
 
 ### 4.3 语义校验
@@ -154,12 +154,10 @@ type NativeResult struct {
 | `TagInbound` | `inbounds[].tag` | inbound |
 | `TagOutbound` | `outbounds[].tag` | outbound |
 | `TagAPI` | `api.tag` | outbound（源码事实，`app/commander`） |
-| `TagDNS` | `dns.tag` | inbound-like（兼容口径） |
+| `TagDNS` | `dns.tag` | inbound-like |
 | `TagDNSServer` | `dns.servers[].tag` | inbound |
-| `TagReverseBridge` / `TagReversePortal` | `reverse.bridges[].tag` / `reverse.portals[].tag` | inbound-like / outbound-like（兼容口径，本快照无此字段） |
-| `TagAPILegacyCompat` | 无声明，固定 `"api"` | 兼容样本，非源码核实事实 |
 
-`DeclaredIn` 保持 M3 既有口径：除 `TagOutbound` 外全部来源允许出现在 `inboundTag`；`DeclaredOut` 接受出站、API、portal 与 `"api"` 兼容条目，并沿用「inbound-like 标签也可作路由目标」的旧语义。`referenceRules` 消费索引；`routingRules` 仍按 `routing.balancers[].tag` 校验 `balancerTag`，selector/fallbackTag 口径未变。
+`DeclaredIn` 保持 M3 既有口径：除 `TagOutbound` 外全部来源允许出现在 `inboundTag`；`DeclaredOut` 只接受 `TagOutbound` 与 `TagAPI`。未声明的 `"api"` 与已移除 `reverse` 段的标签都不再登记，引用时按未知引用报错。`referenceRules` 消费索引；`routingRules` 仍按 `routing.balancers[].tag` 校验 `balancerTag`，selector/fallbackTag 口径未变。
 
 | 引用点 | 校验 |
 |---|---|

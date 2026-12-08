@@ -223,20 +223,28 @@ func TestDNSAndAddressRules(t *testing.T) {
 	}
 }
 
-func TestAuxiliaryHandlerTagsAreNotUnknown(t *testing.T) {
+// 已声明的 api.tag 仍是合法引用；已移除 reverse 段的标签不再被隐式登记。
+func TestDeclaredAPITagResolvedAndRemovedReverseTagUnknown(t *testing.T) {
 	cfg := decodeCfg(t, `{
 	  "api":{"tag":"api"},
-	  "reverse":{"portals":[{"tag":"portal"}]},
 	  "outbounds":[],
 	  "routing":{"rules":[
-	    {"inboundTag":["api"],"outboundTag":"api"},
-	    {"inboundTag":["portal"],"outboundTag":"portal"}
+	    {"inboundTag":["api"],"outboundTag":"api"}
 	  ]}
 	}`)
 	for _, is := range NewEngine().ValidateLocal(cfg) {
 		if strings.HasPrefix(is.Code, "reference.unknown_") {
-			t.Fatalf("内部 handler 不应报未知引用: %#v", is)
+			t.Fatalf("已声明的 api.tag 不应报未知引用: %#v", is)
 		}
+	}
+	cfg2 := decodeCfg(t, `{
+	  "reverse":{"portals":[{"tag":"portal"}]},
+	  "outbounds":[],
+	  "routing":{"rules":[{"inboundTag":["portal"],"outboundTag":"portal"}]}
+	}`)
+	issues := NewEngine().ValidateLocal(cfg2)
+	if !hasCode(issues, "reference.unknown_inbound_tag") || !hasCode(issues, "reference.unknown_outbound_tag") {
+		t.Fatalf("reverse 段的 tag 不应再被隐式登记: %#v", issues)
 	}
 }
 
