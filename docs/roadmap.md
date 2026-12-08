@@ -13,6 +13,7 @@
 | 3 · 校验与集成 | 让工具能说清「配置对不对、错在哪」 | M3、M4 |
 | 4 · 管理与界面 | 做成可用的产品 | M5、M6 |
 | 5 · 收尾 | 补齐 P1 | M7 |
+| 6 · 引用完整性 | 让工具能说清「标签引用对不对」 | M8 |
 
 原则：里程碑之间不并行；每个里程碑的退出条件必须可验证。
 
@@ -25,7 +26,7 @@
 - **M0、M0.5：已完成**（2026-12-07）。工程骨架、JSONC 有序值树、声明表编解码、四级校验、xray 子进程、最小存储、会话与切片 TUI 均已落地；96 个 Xray 可解析的官方 `.jsonc` 样本经 `parse → decode → encode → parse` 值树等价（另 2 个上游尾逗号样本被 Xray 同样拒绝，不计入），真实 xray 26.11.9 原生校验与伪终端交互通过。
 - **M1：已完成**。P0 协议与段顶层声明、通用类型/枚举/标签/凭据清单已核实；嵌套子结构的剩余核实项在 config-spec §3 登记。
 - **M2：已完成**。官方样本以 `go:embed` 固化为测试资产（96 个可解析样本往返、2 个上游无效样本明确排除），六条无损不变式均有测试；新增 PortList/Address/StringList/NetworkList/Duration 解析视图与共享 Cursor，显式 `null` 的已知对象段也能原样保留。
-- **M3：已完成**（2026-12-07）。声明驱动的 required/enum/range/pattern/condition 覆盖已建声明表，routing target/balancer/selector/fallback、端口冲突、内部 handler/DNS 标签引用均有正反例；枚举按 Xray 实际语义区分 error 与静默回退 warning。退出条件证据：每个错误码有正反例测试（`TestStructuralTypeMismatchHasBothExamples`、`TestFieldTypeMismatchHasBothExamples`、`TestInboundPortRequiredHasBothExamples` 及 `engine_test.go` / `rules_test.go` / `native_test.go` 其余用例），`field.type_mismatch` 零测试缺口已消除；未核实字段不产生规则的测试 `TestUnverifiedFieldProducesNoRules` 通过；版本降级测试 `TestDowngradeOnlyFieldAndSemantic` / `TestDowngradeAppliesToSemanticErrors` 通过；错误码目录与实现已在 `design/validation.md` §3 对齐。未展开的嵌套结构继续由 Raw 与原生校验兜底，剩余引用/DNS 组合问题见 OQ-19/OQ-20（不阻塞本里程碑）。
+- **M3：已完成**（2026-12-07）。声明驱动的 required/enum/range/pattern/condition 覆盖已建声明表，routing target/balancer/selector/fallback、端口冲突、内部 handler/DNS 标签引用均有正反例；枚举按 Xray 实际语义区分 error 与静默回退 warning。退出条件证据：每个错误码有正反例测试（`TestStructuralTypeMismatchHasBothExamples`、`TestFieldTypeMismatchHasBothExamples`、`TestInboundPortRequiredHasBothExamples` 及 `engine_test.go` / `rules_test.go` / `native_test.go` 其余用例），`field.type_mismatch` 零测试缺口已消除；未核实字段不产生规则的测试 `TestUnverifiedFieldProducesNoRules` 通过；版本降级测试 `TestDowngradeOnlyFieldAndSemantic` / `TestDowngradeAppliesToSemanticErrors` 通过；错误码目录与实现已在 `design/validation.md` §3 对齐。未展开的嵌套结构继续由 Raw 与原生校验兜底；标签引用的完整建模已定为独立里程碑（OQ-19），DNS 多 server 组合校验不做（OQ-20 已关闭），二者均不阻塞本里程碑。
 - **M4：已完成**。Runner 覆盖成功/拒绝/超时/未知退出/不可用分支，环境缺失由 validation 统一分类，原生输出可提取常见数组路径并继续脱敏；真实 Xray 26.11.9 的成功、routing 拒绝、证书缺失回归通过，OQ-9 已关闭。版本探测已接入启动装配。
 - **M5：已完成**（2026-12-07）。配置/元数据、复制/重命名/回收站、按份保留策略、设置损坏恢复、导出确认与单份 `.bak` 均有测试；ConfigService 接通来源、最近校验计数与设置到 Runner 的应用，启动时读取 `settings.json` 并清理回收站。退出条件证据：[design/storage.md](./design/storage.md) §7 全部测试通过，其中原子写失败注入由 `TestWriteAtomicRenameFailureLeavesTargetIntact` / `TestWriteAtomicMkdirFailureLeavesNoTemp` 覆盖（原文件不变、无临时文件残留，spec CM-9）；覆盖率门槛与当前实测值只登记在 [test.md](./test.md) §9.2。
 - **M6：已完成**（2026-12-07）。配置库、总览、入站/出站表单与排序还原、路由顺序、设置、导入摘要与导出确认均已接入；问题可跳转入站/出站/routing/DNS/log/policy/api/stats/sniffing/streamSettings；面包屑、帮助同源、未知字段只读查看器、默认值灰字、总览未核实计数、预览搜索与滚动、`r` 重新校验及 [design/tui.md](./design/tui.md) §8 的七类界面测试均已补齐。退出条件证据：[test.md](./test.md) §7 手工清单七项逐项走查并记录于 §7.3（键盘导航、缩放、单色、中文对齐、真实 Xray 校验与临时目录/进程检查逐帧通过；三选一退出由自动化覆盖、注释保留由往返测试覆盖，已如实标注）。字段级精确聚焦仍以路径匹配替代（OQ-21 结论③，huh v2 无公开 API，不阻塞里程碑）。
@@ -79,7 +80,7 @@
 | 5. Lip Gloss 中文对齐 / 缩放 | **切片内可行**。标签交给 Lip Gloss 渲染，80×24 / 120×40 / 200×60 下模型与视图测试通过，真实伪终端可启动、导航、退出 | 尚未做逐列 golden 与单色终端走查；M6 按 [test.md](./test.md) §7 人工验证 |
 | 6. 界面测试方案 | **选定方案 A**：直接驱动 `Update` / `View` + 标准 `testing`，不引入新依赖；伪终端脚本仅用于真实终端冒烟 | 不验证真实输入解析与渲染差异，M6 仍需真实终端手工清单；暂不引入 golden，避免大量 ANSI 噪声（OQ-17 已关闭） |
 
-与设计无不可调和冲突，因此未新增 ADR。切片债务统一登记在 OQ-18。另实测确认 `certificateFile` 在 Build 阶段读取（OQ-9），环境缺失分类有效。
+与设计无不可调和冲突，因此未新增 ADR。切片债务曾统一登记在 OQ-18（已关闭：8 项均已解决或转为一键迁移）。另实测确认 `certificateFile` 在 Build 阶段读取（OQ-9），环境缺失分类有效。
 
 ### M1 · 规范整理
 
@@ -130,6 +131,14 @@
 退出条件：spec 中 P1 条目逐项核对，未做的移入后续计划并更新 spec.md。
 
 > 2026-12-07 定版核对：CB-3、CB-9、CB-12、CB-16、CB-17（stats 为空对象开关，无字段）、CB-21、XI-6 已有入口；CB-5/CB-6/CB-7 所需的 `users`/`clients`/`accounts` 专用列表控件与 CB-19 协议向导均已在 M7 收尾补齐；`vnext`/`servers` 旧形态仍以完整 settings JSON 编辑，转 OQ-22，不记为专用控件完成。V-5 字段级版本规则按业主裁决保持现状（OQ-21 结论）。M7 的真实终端走查见 test.md §7.3。spec 中保留 P1 优先级与验收标准。
+
+### M8 · 标签引用完整建模
+
+范围：`routing` 的 `inboundTag` / `outboundTag` / `balancerTag`、`dns.servers[].tag`、`api.tag`、`reverse.bridges/portals[].tag` 全部纳入本地引用图；实现 `reference.dangling_dns_tag` 的 info 提示与 `api` 内置名处理（OQ-19 裁决）。
+
+退出条件：引用图覆盖上述全部标签来源与引用点；`reference.dangling_dns_tag` 有正反例测试；官方 96 个可解析样本在引用图下不产生误报。
+
+> 本里程碑属「新交互 / 跨模块」类，**进入前必须写详细计划**（见 [development/workflow.md](./development/workflow.md) §11）。
 
 ## 5. P0 协议的实现顺序
 

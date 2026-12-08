@@ -90,7 +90,7 @@ type NativeResult struct {
 | reference | `reference.unknown_outbound_tag` | `outboundTag` 引用不存在的出站 | error |
 | reference | `reference.unknown_balancer_tag` | `balancerTag` 引用不存在的负载均衡器 | error |
 | reference | `reference.empty_selector` | 负载均衡器 `selector` 为空，或没有任何前缀能匹配出站标签 | error |
-| reference | `reference.dangling_dns_tag` | DNS 客户端标签无路由引用（**未实现**，见 OQ-19） | info |
+| reference | `reference.dangling_dns_tag` | DNS 客户端标签无路由引用（**未实现**，已排入引用图里程碑，见 OQ-19） | info |
 | version | `version.binary_mismatch` | 二进制版本与 26.11.9 不一致 | info |
 | structural | `structure.inbound_port_required` | 入站监听 IP/AnyIP 但缺少 `port`（Unix socket 与 TUN 除外） | error（`infra/conf/xray.go:131-159`） |
 | version | `version.unsupported_field` | 字段超出 `since` / `until`（首版不会触发） | warning |
@@ -109,7 +109,7 @@ type NativeResult struct {
 | 错误码 | 不触发的原因 | 后续 |
 |---|---|---|
 | `structure.not_object` | 首版由 `structure.type_mismatch` 覆盖（见 §4.1） | 需要更细分的诊断时再实现 |
-| `reference.dangling_dns_tag` | DNS 客户端标签引用的 info 提示未实现 | 见 OQ-19 |
+| `reference.dangling_dns_tag` | DNS 客户端标签引用的 info 提示未实现 | 已排入引用图里程碑（OQ-19） |
 | `version.unsupported_field` | `since` / `until` 字段级规则未实现（V-5），按业主裁决保持现状 | 见 OQ-21 结论、`version-compatibility.md` §4 |
 
 新增或移除错误码时，须同步更新本表与对应测试，避免目录漂移。
