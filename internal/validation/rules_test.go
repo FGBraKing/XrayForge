@@ -84,13 +84,13 @@ func TestFieldPositiveExamples(t *testing.T) {
 	    {"protocol":"vless","settings":{"address":"example.com","port":443,"id":"abc","encryption":"none","flow":"xtls-rprx-vision"}},
 	    {"protocol":"trojan","settings":{"address":"example.com","port":443,"password":"secret"}},
 	    {"protocol":"shadowsocks","settings":{"address":"example.com","port":443,"method":"2022-blake3-aes-256-gcm","password":"secret"}},
-	    {"protocol":"freedom","settings":{"targetStrategy":"UseIP"}}
+	    {"protocol":"freedom","tag":"direct","settings":{"targetStrategy":"UseIP"}}
 	  ],
 	  "routing":{"domainStrategy":"AsIs","rules":[{"outboundTag":"direct"}]}
 	}`)
 	issues := NewEngine().ValidateLocal(cfg)
 	for _, is := range issues {
-		if is.Severity == SeverityError && is.Code != "reference.unknown_outbound_tag" {
+		if is.Severity == SeverityError {
 			t.Errorf("合法样本出现 error: %#v", is)
 		}
 	}
