@@ -198,59 +198,42 @@ func semanticRules(cfg *domain.Config) []Issue {
 }
 
 func referenceRules(cfg *domain.Config) []Issue {
-	var issues []Issue
-	inboundTags := tagSet(cfg.InboundTags())
-	outboundTags := tagSet(cfg.OutboundTags())
-	if cfg.Routing != nil {
-		// api.tag、dns.tag 与 reverse 的 bridge/portal 也会注册为可路由的 handler 标签。
-		for _, extra := range auxiliaryHandlerTags(cfg) {
-			inboundTags[extra] = true
-		}
-		collectRoutingRefs(cfg.Routing.Rules, inboundTags, outboundTags, &issues)
+	index := domain.BuildTagIndex(cfg)
+	if cfg.Routing == nil {
+		return nil
 	}
+	var issues []Issue
+	collectRoutingRefs(cfg.Routing.Rules, index, &issues)
+	issues = append(issues, danglingDNSTagIssues(cfg, index)...)
 	return issues
 }
 
-func auxiliaryHandlerTags(cfg *domain.Config) []string {
-	var tags []string
-	if cfg.API != nil && cfg.API.Tag != "" {
-		tags = append(tags, cfg.API.Tag)
-	}
-	if cfg.DNS != nil {
-		if cfg.DNS.Tag != "" {
-			tags = append(tags, cfg.DNS.Tag)
-		}
-		// DNS server 的 tag 是 DNS 客户端发起查询时使用的 inbound 标签
-		// （app/dns/dns.go:143-146,224-226），可被 routing 的 inboundTag 匹配。
-		if arr, ok := cfg.DNS.Servers.(*jsonx.Array); ok {
-			for _, item := range arr.Items {
-				if server, ok := item.(*jsonx.Object); ok {
-					if tag := jsonStringField(server, "tag"); tag != "" {
-						tags = append(tags, tag)
-					}
+// danglingDNSTagIssues 对每个未被 routing.inboundTag 引用的 DNS 客户端标签给 info。
+// 源码事实：DNS 查询仍会发出并走默认出站（+local 变体直连），Xray 对此静默放行。
+func danglingDNSTagIssues(cfg *domain.Config, index domain.TagIndex) []Issue {
+	referenced := make(map[string]bool)
+	if arr, ok := cfg.Routing.Rules.(*jsonx.Array); ok {
+		for _, item := range arr.Items {
+			if rule, ok := item.(*jsonx.Object); ok {
+				for _, tag := range stringArrayField(rule, "inboundTag") {
+					referenced[tag] = true
 				}
 			}
 		}
 	}
-	// 官方样本存在引用 api 但未声明 api 段的配置；作为可能的内部 handler 名放行，
-	// 是否真正可路由由原生校验判定（OQ-19）。
-	tags = append(tags, "api")
-	if raw, ok := cfg.Raw("reverse"); ok {
-		if obj, ok := raw.Value.(*jsonx.Object); ok {
-			for _, key := range []string{"bridges", "portals"} {
-				if arr, ok := objectValue(obj, key).(*jsonx.Array); ok {
-					for _, item := range arr.Items {
-						if entry, ok := item.(*jsonx.Object); ok {
-							if tag := jsonStringField(entry, "tag"); tag != "" {
-								tags = append(tags, tag)
-							}
-						}
-					}
-				}
-			}
+	var issues []Issue
+	for _, ref := range index.DNSServerTags() {
+		if referenced[ref.Tag] {
+			continue
 		}
+		issues = append(issues, Issue{
+			Severity: SeverityInfo, Code: "reference.dangling_dns_tag",
+			Path: ref.Path, Source: SourceReference,
+			Message:    "DNS 客户端标签 " + ref.Tag + " 未被任何 routing.rules[].inboundTag 引用；查询仍会发出，但不会走专门规则，将使用默认出站（+local 变体直连系统网络），不影响解析结果",
+			Suggestion: "若希望专门路由该 DNS 查询，请在 routing.rules[].inboundTag 中引用此标签；否则可忽略",
+		})
 	}
-	return tags
+	return issues
 }
 
 func portConflicts(cfg *domain.Config) []Issue {
@@ -337,7 +320,7 @@ func rangesOverlap(a, b []domain.PortRange) bool {
 	return false
 }
 
-func collectRoutingRefs(value jsonx.Value, inboundTags, outboundTags map[string]bool, issues *[]Issue) {
+func collectRoutingRefs(value jsonx.Value, index domain.TagIndex, issues *[]Issue) {
 	arr, ok := value.(*jsonx.Array)
 	if !ok {
 		return
@@ -348,7 +331,7 @@ func collectRoutingRefs(value jsonx.Value, inboundTags, outboundTags map[string]
 			continue
 		}
 		for _, tag := range stringArrayField(rule, "inboundTag") {
-			if _, exists := inboundTags[tag]; !exists {
+			if _, ok := index.DeclaredIn(tag); !ok {
 				*issues = append(*issues, referenceIssue("reference.unknown_inbound_tag", i, "inboundTag", tag))
 			}
 		}
@@ -357,13 +340,14 @@ func collectRoutingRefs(value jsonx.Value, inboundTags, outboundTags map[string]
 			if tag == "" {
 				continue
 			}
-			if _, exists := outboundTags[tag]; !exists {
-				if _, isInternal := inboundTags[tag]; isInternal {
-					// api/dns/reverse 等内部 handler 可作为路由目标，不计为未知出站。
-					continue
-				}
-				*issues = append(*issues, referenceIssue("reference.unknown_outbound_tag", i, "outboundTag", tag))
+			if _, ok := index.DeclaredOut(tag); ok {
+				continue
 			}
+			if _, isInternal := index.DeclaredIn(tag); isInternal {
+				// 保持既有语义：可被 inboundTag 匹配的内部 handler 也可作为路由目标。
+				continue
+			}
+			*issues = append(*issues, referenceIssue("reference.unknown_outbound_tag", i, "outboundTag", tag))
 		}
 	}
 }
@@ -376,14 +360,6 @@ func referenceIssue(code string, ruleIndex int, field, tag string) Issue {
 		Source: SourceReference, Message: "引用的标签不存在：" + tag,
 		Suggestion: "检查标签拼写，或先创建对应标签的入站/出站",
 	}
-}
-
-func tagSet(tags []string) map[string]bool {
-	m := make(map[string]bool, len(tags))
-	for _, tag := range tags {
-		m[tag] = true
-	}
-	return m
 }
 
 func objectValue(obj *jsonx.Object, key string) jsonx.Value {

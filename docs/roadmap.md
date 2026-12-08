@@ -32,6 +32,7 @@
 - **M6：已完成**（2026-12-07）。配置库、总览、入站/出站表单与排序还原、路由顺序、设置、导入摘要与导出确认均已接入；问题可跳转入站/出站/routing/DNS/log/policy/api/stats/sniffing/streamSettings；面包屑、帮助同源、未知字段只读查看器、默认值灰字、总览未核实计数、预览搜索与滚动、`r` 重新校验及 [design/tui.md](./design/tui.md) §8 的七类界面测试均已补齐。退出条件证据：[test.md](./test.md) §7 手工清单七项逐项走查并记录于 §7.3（键盘导航、缩放、单色、中文对齐、真实 Xray 校验与临时目录/进程检查逐帧通过；三选一退出由自动化覆盖、注释保留由往返测试覆盖，已如实标注）。字段级精确聚焦仍以路径匹配替代（OQ-21 结论③，huh v2 无公开 API，不阻塞里程碑）。
 - **M7：已完成**（2026-12-07，定版 0.1.0）。路由规则覆盖 `RawFieldRule` 全部键并支持完整 JSON；balancer、DNS server、policy levels/system、sniffing、stats 空对象与 stream 标量/Raw 均可编辑；脚本字段使用多行文本；配置复制要求命名，列表区分「未校验」，切换配置取消会清除 pending，PATH 二进制仅作为设置建议；Ctrl+S 在 JSON/设置页不再误触发整配置保存。P0 协议表单的 `users`/`clients`/`accounts` 条目列表控件已在 M7 收尾补齐并通过真实 Xray 原生校验。M7 收尾另补齐：CB-19 协议向导（入站/出站按场景生成、产物可继续编辑）、回收站单份恢复（storage/app/TUI 三层，原 id 不变、占用拒绝覆盖）、真实终端七项走查（见 test.md §7.3）。退出条件「spec P1 逐项核对、未做的移入后续计划并更新 spec.md」已满足：OQ-21 已关闭，`vnext`/`servers` 旧形态转 OQ-22，V-5 字段级版本规则按业主裁决保持现状，字段级精确聚焦受 huh v2 API 限制不做，Reverse 表单为 P2 不做。
 - **OQ-22 旧出站形态迁移：已完成**（2026-12-08，CB-22 / ADR-0008）。出站协议表单 `Ctrl+K` 提供「旧 → 扁平」预览与应用，单服务器五协议覆盖，未知子键保留、冲突安全中止，可按 `u` 还原；不做旧形态结构化编辑，导入仍无损。退出条件证据：`TestLegacyOutboundFormsNativeStatus` / `TestMigratedFlatOutboundPassesNativeValidation`（真实二进制）、`TestMigrateLegacySettingsByProtocol` 等五组 app 测试、`TestCtrlKShowsMigrationPreviewAndCancelKeepsOriginal` 等三组 TUI 测试通过；`test.md` §7.5 记录 120×40 真实终端逐帧走查（含 `Ctrl+M` 被识别为回车的热键修正）。OQ-22 已关闭，状态与引用处一致。
+- **M8：已完成**（2026-12-08）。`internal/domain/refs.go` 建立本地标签引用图（7 类计划来源 + 1 个 `api` 兼容条目），`referenceRules` 改为消费索引并删除 `auxiliaryHandlerTags` 与无条件 `"api"` 放行；新增 `reference.dangling_dns_tag` info。退出条件证据：`TestTagIndexCoversAllSources` / `TestDanglingDNSTagBothExamples` / `TestAPIBuiltinNameHandled` / `TestOfficialSamplesNoFalseReferenceIssues` 通过；96 个可解析官方样本中 95 个零 error 级引用问题，1 个上游模板缺陷（`ReverseProxy__Shadowsocks-2022__client.jsonc` 引用未声明的 `proxy`）显式登记为例外，样本中无 `dns.servers[].tag` 故 dangling info 为 0；OQ-26 反例全绿，既有 `reference.*` 语义与消息未变。源码核实发现「内置 `api`」与 legacy `reverse.bridges/portals` 均无本快照依据，已作为兼容条目保留并登记 OQ-29，事实见 reference.md §3.6。`go test -race ./...` 全绿，`domain` 覆盖率 63.8%、`validation` 覆盖率 85.9%。
 - **OQ-25 出处守护与语义分层：已完成**（2026-12-08）。`internal/domain/source_test.go` 的 `TestSourceProvenance` / `TestSourceGuardCatchesViolations` 把「出处可复现」变成构建期约束：196 条 `Source` 全部指向含 `json` tag 的行，9 条粗引用补行号、7 处偏移修正、14 处语义混用迁到新增的 `FieldSpec.ConstraintSource`（18 条约束出处文件与行号有效），17 个协议分派槽位显式标 `FieldKindDispatch` 并跳过。213 字段 = 196 + 17，无隐式无出处。门禁：`go test ./internal/domain/... -run TestSource -v` 通过、`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff` 无差异、`golangci-lint run` 0 issues、`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 全绿（9 个包），`domain` 覆盖率 59.9%（≥ 55%）。OQ-25 已关闭；设计写法同步至 `design/config-spec.md` §1 与 `design/domain-model.md` §3.1。
 - **验收环境**：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff`、`golangci-lint run` 0 issues、`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 通过（9 个包）。lint 是否可用以当次实测为准。技术栈见 [ADR-0001](./adr/0001-go-bubbletea-stack.md)。
 
@@ -135,9 +136,9 @@
 
 ### M8 · 标签引用完整建模
 
-范围：`routing` 的 `inboundTag` / `outboundTag` / `balancerTag`、`dns.servers[].tag`、`api.tag`、`reverse.bridges/portals[].tag` 全部纳入本地引用图；实现 `reference.dangling_dns_tag` 的 info 提示与 `api` 内置名处理（OQ-19 裁决）。
+范围：`routing` 的 `inboundTag` / `outboundTag` / `balancerTag`、`dns.servers[].tag`、`api.tag`、`reverse.bridges/portals[].tag` 全部纳入本地引用图；实现 `reference.dangling_dns_tag` 的 info 提示与 `api` 兼容名处理（OQ-19 裁决）。
 
-退出条件：引用图覆盖上述全部标签来源与引用点；`reference.dangling_dns_tag` 有正反例测试；官方 96 个可解析样本在引用图下不产生误报。
+退出条件：引用图覆盖上述全部标签来源与引用点；`reference.dangling_dns_tag` 有正反例测试；官方 96 个可解析样本在引用图下不产生新增误报——95 个零 error 级 `reference.*`，1 个上游模板缺陷（引用未声明的 `proxy`）显式登记为例外。源码核实结果与兼容边界见 reference.md §3.6，遗留裁决见 OQ-29。
 
 > 本里程碑属「新交互 / 跨模块」类，**进入前必须写详细计划**（见 [development/workflow.md](./development/workflow.md) §11）。
 

@@ -39,6 +39,7 @@ var codeExamples = map[string]examplePair{
 	"reference.unknown_outbound_tag":  {"TestReferenceUnknownTagsInRawRouting", "TestErrorCodesHaveNegativeExamples"},
 	"reference.unknown_balancer_tag":  {"TestRoutingTargetBalancerAndSelectorRules", "TestErrorCodesHaveNegativeExamples"},
 	"reference.empty_selector":        {"TestRoutingTargetBalancerAndSelectorRules", "TestBalancerSelectorUsesPrefixMatch"},
+	"reference.dangling_dns_tag":      {"TestDanglingDNSTagBothExamples", "TestDanglingDNSTagBothExamples"},
 	"version.binary_mismatch":         {"TestDowngradeOnlyFieldAndSemantic", "TestBinaryMismatchHasBothExamples"},
 }
 

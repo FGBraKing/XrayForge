@@ -98,6 +98,22 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 - `settings` 在两侧都是 `*json.RawMessage`，内部结构由 `protocol` 决定。
 - 示例中 `listen` 可以是 Unix socket 路径（如 `/dev/shm/Xray-VLESS-gRPC.socket,0666`），因此地址类型不能假定为 IP 或域名。
 
+### 3.6 标签引用与 handler 注册（2026-12-08 M8 核实）
+
+| 事实 | 出处 |
+|---|---|
+| `api` 只是顶层 JSON 键；默认 App 列表不含 commander，只有 `api` 段存在时才构建它 | `infra/conf/xray.go:460`、`:600-605`、`:607-613` |
+| `api.tag` 为空时 `Build()` 直接报错，没有默认值；也没有固定名 `"api"` 的内置 handler | `infra/conf/api.go:22-25` |
+| `api.tag` 原样注册为 **outbound handler** 的 tag（不是 inbound handler） | `infra/conf/api.go:45-49`；`app/commander/config.proto:11-14`；`app/commander/commander.go:108-115` |
+| 官方样本存在引用 `"api"` 却未声明 `api` 段的写法；本快照无源码依据支持「内置名」，工具放行仅为兼容样本（OQ-29） | `reference/Xray-examples/VLESS-gRPC-REALITY/config_client.jsonc:105-107` |
+| `dns.servers[].tag` 在查询时写入 `session.Inbound.Tag`，可被 `routing.inboundTag` 匹配 | `app/dns/dns.go:143-146`；`app/dns/nameserver.go:187-189`；`features/routing/session/context.go:18-24`；`app/router/condition.go:220-230` |
+| `app/dns/dns.go:224-226` 仅用该 tag 做防环比较，不是路由匹配证据；`dns.tag` 未设置时生成 `xray.system.<uuid>` | `app/dns/dns.go:90-93`、`:224-226`；`app/dns/config.go:37-40` |
+| 本快照没有 `reverse.bridges` / `reverse.portals` 字段；`reverse` 段在 Build 时报「已移除」 | `infra/conf/xray.go:463`、`:663-665` |
+| 替代机制 VLESS Reverse Proxy：portal 的 tag 注册为 outbound handler，bridge 的 tag 写入 `session.Inbound.Tag` | `proxy/vless/account.proto:11-14`；`proxy/vless/inbound/inbound.go:192-204`；`proxy/vless/outbound/outbound.go:107-115` |
+| `dns.servers[].tag` 无路由引用时查询照常发出并走默认出站；`+local` 变体直连系统网络；源码无 dangling 检测或告警 | `app/dispatcher/default.go:463-490`；`app/dns/nameserver.go:62-74` |
+
+> 兼容边界：`"api"` 放行与 `reverse.bridges/portals` 解析在引用图中显式标注为兼容条目，不宣称是本快照的已核实行为，见 OQ-29。
+
 ## 4. 引用写法
 
 文档与声明表统一写相对 `reference/Xray-core/` 的路径加行号，例如 `infra/conf/xray.go:463`。

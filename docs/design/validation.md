@@ -90,7 +90,7 @@ type NativeResult struct {
 | reference | `reference.unknown_outbound_tag` | `outboundTag` 引用不存在的出站 | error |
 | reference | `reference.unknown_balancer_tag` | `balancerTag` 引用不存在的负载均衡器 | error |
 | reference | `reference.empty_selector` | 负载均衡器 `selector` 为空，或没有任何前缀能匹配出站标签 | error |
-| reference | `reference.dangling_dns_tag` | DNS 客户端标签无路由引用（**未实现**，已排入引用图里程碑，见 OQ-19） | info |
+| reference | `reference.dangling_dns_tag` | DNS 客户端标签无 `routing[].inboundTag` 引用；查询照常发出并走默认出站，仅提示不影响解析结果 | info |
 | version | `version.binary_mismatch` | 二进制版本与 26.11.9 不一致 | info |
 | structural | `structure.inbound_port_required` | 入站监听 IP/AnyIP 但缺少 `port`（Unix socket 与 TUN 除外） | error（`infra/conf/xray.go:131-159`） |
 | version | `version.unsupported_field` | 字段超出 `since` / `until`（首版不会触发） | warning |
@@ -104,12 +104,11 @@ type NativeResult struct {
 
 `xray.unavailable` 与 `xray.timeout` 是 error 而不是 info：原生校验没有完成，就不能把配置标为「校验通过」。`xray.env_missing` 是 warning：配置本身可能完全正确，缺的是本机文件（见 §5）。
 
-**目录与实现的一致性**（2026-12-07 复核）：上表除标注「未实现 / 首版不会触发」的三项外，每个错误码均有实现与正反例测试（`internal/validation/engine_test.go`、`rules_test.go`、`native_test.go`）。三项例外保留在目录中作为设计意图，当前均不产生 Issue：
+**目录与实现的一致性**（2026-12-08 复核）：上表除标注「未实现 / 首版不会触发」的两项外，每个错误码均有实现与正反例测试（`internal/validation/engine_test.go`、`rules_test.go`、`native_test.go`、`negative_test.go`、`coverage_test.go`）。两项例外保留在目录中作为设计意图，当前均不产生 Issue：
 
 | 错误码 | 不触发的原因 | 后续 |
 |---|---|---|
 | `structure.not_object` | 首版由 `structure.type_mismatch` 覆盖（见 §4.1） | 需要更细分的诊断时再实现 |
-| `reference.dangling_dns_tag` | DNS 客户端标签引用的 info 提示未实现 | 已排入引用图里程碑（OQ-19） |
 | `version.unsupported_field` | `since` / `until` 字段级规则未实现（V-5），按业主裁决保持现状 | 见 OQ-21 结论、`version-compatibility.md` §4 |
 
 新增或移除错误码时，须同步更新本表与对应测试，避免目录漂移。
@@ -139,7 +138,7 @@ type NativeResult struct {
 - Xray UUID 解析并非严格 RFC 4122：1~30 字符的字符串会派生 UUID；32/36 位按十六进制组解析；31 及 33~35 字符通常失败。`domain.ValidXrayUUID` 复刻该边界。
 - `routing.rules[].outboundTag` 是字符串而不是数组；引用扫描同时接受字符串与数组以兼容旧样本。空 `outboundTag` 表示默认出站，不报错。
 - `routing.balancers[].selector` 按 `strings.HasPrefix(出站 tag, selector)` 匹配（`app/proxyman/outbound/outbound.go:164-188`），不是精确匹配。
-- `api.tag`、`dns.tag`、`dns.servers[].tag`、`reverse.bridges/portals[].tag` 都可能作为路由标签；其中 DNS server tag 是 DNS 客户端查询时的 inbound 标签。未声明的内置 `api` 名暂时放行（OQ-19）。
+- `api.tag`、`dns.tag`、`dns.servers[].tag`、`reverse.bridges/portals[].tag` 都可能作为路由标签；其中 DNS server tag 是 DNS 客户端查询时的 inbound 标签。本 Xray 快照没有内置 `api` handler，也未实现 legacy `reverse.bridges/portals`；这些兼容条目由 `domain.TagIndex` 显式标注，事实与边界见 reference.md §3.6 与 OQ-29。
 - 未展开的 `servers`/`vnext` 等旧形态在用户显式迁移（CB-22）前仍按 Raw 原样保留；顶层单服务器必填规则只对相应强类型结构生效，避免对旧形态误报。二进制仍兼容数字端口旧形态、源码出站结构无这些键的差异事实见 ADR-0008 与 reference.md §2；原生校验按真实结果呈现。
 
 ### 4.3 语义校验
@@ -148,18 +147,28 @@ type NativeResult struct {
 
 ### 4.4 引用校验
 
-使用 `domain/refs.go` 的索引。已知引用关系：
+`internal/domain/refs.go` 建立本地引用图，按来源分类并保留精确路径（`domain.Cursor`）：
 
-| 来源字段 | 指向 |
+| `TagSource` | 声明位置 | 命名空间 |
+|---|---|---|
+| `TagInbound` | `inbounds[].tag` | inbound |
+| `TagOutbound` | `outbounds[].tag` | outbound |
+| `TagAPI` | `api.tag` | outbound（源码事实，`app/commander`） |
+| `TagDNS` | `dns.tag` | inbound-like（兼容口径） |
+| `TagDNSServer` | `dns.servers[].tag` | inbound |
+| `TagReverseBridge` / `TagReversePortal` | `reverse.bridges[].tag` / `reverse.portals[].tag` | inbound-like / outbound-like（兼容口径，本快照无此字段） |
+| `TagAPILegacyCompat` | 无声明，固定 `"api"` | 兼容样本，非源码核实事实 |
+
+`DeclaredIn` 保持 M3 既有口径：除 `TagOutbound` 外全部来源允许出现在 `inboundTag`；`DeclaredOut` 接受出站、API、portal 与 `"api"` 兼容条目，并沿用「inbound-like 标签也可作路由目标」的旧语义。`referenceRules` 消费索引；`routingRules` 仍按 `routing.balancers[].tag` 校验 `balancerTag`，selector/fallbackTag 口径未变。
+
+| 引用点 | 校验 |
 |---|---|
-| `routing.rules[].inboundTag` | `inbounds[].tag` |
-| `routing.rules[].outboundTag` | `outbounds[].tag` |
-| `routing.rules[].balancerTag` | `routing.balancers[].tag` |
-| `routing.balancers[].selector` | `outbounds[].tag` |
-| `routing.balancers[].fallbackTag` | `outbounds[].tag`（非空时校验） |
-| `api.tag`、`dns.tag`、`dns.servers[].tag`、`reverse.bridges/portals[].tag` | 可作为 `inboundTag`；部分也可作为路由目标（OQ-19） |
+| `routing.rules[].inboundTag` | `reference.unknown_inbound_tag` |
+| `routing.rules[].outboundTag` | `reference.unknown_outbound_tag`（空串表示默认出站） |
+| `routing.rules[].balancerTag` | `reference.unknown_balancer_tag`（§4.2 的 balancer 表） |
+| `dns.servers[].tag` | 无 `inboundTag` 引用时 `reference.dangling_dns_tag`（info） |
 
-规则不匹配任何目标时走哪个出站、是否要求存在 `direct` 之类的默认出站，见 M1-8。
+`selector` 按前缀匹配 `outbounds[].tag`，`fallbackTag` 非空时校验出站存在；规则不匹配任何目标时走哪个出站、是否要求 `direct`，见 M1-8。源码事实见 reference.md §3.6。
 
 ### 4.5 版本校验与降级规则
 
