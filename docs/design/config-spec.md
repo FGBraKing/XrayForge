@@ -21,7 +21,7 @@
 3. 未核实的字段可以存在于模型中，但其约束不参与校验。
 4. 不从示例反推规则；示例只能作为「这样写是合法的」的正例。
 5. **键名匹配不区分大小写**（Go `encoding/json` 语义 **[已核实]**）：规范拼写以源码 tag 为准，但用户可能写任意大小写（官方示例写 `loglevel`，源码是 `logLevel`）。声明表必须能匹配并记住原始拼写，见 [ADR-0005](../adr/0005-jsonc-ordered-value-tree.md)。
-6. `Source` 写成相对 `reference/Xray-core/` 的路径加行号（如 `infra/conf/xray.go:463`），且该版本与获取日期记录在 [reference.md](../reference.md)。
+6. `Source` 写成相对 `reference/Xray-core/` 的路径加行号（如 `infra/conf/xray.go:454`），且该版本与获取日期记录在 [reference.md](../reference.md)。`Source` **只指键定义行**（该行含 `json:"..."` tag），必须有行号，不允许粗引用；`Build()` / 结构体定义等约束逻辑另写 `ConstraintSource`（同样相对路径 + 行号，可附语义说明）。协议分派槽位是 Go 侧 settings 选择键、非 JSON 键，标 `Kind: FieldKindDispatch` 且不填出处。`internal/domain/source_test.go` 在构建期守护这三条规则。
 
 ## 2. 已核实的清单
 

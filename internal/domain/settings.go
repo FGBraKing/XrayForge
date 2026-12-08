@@ -283,8 +283,8 @@ func registerCoreSettings() {
 	})
 	VMessUserSpec = MustRegister[VMessUser]("VMessUser", []FieldSpec{
 		{Name: "id", GoName: "ID", Shape: ShapeScalar, Required: true, Pattern: "xray-uuid", Secret: true, Source: "infra/conf/vmess.go:19,88-92", Verified: true},
-		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/common.go:280-283", Verified: true},
-		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/common.go:280-283", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/common.go:282", ConstraintSource: "infra/conf/common.go:280-283", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/common.go:281", ConstraintSource: "infra/conf/common.go:280-283", Verified: true},
 		{Name: "security", GoName: "Security", Shape: ShapeScalar, Enum: []string{"auto", "aes-128-gcm", "chacha20-poly1305"}, EnumFold: true, EnumFallback: true, Source: "infra/conf/vmess.go:20,25-36；未知值回退 auto", Verified: true},
 		{Name: "experiments", GoName: "Experiments", Shape: ShapeScalar, Source: "infra/conf/vmess.go:21,42", Verified: true},
 	})
@@ -312,8 +312,8 @@ func registerCoreSettings() {
 		{Name: "port", GoName: "Port", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:36", Verified: true},
 	})
 	ShadowsocksInboundSpec = MustRegister[ShadowsocksInboundSettings]("ShadowsocksInboundSettings", []FieldSpec{
-		{Name: "method", GoName: "Cipher", Shape: ShapeScalar, Enum: shadowsocksMethods(), EnumFold: true, Condition: &Condition{When: "users", Is: []string{"nil"}, UnlessPresent: []string{"clients"}, Require: []string{"method"}, Source: "infra/conf/shadowsocks.go:52-56,63-100；仅 users==nil 且 clients==nil 时走单用户分支"}, Source: "infra/conf/shadowsocks.go:40,56,98-100", Verified: true},
-		{Name: "password", GoName: "Password", Shape: ShapeScalar, Secret: true, Condition: &Condition{When: "users", Is: []string{"nil"}, UnlessPresent: []string{"clients"}, Require: []string{"password"}, Source: "infra/conf/shadowsocks.go:52-56,90-97；有 users/clients 时不读取顶层 password"}, Source: "infra/conf/shadowsocks.go:41,95-97", Verified: true},
+		{Name: "method", GoName: "Cipher", Shape: ShapeScalar, Enum: shadowsocksMethods(), EnumFold: true, Condition: &Condition{When: "users", Is: []string{"nil"}, UnlessPresent: []string{"clients"}, Require: []string{"method"}, Source: "infra/conf/shadowsocks.go:52-56,63-100；仅 users==nil 且 clients==nil 时走单用户分支"}, Source: "infra/conf/shadowsocks.go:40", ConstraintSource: "infra/conf/shadowsocks.go:56,98-100", Verified: true},
+		{Name: "password", GoName: "Password", Shape: ShapeScalar, Secret: true, Condition: &Condition{When: "users", Is: []string{"nil"}, UnlessPresent: []string{"clients"}, Require: []string{"password"}, Source: "infra/conf/shadowsocks.go:52-56,90-97；有 users/clients 时不读取顶层 password"}, Source: "infra/conf/shadowsocks.go:41", ConstraintSource: "infra/conf/shadowsocks.go:95-97", Verified: true},
 		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:42", Verified: true},
 		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:43", Verified: true},
 		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/shadowsocks.go:44", Verified: true},
@@ -325,7 +325,7 @@ func registerCoreSettings() {
 		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/shadowsocks.go:182,195-197", Verified: true},
 		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:183", Verified: true},
 		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:184", Verified: true},
-		{Name: "method", GoName: "Cipher", Shape: ShapeScalar, Required: true, Enum: shadowsocksMethods(), EnumFold: true, Source: "infra/conf/shadowsocks.go:15-28,185,202-215；2022 方法见 proxy/shadowsocks_2022/shadowsocks_2022.go:171-173", Verified: true},
+		{Name: "method", GoName: "Cipher", Shape: ShapeScalar, Required: true, Enum: shadowsocksMethods(), EnumFold: true, Source: "infra/conf/shadowsocks.go:185", ConstraintSource: "infra/conf/shadowsocks.go:15-28,185,202-215；2022 方法见 proxy/shadowsocks_2022/shadowsocks_2022.go:171-173", Verified: true},
 		{Name: "password", GoName: "Password", Shape: ShapeScalar, Required: true, Secret: true, Source: "infra/conf/shadowsocks.go:186,198-200", Verified: true},
 	})
 	FreedomSpec = MustRegister[FreedomSettings]("FreedomSettings", []FieldSpec{

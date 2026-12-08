@@ -77,7 +77,9 @@ var inboundSpec = MustRegister[Inbound]("Inbound", []FieldSpec{
 | `Condition` | 条件依赖（见 §3.2） | 规范整理时核实 |
 | `Secret` | 是否凭据字段 | 规范整理时核实 |
 | `Since` / `Until` | 版本范围，首版留空 | — |
-| `Source` | 出处，如 `infra/conf/xray.go:463` | 规范整理时填写 |
+| `Kind` | `FieldKindJSON`（默认）为 JSON 键；`FieldKindDispatch` 为协议分派槽位（非 JSON 键，不出处守护） | 设计约定 |
+| `Source` | 键名出处，如 `infra/conf/xray.go:454`，必须指向含 `json:"..."` tag 的行 | 规范整理时填写，由 `internal/domain/source_test.go` 守护 |
+| `ConstraintSource` | 约束出处，如 `infra/conf/vless.go:67-71；proxy/vless/account.pb.go:80`，可指向 `Build()` / 结构体定义；只校验文件存在且行号有效 | 规范整理时填写 |
 | `Verified` | 是否已核实 | 规范整理时填写 |
 
 **约束只在 `Verified=true` 时参与校验。** 未核实的字段可以编辑、可以往返，但不产生「必填缺失」「取值非法」类的错误——避免把猜测当成规则。

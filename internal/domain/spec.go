@@ -28,6 +28,14 @@ type Condition struct {
 	Source        string
 }
 
+// FieldKind 区分 JSON 键与协议分派槽位；后者不是上游 JSON 键，不参与出处守护。
+type FieldKind string
+
+const (
+	FieldKindJSON     FieldKind = ""
+	FieldKindDispatch FieldKind = "dispatch"
+)
+
 // FieldSpec 是键名与约束的唯一事实来源。约束只在 Verified 时生效。
 type FieldSpec struct {
 	Name     string
@@ -49,9 +57,13 @@ type FieldSpec struct {
 	Secret    bool
 	Since     string
 	Until     string
-	Source    string
-	Verified  bool
-	Default   string
+	Kind      FieldKind
+	// Source 是键名出处，必须指向含 json tag 的行。
+	Source string
+	// ConstraintSource 是约束出处，可指向 Build() 等校验逻辑，含语义说明。
+	ConstraintSource string
+	Verified         bool
+	Default          string
 }
 
 // TypeSpec 是一个结构体类型的不可变声明表。
