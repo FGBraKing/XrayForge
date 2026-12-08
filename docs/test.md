@@ -165,6 +165,20 @@ go test -race ./...
 
 说明：`tmux send-keys S-Tab` 实际发送的是前进 Tab（焦点到 `flow`），Shift+Tab 用 `Escape [Z` 才正确复现；这不是产品缺陷。此前焦点行为只由自动化守护，本轮补上真实终端证据。
 
+### 7.5 2026-12-08 OQ-22 迁移真实终端走查记录
+
+用 `tmux` 120×40 伪终端启动 `go build` 产物（隔离 `HOME`，以含 `vnext` 的 VMess 出站配置作为启动参数），逐帧走查迁移入口：
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 进入与热键 | 通过 | 总览 `j` → Enter 进入 outbounds 列表，Enter 打开 `outbounds[0] · vmess (proxy)` 表单；`Ctrl+K` 打开面包屑为 `… › JSON 编辑` 的迁移预览页，标题为「旧 → 扁平迁移 · settings」。 |
+| 预览内容 | 通过 | 预览首屏显示 `"address": "example.com"`、`"port": 443` 等扁平键，无 `vnext`；底部提示「未映射字段已原样保留（当前版本不识别）：alterId」。 |
+| 应用迁移 | 通过 | 预览页 `Ctrl+S` 回到表单，`address` 值为 `example.com`、`port` 为 `443`；未知字段仍以「未支持字段 1 个」只读列出。 |
+| 快照还原 | 通过 | Esc 回到 outbounds 列表按 `u`，提示「已还原本条目」，恢复进入表单时的旧形态条目。 |
+| 退出与清理 | 通过 | `Ctrl+Q` 退出后销毁 tmux 会话，`pgrep -fl xrayforge` 无残留进程。 |
+
+热键选择教训：最初绑定 `Ctrl+M`，真实终端中 `Ctrl+M` 就是回车（ASCII CR），被 huh 表单当成 Enter，无法进入迁移预览；自动化用 `tea.KeyPressMsg{Code:'m', Mod:tea.ModCtrl}` 构造时却能通过，属于模型测试无法替代真实终端的证据。已改为 `Ctrl+K`（不与列表的 `K` 排序冲突），并在键位表/帮助/footer 同步。
+
 ## 8. 文档一致性检查
 
 文档层面的漂移用以下命令抽查（建议接进 CI）：
@@ -206,7 +220,7 @@ go test -coverpkg=./internal/... -coverprofile=/tmp/xf-cover.out ./internal/... 
 
 > 本节是覆盖率数字与门槛的唯一登记处，其他文档只引用不重述。
 
-提交前下限（单包视角 `go test -cover ./...`）：`app` / `tui` ≥ 50%、`domain` ≥ 55%，其余包 ≥ 70%（分档依据见 OQ-24）。2026-12-07 0.1.1 复核实测：`app` 77.6%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 58.5%、`validation` 80.6%、`xray` 83.0%，各包均达标。跨包 `jsonx/value.go` 的 `isValue` 为纯接口标记方法（无语句可测）；跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
+提交前下限（单包视角 `go test -cover ./...`）：`app` / `tui` ≥ 50%、`domain` ≥ 55%，其余包 ≥ 70%（分档依据见 OQ-24）。2026-12-07 0.1.1 复核实测：`app` 77.6%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 58.5%、`validation` 80.6%、`xray` 83.0%，各包均达标；2026-12-08 OQ-22 迁移复核实测：`app` 79.2%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 59.7%、`validation` 80.6%、`xray` 83.0%，仍全部达标。跨包 `jsonx/value.go` 的 `isValue` 为纯接口标记方法（无语句可测）；跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
 
 ### 9.3 官方样本库完整性
 

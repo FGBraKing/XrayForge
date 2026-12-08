@@ -25,7 +25,8 @@
 | OQ-9 | `certificateFile` 是否在 Build 阶段读取 | 实测 | 2026-12-07 确认：会。真实 `xray run -test` 在 TLS Build 阶段读取，缺失时输出 `failed to parse certificate … no such file or directory`；M4 已加入真实二进制自动化回归（`TestRealBinaryIntegration`，由 `XRAYFORGE_TEST_XRAY` 启用），validation 将其归类为 `xray.env_missing` warning | [design/xray-integration.md](./design/xray-integration.md) §5 |
 | OQ-23 | spec N-10「解析 + 编码 < 50 ms」无基准测试 | 实测 | 2026-12-07 关闭：已补 `BenchmarkCommonConfigParseEncode` / `BenchmarkCommonConfigDecodeEncode`（40 入站、40 出站、150 规则），实测 281.2 µs / 890.3 µs，均 < 50 ms，N-10 达成；数据只登记在 test.md §9.4 | [test.md](./test.md) §9.4 |
 | OQ-24 | 覆盖率门槛「其余包 ≥ 70%」与 `domain` 实测不符 | 评估 | 2026-12-07 关闭：门槛改为按包分档（`app`/`tui` ≥ 50%、`domain` ≥ 55%、其余 ≥ 70%），复测各包均达标；数字与门槛只登记在 test.md §9.2 | [test.md](./test.md) §9.2 |
-| OQ-21 | M7 后仍未结构化的 P1/P2 交互何时清偿 | 评估 | 2026-12-07 业主裁决后关闭：① 协议向导 CB-19 已完成（M7 收尾）；② `vnext`/`servers` 旧形态的结构化编辑转 **OQ-22** 长期跟踪（实测 Xray 26.11.9 仍接受，但需展开域模型，牵动声明表/编解码/无损契约，按 0.1.0 评审建议暂不实施）；③ 字段级精确聚焦受 huh v2 无公开 API 限制，不做；④ V-5 字段级 `since/until` **保持现状**——`version-compatibility.md` §4（ADR-0003）规定首版全留空、`version.unsupported_field` 不触发，不提 ADR、不实现；⑤ 真实终端七项走查已记录于 `test.md` §7.3（5 项逐帧通过，三选一退出与注释保留由自动化覆盖）；⑥ 回收站单份恢复已完成（M7 收尾）；⑦ Reverse 表单是 P2，不提供。表中 P1 表示目标优先级，不代表均已实现。 | [spec.md](./spec.md) §4.2、[test.md](./test.md) §7 |
+| OQ-22 | `vnext` / `servers` 旧形态如何处置 | 决策 | 2026-12-08 业主裁决后关闭：不做旧形态结构化编辑，改为「旧 → 扁平」一键迁移（CB-22）；导入仍无损原样，用户显式触发并先预览确认。事实依据：源码出站结构无旧 JSON 键，本机 26.11.9 二进制仍兼容数字端口旧形态（见 ADR-0008 与 `TestLegacyOutboundFormsNativeStatus`） | [ADR-0008](./adr/0008-legacy-outbound-migration.md)、[spec.md](./spec.md) §4.2 |
+| OQ-21 | M7 后仍未结构化的 P1/P2 交互何时清偿 | 评估 | 2026-12-07 业主裁决后关闭：① 协议向导 CB-19 已完成（M7 收尾）；② `vnext`/`servers` 旧形态不做结构化编辑，改为用户显式的一键迁移（OQ-22 已关闭，见 ADR-0008）；③ 字段级精确聚焦受 huh v2 无公开 API 限制，不做；④ V-5 字段级 `since/until` **保持现状**——`version-compatibility.md` §4（ADR-0003）规定首版全留空、`version.unsupported_field` 不触发，不提 ADR、不实现；⑤ 真实终端七项走查已记录于 `test.md` §7.3（5 项逐帧通过，三选一退出与注释保留由自动化覆盖）；⑥ 回收站单份恢复已完成（M7 收尾）；⑦ Reverse 表单是 P2，不提供。表中 P1 表示目标优先级，不代表均已实现。 | [spec.md](./spec.md) §4.2、[test.md](./test.md) §7 |
 
 ## 2. 开放
 
@@ -37,10 +38,9 @@
 | OQ-14 | 诊断日志轮转参数（3 份 × 1 MB）是否合适 | 评估 | 低优先；M6 走查后确认 | [architecture.md](./architecture.md) §7.4 |
 | OQ-15 | 回收站保留策略（最近 50 份 / 90 天）是否合适 | 评估 | 2026-12-07 M5 服务层已按「份」实现：配置+meta 同组计数，启动时清理，支持清空；数值是否合适待 M6 界面走查后确认 | [design/storage.md](./design/storage.md) §3.3 |
 | OQ-16 | 导出覆盖时 `.bak` 只保留一份是否够用 | 评估 | 2026-12-07 M5 已按单份 `.bak` 实现并测试；是否满足恢复需求待 M6 导出流程走查后确认 | [design/storage.md](./design/storage.md) §3.1 |
-| OQ-18 | M0.5 遗留实现债务何时清偿 | 评估 | 剩余项按模块清偿：③ 已在 M6 解决：入站/出站快照均按条目指针保存，排序后可还原；④ 已解决：入站端口输入保留 PortList 字符串/区间；⑤ `users`/`clients`/`accounts` 的专用列表控件已在 M7 收尾补齐；`vnext`/`servers` 等旧形态仍以完整 settings JSON 编辑（见 OQ-22）；⑥ 已解决：设置页可编辑路径并重新探测；⑦ 已解决：配置列表与导入对话框已接入，启动参数导入仍不自动入库；⑧ M2 已验证官方与手工样本的注释往返，剩余限制是空行不保证、写回缩进规范化，若用户反馈再评估 | [roadmap.md](./roadmap.md) M0.5 结论 |
+| OQ-18 | M0.5 遗留实现债务何时清偿 | 评估 | 剩余项按模块清偿：③ 已在 M6 解决：入站/出站快照均按条目指针保存，排序后可还原；④ 已解决：入站端口输入保留 PortList 字符串/区间；⑤ `users`/`clients`/`accounts` 的专用列表控件已在 M7 收尾补齐；`vnext`/`servers` 等旧形态仍以完整 settings JSON 编辑，可按需迁移（CB-22 / ADR-0008）；⑥ 已解决：设置页可编辑路径并重新探测；⑦ 已解决：配置列表与导入对话框已接入，启动参数导入仍不自动入库；⑧ M2 已验证官方与手工样本的注释往返，剩余限制是空行不保证、写回缩进规范化，若用户反馈再评估 | [roadmap.md](./roadmap.md) M0.5 结论 |
 | OQ-19 | 内部 handler 与 DNS 标签引用如何完整建模 | 核实 | M3 已把 `api.tag`、`dns.tag`、`reverse.bridges/portals[].tag` 纳入可路由目标；但官方样本存在引用未声明 `api` 段的情况（如 VLESS-gRPC-REALITY client），当前对 `api` 内置名放行，交由原生校验。`dns.servers[].tag` 是 DNS 客户端发起查询时使用的 inbound 标签，可被 routing.inboundTag 匹配（`app/dns/dns.go:143-146,224-226`），M3 已纳入；`reference.dangling_dns_tag` 的「无引用 info」仍待实现 | [design/validation.md](./design/validation.md) §4.4 |
 | OQ-20 | DNS 单栈 queryStrategy 的组合校验是否需要 | 核实 | `app/dns/dns.go:148-151` 在所有 server 的策略都只启用 IPv4 或都只启用 IPv6 时返回 `no QueryStrategy available`。M3 只校验未知策略的回退 warning，不推断多 server 组合；后续结合 `dns.queryStrategy` 顶层继承与 `queryStrategy` 别名补规则 | [design/validation.md](./design/validation.md) §4.2 |
-| OQ-22 | `vnext` / `servers` 旧形态是否做结构化编辑 | 决策 | 按 0.1.0 评审建议暂不做：当前保留完整 settings JSON、按 `e` 编辑；Xray 26.11.9 仍接受旧形态。实施需展开域模型并牵动声明表/编解码/无损契约。触发条件：业主重新拍板，或后续版本必须结构化 | [spec.md](./spec.md) §4.2、[design/config-spec.md](./design/config-spec.md) §3 |
 
 ## 3. 维护规则
 

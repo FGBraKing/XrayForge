@@ -140,7 +140,7 @@ type NativeResult struct {
 - `routing.rules[].outboundTag` 是字符串而不是数组；引用扫描同时接受字符串与数组以兼容旧样本。空 `outboundTag` 表示默认出站，不报错。
 - `routing.balancers[].selector` 按 `strings.HasPrefix(出站 tag, selector)` 匹配（`app/proxyman/outbound/outbound.go:164-188`），不是精确匹配。
 - `api.tag`、`dns.tag`、`dns.servers[].tag`、`reverse.bridges/portals[].tag` 都可能作为路由标签；其中 DNS server tag 是 DNS 客户端查询时的 inbound 标签。未声明的内置 `api` 名暂时放行（OQ-19）。
-- 未展开的 `servers`/`vnext` 等旧形态仍按 Raw 原样保留；顶层单服务器必填规则只对相应强类型结构生效，避免对旧形态误报。
+- 未展开的 `servers`/`vnext` 等旧形态在用户显式迁移（CB-22）前仍按 Raw 原样保留；顶层单服务器必填规则只对相应强类型结构生效，避免对旧形态误报。二进制仍兼容数字端口旧形态、源码出站结构无这些键的差异事实见 ADR-0008 与 reference.md §2；原生校验按真实结果呈现。
 
 ### 4.3 语义校验
 

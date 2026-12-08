@@ -1,11 +1,13 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
 	"XrayForge/internal/app"
+	"XrayForge/internal/domain"
 	"XrayForge/internal/validation"
 )
 
@@ -230,6 +232,72 @@ func TestProtocolSwitchKeepsRawSettings(t *testing.T) {
 	}
 	if tag, _ := in.Tag.Value(); tag != "renamed-before-switch" {
 		t.Fatalf("协议切换丢失 tag: %q", tag)
+	}
+}
+
+func legacyMigrationApp(t *testing.T) *App {
+	t.Helper()
+	svc := &app.ConfigService{}
+	session, err := svc.ParseSession([]byte(`{"inbounds":[],"outbounds":[{"protocol":"vmess","tag":"proxy",
+    "settings":{"vnext":[{"address":"example.com","port":443,"users":[{"id":"b831381d-6324-4d53-ad4f-8cda48b30811","alterId":0}]}]}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := NewApp(session)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	return a
+}
+
+func TestCtrlKShowsMigrationPreviewAndCancelKeepsOriginal(t *testing.T) {
+	a := legacyMigrationApp(t)
+	a.openOutbound(0)
+	pressKey(a, "ctrl+k")
+	top := a.stack[len(a.stack)-1]
+	screen, ok := top.(*jsonEditScreen)
+	if !ok {
+		t.Fatalf("未进入迁移预览: %T", top)
+	}
+	if strings.Contains(screen.value, `"vnext"`) || !strings.Contains(screen.value, `"address"`) {
+		t.Errorf("预览不是扁平形态: %s", screen.value)
+	}
+	if !strings.Contains(screen.message, "alterId") {
+		t.Errorf("未映射字段未告警: %q", screen.message)
+	}
+	pressKey(a, "esc")
+	if got := a.session.ProtocolSettingsJSON(domain.ProtocolOutbound, 0); !strings.Contains(got, `"vnext"`) {
+		t.Errorf("取消后原配置被改动: %s", got)
+	}
+}
+
+func TestCtrlKAppliesMigrationAfterConfirm(t *testing.T) {
+	a := legacyMigrationApp(t)
+	a.openOutbound(0)
+	pressKey(a, "ctrl+k")
+	pressKey(a, "ctrl+s")
+	if a.stack[len(a.stack)-1].Kind() != screenForm {
+		t.Fatalf("应用后未回到表单: %v", a.stack[len(a.stack)-1].Kind())
+	}
+	got := a.session.ProtocolSettingsJSON(domain.ProtocolOutbound, 0)
+	if strings.Contains(got, `"vnext"`) || !strings.Contains(got, `"address"`) {
+		t.Errorf("迁移未生效: %s", got)
+	}
+	if !a.session.Dirty {
+		t.Error("应用迁移后应落脏标记")
+	}
+}
+
+func TestCtrlKRejectsInboundAndFlatOutbound(t *testing.T) {
+	a := testApp(t)
+	a.openInbound(0)
+	pressKey(a, "ctrl+k")
+	if !strings.Contains(a.message, "仅适用于出站") || len(a.stack) != 2 {
+		t.Errorf("入站不应提供迁移: msg=%q stack=%d", a.message, len(a.stack))
+	}
+	a2 := testApp(t)
+	a2.openOutbound(0)
+	pressKey(a2, "ctrl+k")
+	if !strings.Contains(a2.message, "不支持旧形态迁移") || len(a2.stack) != 2 {
+		t.Errorf("扁平出站不应提供迁移: msg=%q stack=%d", a2.message, len(a2.stack))
 	}
 }
 

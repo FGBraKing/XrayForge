@@ -8,15 +8,16 @@
 
 | 目录 | 来源 | 版本 | 用途 | 是否入库 |
 |---|---|---|---|---|
-| `reference/Xray-core` | `github.com/XTLS/Xray-core` | 26.11.9 | 键名、类型、必填性、默认值的唯一事实来源 | 否（`.gitignore`） |
+| `reference/Xray-core` | `https://github.com/XTLS/Xray-core.git` | 26.11.9 | 键名、类型、必填性、默认值的唯一事实来源 | 否（`.gitignore`） |
 | `reference/Xray-examples` | `github.com/XTLS/Xray-examples` | 未记录 | 往返测试样本 | 否 |
 
 ### 1.1 版本与获取日期
 
 - Xray-core 版本 **26.11.9**，取自 `core/core.go` 的 `Version_x` / `Version_y` / `Version_z`。
 - 上游 tag 形如 `vX.Y.Z`（`.github/workflows/docker.yml` 的 tag 校验正则为 `^v[0-9]+\.[0-9]`）。
-- 本机副本获取日期：**2026-12-07**。业主确认两个仓库均取最新版，不核实 git 历史（OQ-6）。
+- 本机副本获取日期：**2026-12-07**。业主确认 2026-12-08：副本取自 `https://github.com/XTLS/Xray-core.git`，仅删除 `.git` 历史，内容不是手工拼凑；按 OQ-6 不核实提交号。
 - 因此规范复核的基线是「**版本号 + 获取日期**」，不是提交号。若将来需要严格复现某次核实结果，应改为从指定 tag 克隆并记录提交号。
+- **源码快照 ≠ 本机发行二进制**：同为 26.11.9，源码出站结构已无 `vnext` / `servers` JSON 键，但 Homebrew 二进制仍兼容数字端口旧形态。差异事实与测试见 [ADR-0008](./adr/0008-legacy-outbound-migration.md)；不能用「版本一致」推断行为一致。
 
 ### 1.2 获取方式（可选）
 
@@ -36,9 +37,10 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 在注释掉最后一个字段后留下尾逗号，真实 Xray 26.11.9 也以 `invalid character '}' looking for beginning of object key string`
 拒绝。因此无损往返语料为 **96 个可解析样本 + 2 个上游无效语法样本**；后者用于语法错误测试，不计入往返通过数。
 
-语法可解析不等于配置可通过 Build：`Shadowsocks-TCP/client.jsonc` 使用 `settings.servers[]`，
-但 26.11.9 的 `ShadowsocksClientConfig` 只有顶层 `address/port/method/password`（`infra/conf/shadowsocks.go:180-187`），
+语法可解析不等于配置可通过 Build：`Shadowsocks-TCP/client.jsonc` 的 `settings.servers[0].port` 是字符串，
 真实 `xray run -test` 以 `cannot unmarshal string into ... servers.0.port` 拒绝。
+2026-12-08 复核进一步确认：本机 26.11.9 二进制**能接受**数字端口的 `servers` / `vnext`，
+但该兼容形态在源码快照的出站结构体中没有 JSON 键（见 [ADR-0008](./adr/0008-legacy-outbound-migration.md)）。
 这类样本仍可用于「无损往返」，但不能作为协议正例或语义合法依据；协议正例以源码结构和手工构造为准。
 
 结论：

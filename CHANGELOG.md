@@ -8,6 +8,10 @@
 
 ## [未发布]
 
+### 新增
+
+- 出站协议表单新增 `Ctrl+K`「旧 → 扁平迁移」：对 VMess/VLESS/Shadowsocks/Trojan/Socks 的单服务器 `settings.vnext` / `settings.servers` 先预览迁移后的扁平 JSON，确认后应用，可用 `u` 还原到迁移前条目；数组非单元素、目标键已存在时安全中止，未知子键原样保留并告警，VLESS 缺 `encryption` 时按源码要求补 `"none"`。旧形态在源码快照的出站结构中无对应 JSON 键，本机 26.11.9 二进制仍兼容数字端口旧形态，详见 [ADR-0008](./docs/adr/0008-legacy-outbound-migration.md) 与 [reference.md](./docs/reference.md) §2。真实终端走查见 [test.md](./docs/test.md) §7.5。
+
 ### 补丁修复
 
 - 条目表单凭据显隐（`Ctrl+B`）改为原地切换掩码，不再重置焦点；明文切换后仍停留在原字段。字段切换（Tab / Shift+Tab）补回归测试守护。此修复（`e562e5a`）已合入 `main`（`cce1128`）并推送，但发布点 tag `v0.1.1`（`61d2f67`）早于它，未包含在 0.1.1 中，将随下一版本发布（2026-12-07 复核）。详见 [docs/reviews/2026-12-07-0.1.1-closure-review.md](./docs/reviews/2026-12-07-0.1.1-closure-review.md)。

@@ -28,7 +28,7 @@ type protocolForm struct {
 
 func (f *protocolForm) Kind() screenKind { return screenForm }
 func (f *protocolForm) Footer() string {
-	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  e settings JSON  Ctrl+S 应用"
+	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  e settings JSON  Ctrl+K 迁移  Ctrl+S 应用"
 }
 
 func (f *protocolForm) item() (protocol, tag string) {
@@ -369,6 +369,34 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			f.app.push(newJSONEditScreen(f.app, "settings", initial, func(raw string) error {
 				return f.app.session.SetProtocolSettingsJSON(f.kind, f.index, raw)
 			}))
+			return f, nil
+		case keyMigrate:
+			if f.kind != domain.ProtocolOutbound {
+				f.app.message = "旧形态迁移仅适用于出站"
+				return f, nil
+			}
+			if err := f.commit(); err != nil {
+				f.app.message = err.Error()
+				return f, nil
+			}
+			preview, err := f.app.session.PreviewOutboundMigration(f.index)
+			if err != nil {
+				f.app.message = err.Error()
+				return f, nil
+			}
+			screen := newJSONEditScreen(f.app, "旧 → 扁平迁移 · settings", preview.JSON, func(raw string) error {
+				if err := f.app.session.SetProtocolSettingsJSON(domain.ProtocolOutbound, f.index, raw); err != nil {
+					return err
+				}
+				f.app.message = "已迁移为扁平 settings；返回列表后按 u 可还原"
+				f.protocolFormRebuild()
+				return nil
+			})
+			if len(preview.Unmapped) > 0 {
+				screen.message = "未映射字段已原样保留（当前版本不识别）：" + strings.Join(preview.Unmapped, ", ")
+			}
+			f.app.message = "迁移预览：Ctrl+S 应用，Esc 取消；应用后 u 可还原"
+			f.app.push(screen)
 			return f, nil
 		}
 	}
