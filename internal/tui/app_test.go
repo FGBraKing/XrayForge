@@ -290,10 +290,10 @@ func TestDefaultHintOnlyWhenVerified(t *testing.T) {
 	}
 }
 
-func TestOverviewShowsUnverifiedCount(t *testing.T) {
+func TestOverviewOmitsUnverifiedCountWhenAllVerified(t *testing.T) {
 	a := testApp(t)
-	if !strings.Contains(a.View().Content, "未核实 2") {
-		t.Fatalf("总览未显示 VLESS 的未核实字段数: %s", a.View().Content)
+	if strings.Contains(a.View().Content, "未核实 ") {
+		t.Fatalf("全部字段已核实时总览不应显示未核实计数: %s", a.View().Content)
 	}
 }
 

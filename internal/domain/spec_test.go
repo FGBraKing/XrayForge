@@ -8,7 +8,7 @@ type specSample struct {
 }
 
 func TestMustRegisterAcceptsConsistentSpec(t *testing.T) {
-	spec := MustRegister[specSample]("specSample", []FieldSpec{{Name: "name", GoName: "Name"}})
+	spec := MustRegister[specSample]("specSample", []FieldSpec{{Name: "name", GoName: "Name", Verified: true}})
 	if got, ok := spec.Field("NAME"); !ok || got.Name != "name" {
 		t.Fatalf("大小写不敏感匹配失败: %#v, %v", got, ok)
 	}
@@ -37,6 +37,24 @@ func TestMustRegisterRejectsUnregisteredExportedField(t *testing.T) {
 		}
 	}()
 	MustRegister[extra]("extraField", nil)
+}
+
+func TestAllJSONFieldsVerified(t *testing.T) {
+	var checked int
+	for _, spec := range registry.m {
+		for _, field := range spec.Fields() {
+			if field.Kind == FieldKindDispatch {
+				continue
+			}
+			checked++
+			if !field.Verified {
+				t.Errorf("%s.%s 仍有 Verified=false（DEBT-04 B1 后不应存在未核实的 JSON 字段）", spec.TypeName, field.Name)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("守护覆盖不完整：未检查任何 JSON 字段")
+	}
 }
 
 func TestFieldSpecReturnsDeepCopy(t *testing.T) {

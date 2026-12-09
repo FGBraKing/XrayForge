@@ -124,6 +124,39 @@ func TestInvariantTypedUserArraysRoundTrip(t *testing.T) {
 	}
 }
 
+func TestVLESSRemainderSubstructuresRoundTrip(t *testing.T) {
+	src := `{
+  "inbounds": [
+    {"protocol":"vless","listen":"127.0.0.1","port":443,"settings":{
+      "decryption":"none",
+      "users":[
+        {"id":"aaaaaaaabbbbccccddddeeeeffff0000",
+         "reverse":{"tag":"bridge-1","sniffing":{"enabled":true}},
+         "testseed":[1,2,3,4]}
+      ],
+      "fallbacks":[
+        // 六个键与嵌套 dest 原样保留
+        {"name":"fallback-1","alpn":"h2","path":"/fallback","type":"unix","dest":{"address":"/tmp/x.sock"},"xver":1}
+      ],
+      "testseed":[5,6,7,8]
+    }}
+  ],
+  "outbounds": []
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("VLESS reverse/fallbacks/testseed 往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
 func TestInvariantInvalidUserArraySurvives(t *testing.T) {
 	src := `{"inbounds":[{"protocol":"vless","settings":{"users":[1,2]}}],"outbounds":[]}`
 	v := parseSrc(t, src)

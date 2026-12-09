@@ -295,7 +295,7 @@ XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./intern
 
 ## 8. 文档一致性检查
 
-文档层面的漂移已由 `internal/arch/doc_test.go` 工具化，随 `go test ./internal/arch/...` 执行（DEBT-06 第一步）：
+文档层面的漂移已由 `internal/arch/doc_test.go` 工具化，随 `go test ./internal/arch/...` 执行；这是 DEBT-06 的偿还证据，本地门禁即当前唯一门禁：
 
 | 测试 | 守护内容 |
 |---|---|

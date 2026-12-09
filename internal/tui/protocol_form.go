@@ -86,9 +86,13 @@ func (f *protocolForm) rebuild() {
 						Title(fmt.Sprintf("%s · %d 项", fieldTitle(field), fieldValue.Len())).
 						Description(fmt.Sprintf("Ctrl+G 打开条目列表（当前 %d 个可编辑列表）", len(f.lists))))
 				} else {
+					desc := "当前版本无专用编辑控件；按 e 编辑完整 settings JSON"
+					if !field.Verified {
+						desc = "子结构未核实；按 e 编辑完整 settings JSON"
+					}
 					fields = append(fields, huh.NewNote().
 						Title(fieldTitle(field)+"（未展开，原样保留）").
-						Description("子结构未核实；按 e 编辑完整 settings JSON"))
+						Description(desc))
 				}
 				continue
 			}

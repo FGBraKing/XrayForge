@@ -17,6 +17,10 @@
 - 结构错误诊断细分：期望对象的字段收到标量或数组时新增 `structure.not_object`（此前统一报 `structure.type_mismatch`）；解码期把期望/实际形状记入 `RawField`，校验层据此分流。期望数组等其它形状不符仍报 `structure.type_mismatch`，错误文案与原值保留行为不变。见 [design/validation.md](./docs/design/validation.md) §3。
 - 导出格式改为无损保留空白行与源文件缩进宽度：4 空格缩进、分组空行与注释前后空行现在原样写回，无源文件时默认 2 空格；只改内容时导出的 `diff` 不再出现格式噪声。空白行纳入值树相等判定，缩进宽度仅作输出格式属性。见 [ADR-0009](./docs/adr/0009-lossless-blank-lines-and-indent.md) 与 [test.md](./docs/test.md) §7.11。
 
+### 变更
+
+- VLESS `reverse` / `fallbacks` / `testseed` 的子结构事实已核实并纳入声明表（[ADR-0010](./docs/adr/0010-full-field-spec-verification.md)，DEBT-04 B1），配置值与无损行为不变。总览因此不再显示这些字段的「未核实」计数；表单中已核实但无专用控件的数组字段，提示改为说明缺少编辑控件而非「子结构未核实」。
+
 ### 补丁修复
 
 - 修复旧形态迁移的认证丢失与提示（OQ-32～34）：SOCKS 标准 `settings.servers[0].users[0]` 的 `user/pass/level` 现按官方样本展开为扁平字段；多用户、空数组、非对象、服务器与用户同名冲突或顶层已有同名键时安全中止，错误只列路径与键名、不输出值；未识别的 `users` 不再静默跳过，而是保留并告警。VMess/VLESS 的 `multiplex` 纳入展开集合，旧节点携带时值与注释保留。迁移应用后的提示恢复为「已迁移为扁平 settings；返回列表后按 u 可还原」，不再被通用 JSON 保存提示覆盖。五种协议的迁移输出均直接由真实 Xray 26.11.9 校验接受，回归与终端记录见 [test.md](./docs/test.md) §7.9。

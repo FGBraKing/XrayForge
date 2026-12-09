@@ -24,7 +24,7 @@ XrayForge
 
 Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯一出处）**，本节不重述事实本身，只写「该事实对需求意味着什么」。
 
-字段级规范按需展开（OQ-12 已关闭）：只有表单或校验需要的子结构才展开并核实，不追求全部字段核完。完整清单、类型、必填性、默认值与条件依赖的剩余部分见 [design/config-spec.md](./design/config-spec.md) §3，核实前不实现对应约束。
+字段级规范按 [ADR-0010](./adr/0010-full-field-spec-verification.md) 全量核实、独立批次推进（OQ-12 原「按需展开」结论已被修订）：[design/config-spec.md](./design/config-spec.md) §3 的每个未展开子结构逐项对照源码核实；类型、必填性、默认值与条件依赖的剩余部分也登记在该清单，核实前不实现对应约束。
 
 ### 2.1 命令行接口
 
