@@ -157,6 +157,39 @@ func TestVLESSRemainderSubstructuresRoundTrip(t *testing.T) {
 	}
 }
 
+func TestVLESSOutboundAndFreedomSubstructuresRoundTrip(t *testing.T) {
+	src := `{
+  "outbounds": [
+    {"protocol":"vless","tag":"vless-out","settings":{
+      "address":"example.com","port":443,"id":"aaaaaaaabbbbccccddddeeeeffff0000","encryption":"none",
+      "multiplex":{"concurrency":4,"xudpConcurrency":2,"xudpProxyUDP443":"reject"},
+      "reverse":{"tag":"bridge-1","sniffing":{"enabled":true}},
+      "testseed":[1,2,3,4]
+    }},
+    {"protocol":"freedom","tag":"freedom-out","settings":{
+      "fragment":{"packets":"tlshello","length":"100-200","interval":"10-20","maxSplit":2},
+      "noises":[{"type":"str","packet":"hello","delay":"1-2","applyTo":"ip"}],
+      "ipsBlocked":["geoip:private"],
+      "firewall":[{"action":"block","network":"tcp","port":"80-90","ip":["geoip:cn"],"delay":"1-2","logLevel":"warning","reply":{"type":"http"}}],
+      "finalRules":[{"action":"allow"}]
+    }}
+  ],
+  "inbounds": []
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("VLESS 出站/freedom 子结构往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
 func TestInvariantInvalidUserArraySurvives(t *testing.T) {
 	src := `{"inbounds":[{"protocol":"vless","settings":{"users":[1,2]}}],"outbounds":[]}`
 	v := parseSrc(t, src)

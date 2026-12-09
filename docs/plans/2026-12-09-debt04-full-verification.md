@@ -56,7 +56,7 @@ XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...
 | 批次 | 状态 | 证据 |
 |---|---|---|
 | B1 | 已完成（2026-12-09） | 4 处 `Verified=false` 已置 true；`TestAllJSONFieldsVerified` / `TestSourceProvenance` / `TestVLESSRemainderSubstructuresRoundTrip` 通过；config-spec §3 M1-1 已更新 |
-| B2 | 待开始 | — |
+| B2 | 已完成（2026-12-09） | 9 处出站 Raw 子结构事实写入 `ConstraintSource`；`TestVLESSOutboundAndFreedomSubstructureFacts` / `TestVLESSOutboundAndFreedomSubstructuresRoundTrip` / `TestSourceProvenance` / `TestEmbeddedExamplesCodecRoundTrip` 通过；config-spec §3 M1-2 已更新 |
 | B3 | 待开始 | — |
 | B4 | 待开始 | — |
 | B5 | 待开始 | — |

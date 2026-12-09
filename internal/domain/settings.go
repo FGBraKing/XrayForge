@@ -276,10 +276,10 @@ func registerCoreSettings() {
 		{Name: "flow", GoName: "Flow", Shape: ShapeScalar, Enum: []string{"", "xtls-rprx-vision", "xtls-rprx-vision-udp443"}, Source: "infra/conf/vless.go:265,290-295", Verified: true},
 		{Name: "seed", GoName: "Seed", Shape: ShapeScalar, Secret: true, Source: "infra/conf/vless.go:266；Build 中未使用", Verified: true},
 		{Name: "encryption", GoName: "Encryption", Shape: ShapeScalar, Required: true, Source: "infra/conf/vless.go:267,321-363；空值会报错，通常填 none", Verified: true},
-		{Name: "multiplex", GoName: "Multiplex", Shape: ShapeRaw, Source: "infra/conf/vless.go:268,240-257", Verified: true},
-		{Name: "reverse", GoName: "Reverse", Shape: ShapeRaw, Source: "infra/conf/vless.go:269", Verified: true},
+		{Name: "multiplex", GoName: "Multiplex", Shape: ShapeRaw, Source: "infra/conf/vless.go:268", ConstraintSource: "infra/conf/vless.go:240-244,246-257；proxy/vless/multiplex/client.go:21-33；concurrency/xudpConcurrency 为 int16 且非负，xudpProxyUDP443 取 reject/allow/skip（空默认 reject），双 0 时不启用", Verified: true},
+		{Name: "reverse", GoName: "Reverse", Shape: ShapeRaw, Source: "infra/conf/vless.go:269", ConstraintSource: "infra/conf/vless.go:218-221,223-237；tag 必填，sniffing 为可选 SniffingConfig", Verified: true},
 		{Name: "testpre", GoName: "Testpre", Shape: ShapeScalar, Source: "infra/conf/vless.go:270", Verified: true},
-		{Name: "testseed", GoName: "Testseed", Shape: ShapeRaw, Source: "infra/conf/vless.go:271", Verified: true},
+		{Name: "testseed", GoName: "Testseed", Shape: ShapeRaw, Source: "infra/conf/vless.go:271", ConstraintSource: "infra/conf/vless.go:271；元素为 uint32 数组", Verified: true},
 	})
 	VMessUserSpec = MustRegister[VMessUser]("VMessUser", []FieldSpec{
 		{Name: "id", GoName: "ID", Shape: ShapeScalar, Required: true, Pattern: "xray-uuid", Secret: true, Source: "infra/conf/vmess.go:19,88-92", Verified: true},
@@ -333,13 +333,13 @@ func registerCoreSettings() {
 		{Name: "domainStrategy", GoName: "DomainStrategy", Shape: ShapeScalar, Enum: FreedomStrategies(), EnumFold: true, Source: "infra/conf/freedom.go:22,91-93", Verified: true},
 		{Name: "redirect", GoName: "Redirect", Shape: ShapeScalar, Source: "infra/conf/freedom.go:23", Verified: true},
 		{Name: "userLevel", GoName: "UserLevel", Shape: ShapeScalar, Source: "infra/conf/freedom.go:24", Verified: true},
-		{Name: "fragment", GoName: "Fragment", Shape: ShapeRaw, Source: "infra/conf/freedom.go:25", Verified: true},
-		{Name: "noise", GoName: "Noise", Shape: ShapeRaw, Source: "infra/conf/freedom.go:26", Verified: true},
-		{Name: "noises", GoName: "Noises", Shape: ShapeRaw, Source: "infra/conf/freedom.go:27", Verified: true},
+		{Name: "fragment", GoName: "Fragment", Shape: ShapeRaw, Source: "infra/conf/freedom.go:25", ConstraintSource: "infra/conf/freedom.go:34-39,121-172；packets 取 tlshello/空/区间，length 与 interval 必填、maxSplit 可选，取值均为 Int32Range（整数或 \"a-b\"）", Verified: true},
+		{Name: "noise", GoName: "Noise", Shape: ShapeRaw, Source: "infra/conf/freedom.go:26", ConstraintSource: "infra/conf/freedom.go:41-46,174-176；26.11.9 Build 直接报已移除，应改用 noises", Verified: true},
+		{Name: "noises", GoName: "Noises", Shape: ShapeRaw, Source: "infra/conf/freedom.go:27", ConstraintSource: "infra/conf/freedom.go:41-46,178-187,233-286；元素为 Noise，type 取 rand/str/hex/base64，applyTo 取 ip/ipv4/ipv6（大小写不敏感）", Verified: true},
 		{Name: "proxyProtocol", GoName: "ProxyProtocol", Shape: ShapeScalar, Source: "infra/conf/freedom.go:28", Verified: true},
-		{Name: "ipsBlocked", GoName: "IPsBlocked", Shape: ShapeRaw, Source: "infra/conf/freedom.go:29", Verified: true},
-		{Name: "firewall", GoName: "Firewall", Shape: ShapeRaw, Source: "infra/conf/freedom.go:30", Verified: true},
-		{Name: "finalRules", GoName: "FinalRules", Shape: ShapeRaw, Source: "infra/conf/freedom.go:31", Verified: true},
+		{Name: "ipsBlocked", GoName: "IPsBlocked", Shape: ShapeRaw, Source: "infra/conf/freedom.go:29", ConstraintSource: "infra/conf/freedom.go:29,84-87；StringList 形态，已移除并迁移到 firewall，Build 仅告警", Verified: true},
+		{Name: "firewall", GoName: "Firewall", Shape: ShapeRaw, Source: "infra/conf/freedom.go:30", ConstraintSource: "infra/conf/freedom.go:48-57,215-228,289-359；元素键 action/network/port/ip/delay/logLevel/reply/blockDelay，action 取 allow/block", Verified: true},
+		{Name: "finalRules", GoName: "FinalRules", Shape: ShapeRaw, Source: "infra/conf/freedom.go:31", ConstraintSource: "infra/conf/freedom.go:31,216-221；firewall 的废弃别名，firewall 为空时接管，元素结构同 firewall", Verified: true},
 	})
 	BlackholeSpec = MustRegister[BlackholeSettings]("BlackholeSettings", []FieldSpec{
 		{Name: "response", GoName: "Response", Shape: ShapeRaw, Source: "infra/conf/blackhole.go:19,29-44", Verified: true},

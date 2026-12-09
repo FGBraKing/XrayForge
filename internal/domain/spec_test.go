@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 type specSample struct {
 	Base
@@ -54,6 +57,46 @@ func TestAllJSONFieldsVerified(t *testing.T) {
 	}
 	if checked == 0 {
 		t.Fatal("守护覆盖不完整：未检查任何 JSON 字段")
+	}
+}
+
+func TestVLESSOutboundAndFreedomSubstructureFacts(t *testing.T) {
+	cases := map[string]map[string]string{
+		"VLESSOutboundSettings": {
+			"multiplex": "concurrency",
+			"reverse":   "tag",
+			"testseed":  "uint32",
+		},
+		"FreedomSettings": {
+			"fragment":   "Int32Range",
+			"noise":      "已移除",
+			"noises":     "rand/str/hex/base64",
+			"ipsBlocked": "StringList",
+			"firewall":   "allow/block",
+			"finalRules": "废弃别名",
+		},
+	}
+	for typeName, fields := range cases {
+		var spec *TypeSpec
+		for _, s := range registry.m {
+			if s.TypeName == typeName {
+				spec = s
+				break
+			}
+		}
+		if spec == nil {
+			t.Fatalf("未找到声明表 %s", typeName)
+		}
+		for name, token := range fields {
+			field, ok := spec.Field(name)
+			if !ok || !field.Verified {
+				t.Errorf("%s.%s 未核实（found=%v, verified=%v）", typeName, name, ok, ok && field.Verified)
+				continue
+			}
+			if !strings.Contains(field.ConstraintSource, token) {
+				t.Errorf("%s.%s 的 ConstraintSource 缺少 %q: %s", typeName, name, token, field.ConstraintSource)
+			}
+		}
 	}
 }
 
