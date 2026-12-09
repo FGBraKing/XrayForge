@@ -102,7 +102,7 @@ func registerSegments() {
 	DNSSpec = MustRegister[DNSConfig]("DNSConfig", []FieldSpec{
 		{Name: "servers", GoName: "Servers", Shape: ShapeRaw, Source: "infra/conf/dns.go:165；server 字段见 :19-36", Verified: true},
 		{Name: "script", GoName: "Script", Shape: ShapeScalar, Source: "infra/conf/dns.go:166", Verified: true},
-		{Name: "hosts", GoName: "Hosts", Shape: ShapeRaw, Source: "infra/conf/dns.go:167", Verified: true},
+		{Name: "hosts", GoName: "Hosts", Shape: ShapeRaw, Source: "infra/conf/dns.go:167", ConstraintSource: "infra/conf/dns.go:180-214,248-270；hosts 为对象，键按 ParseDomainRule(Domain_Full) 解析，值为单个地址或地址数组（Address 可为域名/IP/env:），非对象报 invalid DNS hosts", Verified: true},
 		{Name: "clientIp", GoName: "ClientIP", Shape: ShapeRaw, Source: "infra/conf/dns.go:168", Verified: true},
 		{Name: "tag", GoName: "Tag", Shape: ShapeScalar, Source: "infra/conf/dns.go:169", Verified: true},
 		{Name: "queryStrategy", GoName: "QueryStrategy", Shape: ShapeScalar, Enum: DNSQueryStrategies(), EnumFold: true, EnumFallback: true, Source: "infra/conf/dns.go:170,398-410；未知值回退 UseIP", Verified: true},
@@ -115,7 +115,7 @@ func registerSegments() {
 		{Name: "useSystemHosts", GoName: "UseSystemHosts", Shape: ShapeScalar, Source: "infra/conf/dns.go:177", Verified: true},
 	})
 	RoutingSpec = MustRegister[RoutingConfig]("RoutingConfig", []FieldSpec{
-		{Name: "rules", GoName: "Rules", Shape: ShapeRaw, Source: "infra/conf/router.go:72；rule 键见 :140-160", Verified: true},
+		{Name: "rules", GoName: "Rules", Shape: ShapeRaw, Source: "infra/conf/router.go:72", ConstraintSource: "infra/conf/router.go:127-160,167-221；元素 RawFieldRule 22 键，outboundTag 优先于 balancerTag（都空报错），domains 覆盖 domain，sourceIP 为空时回退 source；domain/ip/sourceIP 走 geodata 规则，port/network 走通用列表", Verified: true},
 		{Name: "domainStrategy", GoName: "DomainStrategy", Shape: ShapeScalar, Enum: []string{"", "AsIs", "IPIfNonMatch", "IPOnDemand"}, EnumFold: true, EnumFallback: true, Source: "infra/conf/router.go:73,78-92；未知值回退 AsIs", Verified: true},
 		{Name: "balancers", GoName: "Balancers", Shape: ShapeRaw, Source: "infra/conf/router.go:74；字段见 :21-25", Verified: true},
 		{Name: "script", GoName: "Script", Shape: ShapeScalar, Source: "infra/conf/router.go:75,97-99", Verified: true},

@@ -231,8 +231,8 @@ func init() {
 	SniffingSpec = MustRegister[Sniffing]("Sniffing", []FieldSpec{
 		{Name: "enabled", GoName: "Enabled", Shape: ShapeScalar, Source: "infra/conf/xray.go:64", Verified: true},
 		{Name: "destOverride", GoName: "DestOverride", Shape: ShapeRaw, Enum: []string{"http", "tls", "https", "ssl", "quic", "fakedns", "fakedns+others"}, Source: "infra/conf/xray.go:65,75-87", Verified: true},
-		{Name: "domainsExcluded", GoName: "DomainsExcluded", Shape: ShapeRaw, Source: "infra/conf/xray.go:66", Verified: true},
-		{Name: "ipsExcluded", GoName: "IPsExcluded", Shape: ShapeRaw, Source: "infra/conf/xray.go:67", Verified: true},
+		{Name: "domainsExcluded", GoName: "DomainsExcluded", Shape: ShapeRaw, Source: "infra/conf/xray.go:66", ConstraintSource: "infra/conf/xray.go:90-93；common/geodata/rule_parser.go:161-190；StringList，元素按 geodata 域名规则解析，默认子串匹配，支持 geosite:/ext: 与 ! 前缀", Verified: true},
+		{Name: "ipsExcluded", GoName: "IPsExcluded", Shape: ShapeRaw, Source: "infra/conf/xray.go:67", ConstraintSource: "infra/conf/xray.go:95-98；common/geodata/rule_parser.go:16-48；StringList，元素按 geodata IP 规则解析，支持 geoip:/ext-ip: 与 ! 前缀", Verified: true},
 		{Name: "metadataOnly", GoName: "MetadataOnly", Shape: ShapeScalar, Source: "infra/conf/xray.go:68", Verified: true},
 		{Name: "routeOnly", GoName: "RouteOnly", Shape: ShapeScalar, Source: "infra/conf/xray.go:69", Verified: true},
 	})

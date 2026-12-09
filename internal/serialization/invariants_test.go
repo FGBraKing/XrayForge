@@ -256,6 +256,44 @@ func TestStreamSettingsTransportSubstructuresRoundTrip(t *testing.T) {
 	}
 }
 
+func TestGeodataAndSegmentSubstructuresRoundTrip(t *testing.T) {
+	src := `{
+  "dns": {
+    "hosts": {
+      "example.com": ["1.2.3.4", "5.6.7.8"],
+      "geosite:private": "dns.google"
+    }
+  },
+  "routing": {
+    "rules": [
+      {"ruleTag":"r1","type":"field","outboundTag":"direct",
+       "domain":["geosite:private"],"domains":["domain:example.com"],
+       "ip":["geoip:private","!geoip:cn"],"port":"80-90","network":"tcp",
+       "sourceIP":["0.0.0.0/0"],"attrs":{"user":"test"}}
+    ]
+  },
+  "inbounds": [
+    {"protocol":"socks","listen":"127.0.0.1","port":1080,
+     "sniffing":{"enabled":true,"destOverride":["http","tls"],
+       "domainsExcluded":["geosite:private","!example.com"],
+       "ipsExcluded":["geoip:private"]}}
+  ],
+  "outbounds": []
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("geodata/DNS hosts/routing 子结构往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
 func TestInvariantInvalidUserArraySurvives(t *testing.T) {
 	src := `{"inbounds":[{"protocol":"vless","settings":{"users":[1,2]}}],"outbounds":[]}`
 	v := parseSrc(t, src)
