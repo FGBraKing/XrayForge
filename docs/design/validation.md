@@ -93,7 +93,7 @@ type NativeResult struct {
 | reference | `reference.dangling_dns_tag` | DNS 客户端标签无 `routing[].inboundTag` 引用；查询照常发出并走默认出站，仅提示不影响解析结果 | info |
 | version | `version.binary_mismatch` | 二进制版本与 26.11.9 不一致 | info |
 | structural | `structure.inbound_port_required` | 入站监听 IP/AnyIP 但缺少 `port`（Unix socket 与 TUN 除外） | error（`infra/conf/xray.go:131-159`） |
-| version | `version.unsupported_field` | 字段超出 `since` / `until`（首版不会触发） | warning |
+| version | `version.unsupported_field` | 显式写出的字段超出其 `since` / `until` 版本边界（仅在检测到可解析版本时） | warning |
 | xray | `xray.config_rejected` | `run -test` 判定配置无效 | error |
 | xray | `xray.env_missing` | 环境缺失（geo 资产、证书文件等），非配置错误 | warning |
 | xray | `xray.unavailable` | 二进制未配置 / 路径无效 / 无法执行 | error |
@@ -104,11 +104,7 @@ type NativeResult struct {
 
 `xray.unavailable` 与 `xray.timeout` 是 error 而不是 info：原生校验没有完成，就不能把配置标为「校验通过」。`xray.env_missing` 是 warning：配置本身可能完全正确，缺的是本机文件（见 §5）。
 
-**目录与实现的一致性**（2026-12-09 复核）：上表除标注「首版不会触发」的一项外，每个错误码均有实现与正反例测试（`internal/validation/engine_test.go`、`rules_test.go`、`native_test.go`、`negative_test.go`、`coverage_test.go`）。该项例外保留在目录中作为设计意图，当前不产生 Issue：
-
-| 错误码 | 不触发的原因 | 后续 |
-|---|---|---|
-| `version.unsupported_field` | `since` / `until` 字段级规则未实现（V-5），按业主裁决保持现状 | 见 OQ-21 结论、`version-compatibility.md` §4 |
+**目录与实现的一致性**（2026-12-09 复核）：上表每个错误码均有实现与正反例测试（`internal/validation/engine_test.go`、`rules_test.go`、`native_test.go`、`negative_test.go`、`version_test.go`、`coverage_test.go`）。`version.unsupported_field` 的正反例为 `TestVersionBoundIssueHasBothExamples` 与 `TestVersionUnsupportedFieldHasBothExamples`。
 
 新增或移除错误码时，须同步更新本表与对应测试，避免目录漂移。
 
@@ -175,6 +171,8 @@ type NativeResult struct {
 - 相等：不产生 Issue。
 - 不等：产生 `version.binary_mismatch`（info），说明「本工具的字段规则按 26.11.9 整理，当前二进制为 x.y.z」。
 - 未能探测：不产生 Issue（可用性问题已由 `xray.unavailable` 报告）。
+
+**字段级边界**：`unsupportedFieldRules` 遍历已核实字段，按 `[Since, Until)` 判断显式写出的字段是否被当前二进制支持；命中时给 `version.unsupported_field`（warning），路径精确到字段。字段缺失、值为 `null`、版本未知或版本串非法都不触发。`ValidateLocal` 不执行此规则。该 warning 与降级无关，也不阻止导出；边界数据与不标边界的取舍见 [version-compatibility.md](../version-compatibility.md) §4。
 
 **降级规则**（避免误报阻止导出）：版本不一致时，把 `field.*` 与 `semantic.*` 的 error 降级为 warning，并置 `Downgraded=true`。
 `structure.*`、`reference.*`、`xray.*` 不降级——它们描述的是键是否存在、引用是否对得上、以及 Xray 自己的判定，不依赖本工具的字段规则版本。

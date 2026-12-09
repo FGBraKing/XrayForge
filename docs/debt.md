@@ -33,12 +33,12 @@
 
 | ID | 债务 | 类型 | 影响 | 触发偿还条件 | 状态 | 出处 |
 |---|---|---|---|---|---|---|
-| DEBT-02 | 字段级 `since` / `until` 版本规则未实现，`version.unsupported_field` 首版不触发 | 功能缺失 | 不提示某字段与对齐版本不匹配；`FieldSpec.Since/Until` 已预留但全空，零赋值零读取 | 引入第二个对齐版本（`AlignedVersion` 不再是唯一对齐目标）时启动字段级 `since`/`until` 规则 | 持有 | [version-compatibility.md](./version-compatibility.md) §4、[oq.md](./oq.md) OQ-21 |
 
 ## 4. 已偿还
 
 | ID | 债务 | 偿还日期 | 证据 |
 |---|---|---|---|
+| DEBT-02 | 字段级 `since` / `until` 版本规则未实现，`version.unsupported_field` 首版不触发 | 2026-12-09 | 本地同时存在 26.10.31 与 26.11.9 两份快照，触发条件已满足；三处可确证字段写入 `Since: "26.11.9"`（VLESS/VMess 出站 `multiplex`、freedom `firewall`），`unsupportedFieldRules` 按 `[Since, Until)` 在检测到版本时生成 warning。`TestVersionCompareParsesAndOrders`、`TestVersionBoundIssueHasBothExamples`、`TestVersionUnsupportedFieldHasBothExamples` 通过，`TestErrorCodeExamplesCovered` 门槛 26→27 且 `TestErrorCodeCatalogMatchesImplementation` 通过；`TestSourceProvenance` 改为按版本发现快照并真实执行（Source 196、分派槽位 17、ConstraintSource 53），出处行号按 26.11.9 快照校正 71 处。全量门禁通过，见 [roadmap.md](./roadmap.md) §2 |
 | DEBT-08 | 旧形态迁移缺真实旧样本到 Xray 的链路测试及三项 TUI 精确断言 | 2026-12-09 | `TestMigrateSOCKSStandardNestedUsers` / `TestMigrateSOCKSUnsafeUsersShapes` / `TestMigrateUnknownUsersNotSilentlyDropped` 覆盖官方 SOCKS 嵌套认证；`TestMigratedOutputPassesNativeValidation` 直接消费迁移输出提交真实 Xray 26.11.9；`TestCtrlKShowsMigrationPreviewAndCancelKeepsOriginal` 断言预览/取消的完整 JSON 与脏标记，`TestCtrlKAppliesMigrationAfterConfirm` 断言应用文本与预览完全相等及成功消息，`TestMigrationUndoRestoresLegacyShapeFromOutboundsList` 覆盖列表进入→迁移→`u` 还原。真实终端见 [test.md](./test.md) §7.9 |
 | DEBT-07 | 旧形态出站迁移（CB-22）的独立验收 | 2026-12-09 | [reviews/2026-12-09-legacy-migration-acceptance.md](./reviews/2026-12-09-legacy-migration-acceptance.md)；验收已完成，复审新发现 OQ-32～34 与 DEBT-08，不把“验收完成”等同于“实现无缺陷” |
 | DEBT-04 | 字段规范只完成机器化比对与抽样，剩余子结构未逐条人工核实 | 2026-12-09 | 按 [ADR-0010](./adr/0010-full-field-spec-verification.md) 以 B1～B6 六个独立批次完成全量核实：VLESS 入站/出站、freedom、streamSettings 安全与传输、sniffing / DNS / routing、proxySettings / policy levels / trojan / VMess / wireguard 与 Duration 使用位置均对照 26.11.9 源码写入 `ConstraintSource`；`TestAllJSONFieldsVerified`（声明表零 `Verified=false`）、`TestSourceProvenance`（53 处约束出处）与六组子结构往返测试通过，98 个官方样本不回归。[config-spec §3](./design/config-spec.md) 各行已更新；geosite/geoip 数据文件内部语义不属源码可核范围，由原生校验兜底，作为核实结论登记 |

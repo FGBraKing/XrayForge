@@ -159,7 +159,7 @@ Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯�
 | V-5 | 版本 | 二进制版本与对齐版本是否一致；字段是否超出 `since` / `until` | P1 |
 | V-6 | 原生 | 调用 `xray run -test -c <临时文件> -format json`，解析输出 | P0 |
 
-> V-5 当前只有二进制整体版本不一致提示，尚未按字段 `since/until` 生成版本规则；按业主裁决保持现状（`version-compatibility.md` §4），见 OQ-21 结论。
+> V-5 已按字段 `since`/`until` 边界生成 `version.unsupported_field` warning（仅检测到可解析版本、字段显式写出且非 `null` 时），与整体版本不一致提示并存；边界数据与取舍见 `version-compatibility.md` §4。
 
 统一校验结果模型：
 

@@ -21,7 +21,7 @@
 3. 未核实的字段可以存在于模型中，但其约束不参与校验。
 4. 不从示例反推规则；示例只能作为「这样写是合法的」的正例。
 5. **键名匹配不区分大小写**（Go `encoding/json` 语义 **[已核实]**）：规范拼写以源码 tag 为准，但用户可能写任意大小写（官方示例写 `loglevel`，源码是 `logLevel`）。声明表必须能匹配并记住原始拼写，见 [ADR-0005](../adr/0005-jsonc-ordered-value-tree.md)。
-6. `Source` 写成相对 `reference/Xray-core/` 的路径加行号（如 `infra/conf/xray.go:454`），且该版本与获取日期记录在 [reference.md](../reference.md)。`Source` **只指键定义行**（该行含 `json:"..."` tag），必须有行号，不允许粗引用；`Build()` / 结构体定义等约束逻辑另写 `ConstraintSource`（同样相对路径 + 行号，可附语义说明）。协议分派槽位是 Go 侧 settings 选择键、非 JSON 键，标 `Kind: FieldKindDispatch` 且不填出处。`internal/domain/source_test.go` 在构建期守护这三条规则。
+6. `Source` 写成相对对应版本源码快照的路径加行号（如对齐版本 26.11.9 的 `infra/conf/xray.go:454`），目录名不作为契约；版本与获取日期记录在 [reference.md](../reference.md)。`Source` **只指键定义行**（该行含 `json:"..."` tag），必须有行号，不允许粗引用；`Build()` / 结构体定义等约束逻辑另写 `ConstraintSource`（同样相对路径 + 行号，可附语义说明）。协议分派槽位是 Go 侧 settings 选择键、非 JSON 键，标 `Kind: FieldKindDispatch` 且不填出处。`internal/domain/source_test.go` 在构建期守护这三条规则。
 
 ## 2. 已核实的清单
 
@@ -130,4 +130,4 @@
 
 ## 5. 版本策略
 
-模型、校验、规范清单只对应 26.11.9；检测到其他版本时的降级规则与升级流程统一见 [version-compatibility.md](../version-compatibility.md)，本文不重复。
+模型、校验、规范清单只对应 26.11.9；检测到其他版本时的降级规则与升级流程统一见 [version-compatibility.md](../version-compatibility.md)，本文不重复。字段级版本边界写在 `FieldSpec.Since` / `Until`，只对两份快照可确证的字段登记，规则执行与取舍见 [version-compatibility.md](../version-compatibility.md) §4。

@@ -8,12 +8,13 @@
 
 | 目录 | 来源 | 版本 | 用途 | 是否入库 |
 |---|---|---|---|---|
-| `reference/Xray-core` | `https://github.com/XTLS/Xray-core.git` | 26.11.9 | 键名、类型、必填性、默认值的唯一事实来源 | 否（`.gitignore`） |
+| `reference/Xray-core-latest` | `https://github.com/XTLS/Xray-core.git` | 26.11.9 | 键名、类型、必填性、默认值的唯一事实来源；声明表 `Source` 的解析基线 | 否（`.gitignore`） |
+| `reference/Xray-core-261031` | `https://github.com/XTLS/Xray-core.git` | 26.10.31 | 字段级版本边界的对照快照，只用于确认字段新增/移除 | 否（`.gitignore`） |
 | `reference/Xray-examples` | `github.com/XTLS/Xray-examples` | 未记录 | 往返测试样本 | 否 |
 
 ### 1.1 版本与获取日期
 
-- Xray-core 版本 **26.11.9**，取自 `core/core.go` 的 `Version_x` / `Version_y` / `Version_z`。
+- 对齐版本 **26.11.9**、对照版本 **26.10.31**，均取自各快照 `core/core.go` 的 `Version_x` / `Version_y` / `Version_z`。**目录名不作为契约**：出处守护按版本发现快照，不依赖固定目录名（见 `internal/domain/source_test.go`）。
 - 上游 tag 形如 `vX.Y.Z`（`.github/workflows/docker.yml` 的 tag 校验正则为 `^v[0-9]+\.[0-9]`）。
 - 本机副本获取日期：**2026-12-07**。业主确认 2026-12-08：副本取自 `https://github.com/XTLS/Xray-core.git`，仅删除 `.git` 历史，内容不是手工拼凑；按 OQ-6 不核实提交号。
 - 因此规范复核的基线是「**版本号 + 获取日期**」，不是提交号。若将来需要严格复现某次核实结果，应改为从指定 tag 克隆并记录提交号。
@@ -22,7 +23,8 @@
 ### 1.2 获取方式（可选）
 
 ```bash
-git clone --depth 1 --branch v26.11.9 https://github.com/XTLS/Xray-core reference/Xray-core
+git clone --depth 1 --branch v26.11.9 https://github.com/XTLS/Xray-core.git reference/Xray-core-latest
+git clone --depth 1 --branch v26.10.31 https://github.com/XTLS/Xray-core.git reference/Xray-core-261031
 git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-examples
 ```
 
@@ -50,7 +52,7 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 
 ## 3. 已核实事实索引
 
-以下均为 **[已核实]**，出处相对 `reference/Xray-core/`。
+以下均为 **[已核实]**，出处相对对应版本的源码快照；对齐版本 26.11.9 的快照是声明表 `Source` 的解析基线，目录名不作为契约。
 
 ### 3.1 命令行与退出码
 
@@ -116,4 +118,4 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 
 ## 4. 引用写法
 
-文档与声明表统一写相对 `reference/Xray-core/` 的路径加行号，例如 `infra/conf/xray.go:463`。
+文档与声明表统一写相对对应版本源码快照的路径加行号，例如对齐版本 26.11.9 的 `infra/conf/xray.go:463`；目录名不作为契约，版本以各快照 `core/core.go` 为准。
