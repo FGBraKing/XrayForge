@@ -104,7 +104,19 @@ go test -race ./...
 8. 推送后复核：`xrayforge --version` 输出对应版本；tag 仍指向发布提交；`git ls-remote --heads --tags origin` 中 `origin/main` **包含**该发布提交（`git merge-base --is-ancestor <发布提交> origin/main` 成立）、远端 tag 指向该提交。不要求三者指向同一提交——发布后 main 继续前进属正常。
 9. 完成后删除本轮 `docs/plans/` 下的临时计划文件。
 
-> 检查单自身也要被检验：下一次发版按本检查单从第 1 步完整实跑一遍，并把每步实际输出贴进发布记录。第一次自检暴露的口径问题（把快照写成断言、清空「未发布」小节）见 [reviews/2026-12-07-post-0.1.1-review.md](./reviews/2026-12-07-post-0.1.1-review.md) §4。
+> 检查单自身也要被检验：发版时按本检查单从第 1 步完整实跑，并把每步实际输出贴进发布记录。第一次自检暴露的口径问题（把快照写成断言、清空「未发布」小节）见 [reviews/2026-12-07-post-0.1.1-review.md](./reviews/2026-12-07-post-0.1.1-review.md) §4。
+
+**0.2.0 执行记录（2026-12-10）**
+
+1. 版本文件为 `0.2.0`，`TestVersionMatchesChangelog` 通过。
+2. 发布前 CHANGELOG / roadmap 明确记录候选位于 `dev`、尚未合入 / 打 tag / push；推送后的状态改记到 [roadmap.md](./roadmap.md) §2 与 CHANGELOG 的 0.2.0 节，未发布小节保留为空。
+3. `go build ./...`、`go vet ./...` 通过；`gofmt -l internal cmd` 无输出；`golangci-lint fmt --diff` 无差异；`golangci-lint run` 为 `0 issues`；`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./... -count=1` 的 11 个包全部 `ok`。覆盖率实测见 §9.2。
+4. 发布前视觉与终端验收见 §7.12、§7.13、§7.14；关键屏快照包含在上述全量测试中。
+5. `git merge --no-ff dev` 在 `main` 生成合并提交 `8269e12`，两个父提交为 `b8a6a7f`（原 `main`）与 `770abae`（`dev`）。
+6. annotated tag `v0.2.0` 的对象为 `9105a0e`，指向 `8269e12`；`git tag --points-at 8269e12` 输出 `v0.2.0`。
+7. 获业主明确授权后依次执行 `git push origin main`、`git push origin dev`、`git push origin v0.2.0`，均以退出码 0 完成：`main` 从 `b8a6a7f` 快进到 `8269e12`，远端新建 `dev` 与 `v0.2.0`。
+8. 首次推送后复核：临时构建执行 `xrayforge --version` 输出 `xrayforge 0.2.0`；`git ls-remote --heads --tags origin` 显示 `refs/heads/main` = `8269e12`、`refs/heads/dev` = `770abae`、`refs/tags/v0.2.0^{}` = `8269e12`；`git merge-base --is-ancestor 8269e12 origin/main` 成立。该组值是首次推送后的快照，后续文档提交不改变 tag 指向。
+9. 本轮临时实施计划 Markdown 已在发布前删除；仓库在 `docs/plans/` 下仅跟踪固定说明文件 `README.md`。按业主要求，本次未触发或等待远端 CI。
 
 ## 7. 手工验证清单
 
@@ -338,7 +350,7 @@ XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./intern
 
 ### 7.14 2026-12-10 高频编辑真实终端走查
 
-对应发布后高频编辑批次 B。环境：`go build -o /tmp/xf-b/xrayforge ./cmd/xrayforge`；tmux 120×40；隔离 `HOME=/tmp/xf-b-home`；合成 freedom / SOCKS / DNS 配置，无真实节点或凭据。
+对应 0.2.0 高频编辑批次 B。环境：`go build -o /tmp/xf-b/xrayforge ./cmd/xrayforge`；tmux 120×40；隔离 `HOME=/tmp/xf-b-home`；合成 freedom / SOCKS / DNS 配置，无真实节点或凭据。
 
 | 场景 | 结果 | 证据 |
 |---|---|---|
@@ -401,7 +413,7 @@ go test -coverpkg=./internal/... -coverprofile=/tmp/xf-cover.out ./internal/... 
 
 > 本节是覆盖率数字与门槛的唯一登记处，其他文档只引用不重述。
 
-提交前下限（单包视角 `go test -cover ./...`）：`app` / `tui` ≥ 50%、`domain` ≥ 55%，其余包 ≥ 70%（分档依据见 OQ-24）。2026-12-07 0.1.1 复核实测：`app` 77.6%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 58.6%、`validation` 80.6%、`xray` 83.0%，各包均达标；2026-12-08 OQ-22 迁移复核实测：`app` 79.2%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 59.7%、`validation` 80.6%、`xray` 83.0%，仍全部达标。2026-12-10 数据目录与日志批次实测：`app` 79.5%、`domain` 63.1%、`jsonx` 78.1%、`logging` 73.0%、`serialization` 78.2%、`storage` 77.3%、`tui` 60.9%、`validation` 87.0%、`xray` 83.0%，各包均达标；同一批次 `XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 全部通过。2026-12-10 发布候选 A1/A2 后实测：`cmd/xrayforge` 71.7%、`tui` 61.9%，其余包不因本次改动下降，仍全部达标。2026-12-10 高频编辑与 CLI 完成后实测：`cmd/xrayforge` 80.4%、`app` 78.5%、`domain` 63.1%、`jsonx` 78.1%、`logging` 73.0%、`serialization` 78.2%、`storage` 77.3%、`tui` 63.5%、`validation` 87.1%、`xray` 83.0%，全部达标。跨包 `jsonx/value.go` 的 `isValue` 为纯接口标记方法（无语句可测）；跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
+提交前下限（单包视角 `go test -cover ./...`）：`app` / `tui` ≥ 50%、`domain` ≥ 55%，其余包 ≥ 70%（分档依据见 OQ-24）。2026-12-07 0.1.1 复核实测：`app` 77.6%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 58.6%、`validation` 80.6%、`xray` 83.0%，各包均达标；2026-12-08 OQ-22 迁移复核实测：`app` 79.2%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 59.7%、`validation` 80.6%、`xray` 83.0%，仍全部达标。2026-12-10 数据目录与日志批次实测：`app` 79.5%、`domain` 63.1%、`jsonx` 78.1%、`logging` 73.0%、`serialization` 78.2%、`storage` 77.3%、`tui` 60.9%、`validation` 87.0%、`xray` 83.0%，各包均达标；同一批次 `XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 全部通过。2026-12-10 发布候选 A1/A2 后实测：`cmd/xrayforge` 71.7%、`tui` 61.9%，其余包不因本次改动下降，仍全部达标。2026-12-10 高频编辑与 CLI 完成后实测：`cmd/xrayforge` 80.4%、`app` 78.5%、`domain` 63.1%、`jsonx` 78.1%、`logging` 73.0%、`serialization` 78.2%、`storage` 77.3%、`tui` 63.5%、`validation` 87.1%、`xray` 83.0%，全部达标；该结果对应合并前的 `dev` 候选 `770abae`。跨包 `jsonx/value.go` 的 `isValue` 为纯接口标记方法（无语句可测）；跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
 
 ### 9.3 官方样本库完整性
 
