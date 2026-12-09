@@ -231,7 +231,7 @@ Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯�
 
 | 编号 | 需求 | 优先级 | 验收标准 |
 |---|---|---|---|
-| CLI-1 | `xrayforge validate <file>` | P1 | 默认执行本地结构/字段/语义/引用/版本校验；不启动 TUI、不写入配置库、不修改源文件、不初始化日志或数据目录 |
+| CLI-1 | `xrayforge validate <file>` | P1 | 默认执行本地结构/字段/语义/引用/版本校验；配置了可用 Xray 路径时只探测版本，不执行 `run -test`；不启动 TUI、不写入配置库、不修改源文件、不初始化日志或数据目录 |
 | CLI-2 | `--native` 与 Xray 路径参数 | P1 | 追加 Xray 原生校验；支持 `--xray`、`--asset-dir`、`--cert-dir`，优先级为 flag > 环境变量 > 只读设置文件 > PATH；设置损坏只警告、不改名 |
 | CLI-3 | 文本与 `--json` 输出 | P1 | 文本含 severity/code/path/message/suggestion 与计数；JSON 为单个对象，含 file/valid/summary/issues，stdout 无额外信息；语法错误使用 `structure.syntax` 并带行列 |
 | CLI-4 | 退出码 | P1 | 0 无 error；1 配置错误或 `--fail-on-warning` 命中 warning；2 用法/读取/内部执行错误；3 已请求 native 但 unavailable/timeout/unknown_result，未能完成判定；info 不触发 warning 失败 |

@@ -238,6 +238,52 @@ func TestNativeTimeoutAndUnknownResultExitThree(t *testing.T) {
 	}
 }
 
+func TestValidateLocalUsesDetectedVersionWithoutNativeCheck(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("假二进制为 POSIX shell 脚本")
+	}
+	bin, err := filepath.Abs(filepath.Join("testdata", "fake-xray.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "xray")
+	if err := os.Symlink(bin, link); err != nil {
+		t.Fatal(err)
+	}
+	path := writeValidateFixture(t, `{"outbounds":[{"protocol":"vless","settings":{"address":"10.0.0.1","port":443,"id":"`+testUUIDForCLI+`","encryption":"none","multiplex":{}}}]}`)
+	code, stdout, _ := runValidateForTest(t, "--xray", link, "--json", path)
+	if code != 0 {
+		t.Fatalf("版本 warning 不应阻止通过：%d %s", code, stdout)
+	}
+	report := decodeValidateReport(t, stdout)
+	for _, issue := range report.Issues {
+		if issue.Code == "version.unsupported_field" {
+			t.Fatalf("假版本为 26.11.9，不应触发 since warning: %#v", issue)
+		}
+	}
+
+	old := filepath.Join(t.TempDir(), "xray-old")
+	if err := os.WriteFile(old, []byte("#!/bin/sh\necho 'Xray 26.10.31 (fake)'\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, _ = runValidateForTest(t, "--xray", old, "--json", path)
+	if code != 0 {
+		t.Fatalf("本地模式不应执行 run -test，退出码=%d", code)
+	}
+	report = decodeValidateReport(t, stdout)
+	found := false
+	for _, issue := range report.Issues {
+		if issue.Code == "version.unsupported_field" && issue.Severity == "warning" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("未带入探测版本：%#v", report.Issues)
+	}
+}
+
+const testUUIDForCLI = "aaaaaaaabbbbccccddddeeeeffff0000"
+
 func TestValidateJSONSchemaAndStdoutClean(t *testing.T) {
 	path := writeValidateFixture(t, `{"log":{"logLevel":"verbose"}}`)
 	code, stdout, stderr := runValidateForTest(t, "--json", path)

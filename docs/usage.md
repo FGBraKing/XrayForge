@@ -259,7 +259,7 @@ xrayforge validate --fail-on-warning ./config.jsonc
 xrayforge validate --native --xray /opt/homebrew/bin/xray ./config.jsonc
 ```
 
-默认只跑本地校验；`--native` 追加 Xray 原生校验。可用 `--asset-dir`、`--cert-dir` 指定资产与证书目录。未安装 Xray 时不要加 `--native`，否则会得到退出码 3（原生校验未完成），而不是“配置合法”。
+默认只跑本地校验；若配置了可用的 Xray 路径，会额外探测版本并启用版本类规则，但**不会**执行 `run -test`。`--native` 才追加 Xray 原生校验。可用 `--asset-dir`、`--cert-dir` 指定资产与证书目录。未安装 Xray 时不要加 `--native`，否则会得到退出码 3（原生校验未完成），而不是“配置合法”。
 
 | 退出码 | 含义 |
 |---|---|

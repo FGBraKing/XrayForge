@@ -133,26 +133,32 @@ func runValidateWithTimeout(args []string, getenv func(string) string, stdout, s
 	var issues []validation.Issue
 	if parseErr != nil {
 		issues = []validation.Issue{validation.SyntaxIssue(path, parseErr)}
-	} else if opts.native {
+	} else {
 		runner := xray.NewRunner(binary)
 		runner.Timeout = nativeTimeout
 		runner.AssetDir = assetDir
 		runner.CertDir = certDir
 		detected := ""
-		if probe := xray.Probe(context.Background(), binary); probe.State == xray.StateReady {
-			detected = probe.Version.String()
+		if binary != "" {
+			if probe := xray.Probe(context.Background(), binary); probe.State == xray.StateReady {
+				detected = probe.Version.String()
+			}
 		}
-		session.SetNativeChecker(app.NewNativeAdapter(runner), detected)
-		issues, err = session.ValidateAll(context.Background())
-		if err != nil {
-			issue := validateIssueJSON{Severity: "error", Code: "cli.validation_error", Path: "$",
-				Message: err.Error(), Source: "cli"}
-			return writeValidateReport(stdout, stderr, opts, validateReport{
-				File: path, Valid: false, Summary: validateSummary{Error: 1}, Issues: []validateIssueJSON{issue},
-			}, exitValidateUsage, err)
+		if opts.native {
+			session.SetNativeChecker(app.NewNativeAdapter(runner), detected)
+			issues, err = session.ValidateAll(context.Background())
+			if err != nil {
+				issue := validateIssueJSON{Severity: "error", Code: "cli.validation_error", Path: "$",
+					Message: err.Error(), Source: "cli"}
+				return writeValidateReport(stdout, stderr, opts, validateReport{
+					File: path, Valid: false, Summary: validateSummary{Error: 1}, Issues: []validateIssueJSON{issue},
+				}, exitValidateUsage, err)
+			}
+		} else {
+			issues = validation.NewEngine().Validate(context.Background(), session.Working, validation.Options{
+				DetectedVersion: detected, SkipNative: true,
+			})
 		}
-	} else {
-		issues = session.ValidateLocal()
 	}
 
 	report := makeValidateReport(path, issues)
