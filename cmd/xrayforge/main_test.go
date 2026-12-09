@@ -14,6 +14,12 @@ import (
 func TestPanicRecoveryLogsStackAndReturnsFailure(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	if err := os.MkdirAll(filepath.Join(home, ".xrayforge"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".xrayforge", "settings.json"), []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var stderr bytes.Buffer
 
 	code := run(runOptions{
@@ -81,4 +87,45 @@ func TestVersionDoesNotInitializeDataDir(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".xrayforge")); !os.IsNotExist(err) {
 		t.Fatalf("--version 不应创建数据目录，stat err = %v", err)
 	}
+}
+
+func TestRunStartupFailuresReturnOne(t *testing.T) {
+	t.Run("HOME 不可用", func(t *testing.T) {
+		t.Setenv("HOME", "")
+		var stderr bytes.Buffer
+		if code := run(runOptions{stderr: &stderr, getenv: func(string) string { return "" }}); code != 1 {
+			t.Fatalf("退出码 = %d，期望 1", code)
+		}
+		if !strings.Contains(stderr.String(), "xrayforge:") {
+			t.Fatalf("stderr 未给出错误: %q", stderr.String())
+		}
+	})
+
+	t.Run("数据目录无法创建", func(t *testing.T) {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		if err := os.WriteFile(filepath.Join(home, ".xrayforge"), []byte("blocker"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var stderr bytes.Buffer
+		if code := run(runOptions{stderr: &stderr, getenv: func(string) string { return "" }}); code != 1 {
+			t.Fatalf("退出码 = %d，期望 1", code)
+		}
+		if !strings.Contains(stderr.String(), "xrayforge:") {
+			t.Fatalf("stderr 未给出错误: %q", stderr.String())
+		}
+	})
+
+	t.Run("启动参数导入失败", func(t *testing.T) {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		var stderr bytes.Buffer
+		missing := filepath.Join(t.TempDir(), "missing.jsonc")
+		if code := run(runOptions{args: []string{missing}, stderr: &stderr, getenv: func(string) string { return "" }}); code != 1 {
+			t.Fatalf("退出码 = %d，期望 1", code)
+		}
+		if !strings.Contains(stderr.String(), "导入失败") {
+			t.Fatalf("stderr = %q，期望导入失败提示", stderr.String())
+		}
+	})
 }

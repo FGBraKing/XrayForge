@@ -19,6 +19,8 @@
 
 ## 2. 当前状态
 
+- **0.2.0 发布候选 A：已完成**（2026-12-10，`dev`，未合入 `main` / 未打 tag / 未 push）。① 文本输入不再被 `e` 等字符键截获，协议表单完整 settings JSON 改用 `F4`；`TestProtocolFormTextInputAcceptsCharacterKeys`、`TestF4OpensSettingsJSONWhileInputFocused` 通过，真实终端记录见 [test.md](./test.md) §7.12。② 入口 panic 恢复并把脱敏堆栈写入轮转日志；`TestPanicRecoveryLogsStackAndReturnsFailure`、`TestPanicLogRedactsSecretLikeText` 通过。③ 旧 macOS / Linux 数据目录手动复制到 `~/.xrayforge` 后，配置、校验计数、回收站与 Xray 设置均可读；主流程、缩放、单色、导出与回收站恢复走查见 [test.md](./test.md) §7.13。④ `version.txt` 与 CHANGELOG 冻结为 `0.2.0`；`cmd/xrayforge` 覆盖率 71.7%，全量真实 Xray `-race` 测试通过。发布候选不等于已发布；后续高频编辑与 CLI 批次仍在同一实施计划中推进。
+
 > 状态约定：只允许「未开始 / 进行中 / 已完成（逐条附退出条件证据）/ 阻塞」，禁止「主体完成」这类模糊表述（见 [workflow.md](./development/workflow.md) §10）。
 > 2026-12-07 定版 0.1.0 结论：M0 ~ M7 全部完成。M6 的七项走查见 [test.md](./test.md) §7.3；M7 的 P1 逐项核对与顺延见 OQ-21（已关闭）。2026-12-08 针对验收评审 §6 的未核实项做了真实终端复验（M6/M7 走查重放、视觉两项、迁移记录核对），结果与发现的两个缺陷见 [test.md](./test.md) §7.6（OQ-30、OQ-31）。证据命令与门槛见 [test.md](./test.md) §9。同日发布 0.1.1 补丁：修复回收站崩溃、表单按键吞字符、新增空用户、恢复部分失败与向导残留，并补齐格式门禁；用户可见变化见 [CHANGELOG.md](../CHANGELOG.md)。
 > 0.1.1 发布状态（2026-12-07 复核快照）：版本号为 `0.1.1`；**发布点**为 tag `v0.1.1` → `61d2f67`，已合回 `main`（`--no-ff`，合并提交 `cce1128`）并推送；**当前主线** `origin/main` = `b8a6a7f`（含发布后的文档提交）。`git merge-base --is-ancestor 61d2f67 origin/main` 成立；发布后 main 继续前进属正常，tag 固定在发布点。另有一项凭据显隐焦点修复已合入 `main` 但未包含在 tag 中，登记在 CHANGELOG「未发布」小节。评审证据见 [reviews/2026-12-07-0.1.1-closure-review.md](./reviews/2026-12-07-0.1.1-closure-review.md) 与 [reviews/2026-12-07-post-0.1.1-review.md](./reviews/2026-12-07-post-0.1.1-review.md)。
