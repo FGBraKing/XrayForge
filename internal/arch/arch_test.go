@@ -32,7 +32,7 @@ func TestDependencyRules(t *testing.T) {
 		}
 	}
 
-	wantPresent := []string{"app", "domain", "jsonx", "serialization", "storage", "tui", "validation", "xray"}
+	wantPresent := []string{"app", "domain", "jsonx", "logging", "serialization", "storage", "tui", "validation", "xray"}
 	for _, name := range wantPresent {
 		if !internal[modulePath+"/internal/"+name] {
 			t.Errorf("必需包 internal/%s 不存在", name)

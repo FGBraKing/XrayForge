@@ -108,20 +108,26 @@ func TestConfigStoreRoundTripAndMissing(t *testing.T) {
 		t.Fatalf("missing err = %v", err)
 	}
 	if runtime.GOOS != "windows" {
-		info, _ := os.Stat(layout.Root)
-		if info.Mode().Perm() != 0o700 {
-			t.Errorf("数据目录权限 = %o", info.Mode().Perm())
+		for _, dir := range []string{layout.Root, layout.ConfigsDir(), layout.TrashDir(), layout.LogsDir()} {
+			info, err := os.Stat(dir)
+			if err != nil {
+				t.Fatalf("读取目录 %s: %v", dir, err)
+			}
+			if info.Mode().Perm() != 0o700 {
+				t.Errorf("%s 权限 = %o，期望 700", dir, info.Mode().Perm())
+			}
 		}
 	}
 }
 
-func TestDataDirLinuxUsesXDG(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("仅 Linux 验证 XDG_DATA_HOME")
-	}
-	t.Setenv("XDG_DATA_HOME", "/tmp/xdg-test")
+func TestDataDirUsesHomeDirectory(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "should-be-ignored"))
 	dir, err := DataDir()
-	if err != nil || dir != "/tmp/xdg-test/xrayforge" {
-		t.Fatalf("DataDir = %q, %v", dir, err)
+	want := filepath.Join(home, ".xrayforge")
+	if err != nil || dir != want {
+		t.Fatalf("DataDir = %q, %v；期望 %q", dir, err, want)
 	}
 }

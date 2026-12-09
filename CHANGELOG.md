@@ -10,6 +10,7 @@
 
 ### 新增
 
+- 新增诊断日志与轮转：日志写入 `~/.xrayforge/logs/xrayforge.log`，按「当前文件 + 2 个归档」保留共 3 个文件，单文件上限 1 MB，总占用上限约 3 MB；级别由 `XRAYFORGE_LOG_LEVEL` 控制，默认 `info`。规则见 [architecture.md](./docs/architecture.md) §7.4。
 - 新增 `version.unsupported_field` warning：检测到可解析的 Xray 版本且配置显式写出超出字段 `since`/`until` 边界的字段时给出字段级提示（当前仅三处可确证边界：VLESS/VMess 出站 `multiplex`、freedom `firewall` 自 26.11.9 起支持）。版本未知、字段缺省或显式 `null` 不触发；warning 不阻止导出，既有降级规则不变。见 [version-compatibility.md](./docs/version-compatibility.md) §4。
 - 标签引用改为本地引用图：入站/出站/API/DNS/DNS 客户端/reverse 的标签声明统一索引并带精确路径，路由引用检查不再依赖临时收集逻辑；新增 `reference.dangling_dns_tag` info 提示（DNS 客户端标签未被路由引用时不影响解析，仅走默认出站）。源码核实发现「内置 `api`」与 legacy `reverse.bridges/portals` 在本版本无依据；2026-12-09 严格对齐后已移除两者，见下方行为变化。
 - 校验错误码补反例：9 个原本只有「会触发」断言的错误码（`field.enum_fallback`、`semantic.duplicate_tag` / `target_conflict`、`reference.unknown_*`、`version.binary_mismatch`、`structure.duplicate_key(_ci)` 等）现有「不应触发」的对照断言，合法配置不再对 `reference.unknown_outbound_tag` 开例外；新增目录守护测试确保每个已实现错误码都有正反例。对校验行为本身无变化。
@@ -20,6 +21,7 @@
 
 ### 变更
 
+- 默认数据目录统一为 `~/.xrayforge`（原 macOS 为 `~/Library/Application Support/XrayForge`，Linux 为 `$XDG_DATA_HOME/xrayforge` 或 `~/.local/share/xrayforge`）。旧位置的数据不会自动迁移，需要手动移动到 `~/.xrayforge`。
 - VLESS `reverse` / `fallbacks` / `testseed` 的子结构事实已核实并纳入声明表（[ADR-0010](./docs/adr/0010-full-field-spec-verification.md)，DEBT-04 B1），配置值与无损行为不变。总览因此不再显示这些字段的「未核实」计数；表单中已核实但无专用控件的数组字段，提示改为说明缺少编辑控件而非「子结构未核实」。
 
 ### 补丁修复

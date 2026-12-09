@@ -15,7 +15,7 @@
 | TUI | Bubble Tea v2 + Bubbles v2 + Lip Gloss v2 | 表单用 huh v2 |
 | JSON | 自写 JSONC scanner + 有序值树 | `internal/jsonx`，**不用** `encoding/json` 解码到结构体（[ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)） |
 | 字段声明 | 声明表 `TypeSpec` / `FieldSpec` | 结构体不带 `json` tag（[ADR-0006](./adr/0006-field-spec-single-source.md)） |
-| 应用数据目录 | 标准库 | `os.UserConfigDir` / `XDG_DATA_HOME`，不引第三方 |
+| 应用数据目录 | 标准库 | `os.UserHomeDir()`，所有平台统一为 `~/.xrayforge`；不引第三方 |
 | 测试 | `go test` + `go-cmp` | 界面测试直接驱动 `Update` / `View`（OQ-17 已关闭） |
 | 静态检查 | `go vet` + `golangci-lint` | |
 | 分发 | 暂不分发 | 默认不分发，暂不排期（OQ-3） |
@@ -67,6 +67,7 @@ Charm 生态在 2026 年刚完成 v2 迁移，import path 改为 `charm.land/...
 | `validation` | 六级校验；统一结果模型；凭据脱敏 | 不修改配置；不调用界面；不 import `serialization` 与 `xray` |
 | `xray` | 二进制的探测、版本解析、原生校验调用 | 不启动服务；不管理进程生命周期；不 import 任何内部包 |
 | `storage` | 受管配置、元数据、回收站、应用设置的读写；原子写入 | 不决定业务规则；不 import 任何内部包 |
+| `logging` | 诊断日志的轮转写入；日志级别解析 | 不解析配置；不含业务规则；不 import 任何内部包 |
 | `app` | 用例编排：导入、导出、保存、校验、设置；会话状态（当前配置、工作副本、脏标记）；错误转换；装配各层 | 不含渲染逻辑 |
 | `tui` | 屏幕栈与控件；把用户操作转为对 `app` 的调用；展示结果 | 不直接读写文件、不直接调用 Xray、不直接操作值树 |
 
@@ -79,10 +80,10 @@ Charm 生态在 2026 年刚完成 v2 迁移，import path 改为 `charm.land/...
 
 > 原则见 [development/architecture-rules.md](./development/architecture-rules.md)；本节是包级依赖矩阵。
 
-1. 依赖方向只能自上而下：`tui → app → {domain, serialization, validation, xray, storage}`。
+1. 依赖方向只能自上而下：`tui → app → {domain, serialization, validation, xray, storage}`；入口 `cmd` 只做装配，可依赖 `app`、`tui`、`storage`、`xray`、`logging`。
 2. `domain → jsonx`，且只用其**数据模型**（有序键、原始字面量、注释），不调用文本编解码。
 3. `serialization → {domain, jsonx}`；`validation → {domain, jsonx}`。
-4. `xray` 与 `storage` 不 import 任何内部包。
+4. `xray`、`storage` 与 `logging` 不 import 任何内部包。
 5. 禁止循环依赖，由架构测试断言（见 [test.md](./test.md) §5）。
 6. **不使用模块级可变全局状态**。会话状态只存在于 `app.AppSession` 实例中，通过构造函数注入各服务。声明表是包级变量，但必须是不可变值（构造后不可改），由测试断言。
 
@@ -128,6 +129,8 @@ XrayForge/
 │   │   ├── layout.go              # 目录解析与布局
 │   │   ├── atomic.go              # 临时文件 + 原子替换
 │   │   ├── config_store.go · settings_store.go
+│   ├── logging/
+│   │   └── logging.go             # 诊断日志轮转与级别解析
 │   ├── app/
 │   │   ├── session.go             # AppSession：当前配置、工作副本、脏标记
 │   │   ├── config_service.go · settings_service.go · validation_service.go
@@ -222,9 +225,10 @@ Go 惯用法：可能失败的操作返回 `(T, error)`，不引入 `Result` 包
 
 ### 7.4 诊断日志
 
-- 位置：数据目录下的 `logs/xrayforge.log`；单文件轮转（保留 3 份，每份上限 1 MB；参数已确认，见 OQ-14）。
-- 默认级别 `info`；通过环境变量 `XRAYFORGE_LOG_LEVEL` 调整。
-- **写入前必须经过 `validation.redact`**；日志中不出现配置内容，只出现路径、错误码与脱敏后的原文。
+- 位置：`~/.xrayforge/logs/xrayforge.log`。
+- 轮转：当前文件写满 1 MB 时改名为 `.1`，原有归档依次后移；**当前文件 + 2 个归档，共 3 个文件**，最旧的归档被删除，总占用上限约 3 MB（参数已确认，见 OQ-14）。
+- 默认级别 `info`；通过环境变量 `XRAYFORGE_LOG_LEVEL` 调整，支持 `debug` / `info` / `warn` / `error`，未知值回退 `info`。
+- 日志只记录路径、错误码与状态，不写配置内容或凭据；如需记录自由文本，调用方必须先经过 `validation.redact`。
 
 ## 8. 不做的事情
 

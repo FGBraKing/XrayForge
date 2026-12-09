@@ -5,17 +5,17 @@
 
 ## 1. 目录布局
 
-数据目录按操作系统约定解析，**只用标准库**：
+数据目录统一解析到 `~/.xrayforge/`，**只用标准库**（`os.UserHomeDir()`）：
 
-| 系统 | 解析方式 | 位置 |
-|---|---|---|
-| macOS | `os.UserConfigDir()` | `~/Library/Application Support/XrayForge/` |
-| Linux | `$XDG_DATA_HOME`，缺省 `~/.local/share` | `~/.local/share/xrayforge/` |
+| 系统 | 位置 |
+|---|---|
+| macOS / Linux | `~/.xrayforge/` |
 
 ```
 <data_dir>/                     # 权限 0700
 ├── settings.json
-├── logs/                       # 诊断日志，见 architecture.md §7.4
+├── logs/
+│   └── xrayforge.log           # 诊断日志；轮转参数见 architecture.md §7.4
 ├── configs/
 │   ├── <id>.json               # 配置内容，权限 0600
 │   └── <id>.meta.json          # 元数据

@@ -19,7 +19,7 @@
 | 语言 | Go，`go.mod` 声明 `go 1.27`（本机 go1.27.4）；不启用 CGO，产出单一静态二进制 |
 | TUI | Bubble Tea v2 + Bubbles v2 + Lip Gloss v2；表单用 huh v2 |
 | JSON | 自写 scanner + 有序值树（[ADR-0005](./0005-jsonc-ordered-value-tree.md)），**不用** `encoding/json` 直接解码到结构体 |
-| 数据目录 | 标准库解析（`os.UserConfigDir` / `XDG_DATA_HOME`），不引第三方 |
+| 数据目录 | 标准库解析（`os.UserHomeDir`），统一为 `~/.xrayforge`，不引第三方 |
 | 测试 | `go test` + `go-cmp`；界面测试直接驱动 `App.Update` / `App.View`（OQ-17，2026-12-07 定） |
 | 依赖版本 | 精确锁定。Charm 生态 2026 年刚完成 v2 迁移，import path 改为 `charm.land/...` |
 
@@ -44,6 +44,10 @@
   - 字段声明机制需重新设计（[ADR-0006](./0006-field-spec-single-source.md)）。
   - 中文宽字符对齐需实测，不能假定。
 - 依赖清单见 [architecture.md](../architecture.md) §1.1（OQ-1 已批准）。
+
+## 修订
+
+- 2026-12-10：应用数据目录统一为 `~/.xrayforge`（原按 macOS / Linux 分别解析），见 [storage.md](../design/storage.md) §1。
 
 ## 与其他 ADR 的关系
 
