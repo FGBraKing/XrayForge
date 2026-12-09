@@ -2,7 +2,7 @@
 
 终端里的 **Xray-core 配置构建器与管理器**：用结构化的表单、菜单和向导创建、编辑、校验、导入导出 Xray-core 的 JSON 配置，而不必手写 JSON。
 
-> **状态**：设计阶段，尚未有代码。里程碑与顺序见 [docs/roadmap.md](docs/roadmap.md)。
+> **状态**：已实现并发布 `0.1.1`（2026-12-07）；后续批次与当前进度见 [docs/roadmap.md](docs/roadmap.md) §2。
 
 ## 定位
 
@@ -20,10 +20,12 @@
 
 ## 文档
 
-全部文档导航见 **[docs/README.md](docs/README.md)**。最常用的三个入口：
+全部文档导航见 **[docs/README.md](docs/README.md)**。常用入口：
 
 | 我想知道… | 看 |
 |---|---|
+| 怎么安装、运行、配置 Xray | [docs/deployment.md](docs/deployment.md) |
+| 怎么使用配置库、编辑、校验与导出 | [docs/usage.md](docs/usage.md) |
 | 做什么、怎么验收 | [docs/spec.md](docs/spec.md) |
 | 怎么分层、依赖什么 | [docs/architecture.md](docs/architecture.md) |
 | 现在到哪一步、下一步做什么 | [docs/roadmap.md](docs/roadmap.md) |
@@ -42,8 +44,8 @@
 ## 目录
 
 ```
-cmd/            可执行入口（规划中）
-internal/       各层实现（规划中）
+cmd/            可执行入口
+internal/       各层实现
 docs/           文档
 reference/      Xray-core 源码与官方示例，只读，不入库
 ```

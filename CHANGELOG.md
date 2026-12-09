@@ -18,6 +18,7 @@
 - 出站协议表单新增 `Ctrl+K`「旧 → 扁平迁移」：对 VMess/VLESS/Shadowsocks/Trojan/Socks 的单服务器 `settings.vnext` / `settings.servers` 先预览迁移后的扁平 JSON，确认后应用，可用 `u` 还原到迁移前条目；数组非单元素、目标键已存在时安全中止，已遍历的未知子键原样保留并告警，VLESS 缺 `encryption` 时按源码要求补 `"none"`。旧形态在源码快照的出站结构中无对应 JSON 键，本机 26.11.9 二进制仍兼容数字端口旧形态，详见 [ADR-0008](./docs/adr/0008-legacy-outbound-migration.md) 与 [reference.md](./docs/reference.md) §2。真实终端走查见 [test.md](./docs/test.md) §7.9。SOCKS 嵌套认证展开、`multiplex` 纳入与迁移提示修复见下方补丁修复。
 - 结构错误诊断细分：期望对象的字段收到标量或数组时新增 `structure.not_object`（此前统一报 `structure.type_mismatch`）；解码期把期望/实际形状记入 `RawField`，校验层据此分流。期望数组等其它形状不符仍报 `structure.type_mismatch`，错误文案与原值保留行为不变。见 [design/validation.md](./docs/design/validation.md) §3。
 - 导出格式改为无损保留空白行与源文件缩进宽度：4 空格缩进、分组空行与注释前后空行现在原样写回，无源文件时默认 2 空格；只改内容时导出的 `diff` 不再出现格式噪声。空白行纳入值树相等判定，缩进宽度仅作输出格式属性。见 [ADR-0009](./docs/adr/0009-lossless-blank-lines-and-indent.md) 与 [test.md](./docs/test.md) §7.11。
+- 文档体系新增用户文档：[部署与运行](./docs/deployment.md) 与 [使用指南](./docs/usage.md)，覆盖构建安装、Xray 配置、数据目录、升级卸载，以及配置库、编辑、校验、预览导出与快捷键；文档导航与单一登记表同步登记。
 
 ### 变更
 

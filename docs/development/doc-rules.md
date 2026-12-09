@@ -16,6 +16,8 @@
 | 技术债务与已知限制 | [debt.md](../debt.md) |
 | Xray-core 已核实事实与出处 | [reference.md](../reference.md) |
 | 版本兼容策略 | [version-compatibility.md](../version-compatibility.md) |
+| 构建、安装、运行、升级与卸载（用户视角） | [deployment.md](../deployment.md) |
+| 日常使用流程与界面操作（用户视角） | [usage.md](../usage.md) |
 | 字段级规范与待核实清单 | [design/config-spec.md](../design/config-spec.md) |
 | 各层详细设计 | [design/](../design/) |
 | 对具体版本的评审结论与缺陷证据 | [reviews/](../reviews/) |
