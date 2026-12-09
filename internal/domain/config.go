@@ -164,7 +164,7 @@ func init() {
 		{Name: "settings", GoName: "Settings", Shape: ShapeSettings, Source: "infra/conf/xray.go:207", Verified: true},
 		{Name: "tag", GoName: "Tag", Shape: ShapeScalar, Source: "infra/conf/xray.go:206", Verified: true},
 		{Name: "streamSettings", GoName: "Stream", Shape: ShapeObject, Source: "infra/conf/xray.go:208", Verified: true},
-		{Name: "proxySettings", GoName: "ProxySettings", Shape: ShapeRaw, Source: "infra/conf/xray.go:209", Verified: true},
+		{Name: "proxySettings", GoName: "ProxySettings", Shape: ShapeRaw, Source: "infra/conf/xray.go:209", ConstraintSource: "infra/conf/xray.go:303-306；出站 proxySettings 已移除，Build 直接报错，替代为 streamSettings.sockopt.dialerProxy", Verified: true},
 		{Name: "mux", GoName: "Mux", Shape: ShapeRaw, Source: "infra/conf/xray.go:210,368-370：已废弃且被忽略", Verified: true},
 		{Name: "targetStrategy", GoName: "TargetStrategy", Shape: ShapeScalar, Source: "infra/conf/xray.go:211", Verified: true},
 	})

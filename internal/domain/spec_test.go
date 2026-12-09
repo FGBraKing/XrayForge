@@ -167,6 +167,31 @@ func TestGeodataAndSegmentSubstructureFacts(t *testing.T) {
 	}
 }
 
+func TestRemainingRawSubstructureFacts(t *testing.T) {
+	checks := []struct {
+		spec  *TypeSpec
+		name  string
+		token string
+	}{
+		{OutboundSpec, "proxySettings", "已移除"},
+		{PolicySpec, "levels", "bufferSize"},
+		{RoutingSpec, "balancers", "Duration"},
+		{TrojanUserSpec, "password", "未检查空密码"},
+		{TrojanInboundSpec, "fallbacks", "同构"},
+		{VMessInboundSpec, "default", "level"},
+	}
+	for _, check := range checks {
+		field, ok := check.spec.Field(check.name)
+		if !ok || !field.Verified {
+			t.Errorf("%s.%s 未核实（found=%v）", check.spec.TypeName, check.name, ok)
+			continue
+		}
+		if !strings.Contains(field.ConstraintSource, check.token) {
+			t.Errorf("%s.%s 的 ConstraintSource 缺少 %q: %s", check.spec.TypeName, check.name, check.token, field.ConstraintSource)
+		}
+	}
+}
+
 func TestFieldSpecReturnsDeepCopy(t *testing.T) {
 	min := 1.0
 	spec := &TypeSpec{fields: []FieldSpec{{

@@ -223,14 +223,14 @@ func registerCoreSettings() {
 		{Name: "userLevel", GoName: "UserLevel", Shape: ShapeScalar, Source: "infra/conf/http.go:26", Verified: true},
 	})
 	TrojanUserSpec = MustRegister[TrojanUser]("TrojanUser", []FieldSpec{
-		{Name: "password", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/trojan.go:72；入站 Build 未检查空密码，不设必填", Verified: true},
+		{Name: "password", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/trojan.go:72", ConstraintSource: "infra/conf/trojan.go:85-107；入站 Build 直接构造 Account，未检查空密码，因此不设必填", Verified: true},
 		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/trojan.go:73", Verified: true},
 		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/trojan.go:74", Verified: true},
 	})
 	TrojanInboundSpec = MustRegister[TrojanInboundSettings]("TrojanInboundSettings", []FieldSpec{
 		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/trojan.go:79", Verified: true},
 		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/trojan.go:80,88-90", Verified: true},
-		{Name: "fallbacks", GoName: "Fallbacks", Shape: ShapeRaw, Source: "infra/conf/trojan.go:81", Verified: true},
+		{Name: "fallbacks", GoName: "Fallbacks", Shape: ShapeRaw, Source: "infra/conf/trojan.go:81", ConstraintSource: "infra/conf/trojan.go:60-68,112-128；元素 6 键 name/alpn/path/type/dest/xver，与 VLESS fallbacks 同构，dest 为原始 JSON", Verified: true},
 	})
 	DokodemoSpec = MustRegister[DokodemoSettings]("DokodemoSettings", []FieldSpec{
 		{Name: "allowedNetwork", GoName: "AllowedNetwork", Shape: ShapeRaw, Source: "infra/conf/dokodemo.go:11", Verified: true},
@@ -291,7 +291,7 @@ func registerCoreSettings() {
 	VMessInboundSpec = MustRegister[VMessInboundSettings]("VMessInboundSettings", []FieldSpec{
 		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/vmess.go:58,77-96；元素结构见 VMessUserSpec", Verified: true},
 		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/vmess.go:59,73-75；非 null 时覆盖 users", Verified: true},
-		{Name: "default", GoName: "Default", Shape: ShapeRaw, Source: "infra/conf/vmess.go:60；结构见 :46-48", Verified: true},
+		{Name: "default", GoName: "Default", Shape: ShapeRaw, Source: "infra/conf/vmess.go:60", ConstraintSource: "infra/conf/vmess.go:46-48,50-55；VMessDefaultConfig 仅 level 一键（byte）", Verified: true},
 	})
 	VMessOutboundSpec = MustRegister[VMessOutboundSettings]("VMessOutboundSettings", []FieldSpec{
 		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/vmess.go:106,126-128", Verified: true},

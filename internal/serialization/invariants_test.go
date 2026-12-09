@@ -294,6 +294,45 @@ func TestGeodataAndSegmentSubstructuresRoundTrip(t *testing.T) {
 	}
 }
 
+func TestRemainingRawSubstructuresRoundTrip(t *testing.T) {
+	src := `{
+  "policy": {
+    "levels": {
+      "0": {"handshake":4,"connIdle":300,"bufferSize":-1,"statsUserUplink":true}
+    }
+  },
+  "routing": {
+    "balancers": [
+      {"tag":"balancer1","selector":["a","b"],"strategy":{"type":"leastPing","settings":{"interval":"5s","timeout":"2s"}},"fallbackTag":"direct"}
+    ]
+  },
+  "inbounds": [
+    {"protocol":"trojan","listen":"127.0.0.1","port":443,"settings":{
+      "users":[{"password":"","level":1,"email":"a@example.com"}],
+      "fallbacks":[{"dest":80,"xver":1}]
+    }},
+    {"protocol":"vmess","listen":"127.0.0.1","port":443,"settings":{
+      "default":{"level":1}
+    }}
+  ],
+  "outbounds": [
+    {"protocol":"freedom","tag":"direct","proxySettings":{"tag":"legacy-proxy"}}
+  ]
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("剩余 Raw 子结构往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
 func TestInvariantInvalidUserArraySurvives(t *testing.T) {
 	src := `{"inbounds":[{"protocol":"vless","settings":{"users":[1,2]}}],"outbounds":[]}`
 	v := parseSrc(t, src)

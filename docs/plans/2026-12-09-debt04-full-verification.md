@@ -60,5 +60,5 @@ XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...
 | B3 | 已完成（2026-12-09） | TLS/REALITY/sockopt 三处事实写入 `ConstraintSource`；`TestStreamSettingsSecuritySubstructureFacts` / `TestStreamSettingsSecuritySubstructuresRoundTrip` / `TestSourceProvenance` / `TestEmbeddedExamplesCodecRoundTrip` 通过；config-spec §3 M1-3 已更新（传输类留 B4） |
 | B4 | 已完成（2026-12-09） | 11 处传输 `*Settings` 事实写入 `ConstraintSource`；`TestStreamSettingsTransportSubstructureFacts` / `TestStreamSettingsTransportSubstructuresRoundTrip` / `TestSourceProvenance` / `TestEmbeddedExamplesCodecRoundTrip` 通过；config-spec §3 M1-3 已更新 |
 | B5 | 已完成（2026-12-09） | sniffing geodata 规则、DNS hosts、routing 匹配条件共 4 处事实写入 `ConstraintSource`；`TestGeodataAndSegmentSubstructureFacts` / `TestGeodataAndSegmentSubstructuresRoundTrip` / `TestSourceProvenance` 通过；config-spec §3 M1-4、M1-15 已更新 |
-| B6 | 待开始 | — |
+| B6 | 已完成（2026-12-09） | proxySettings/policy levels/balancer strategy/trojan user 与 fallbacks/VMess default 共 6 处事实写入 `ConstraintSource`；`TestRemainingRawSubstructureFacts` / `TestRemainingRawSubstructuresRoundTrip` / `TestSourceProvenance` 通过；config-spec §3 M1-1/5/6/9/10/15 已更新 |
 | B7 | 待开始 | — |
