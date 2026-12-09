@@ -34,10 +34,10 @@
 | ID | 债务 | 类型 | 影响 | 触发偿还条件 | 状态 | 出处 |
 |---|---|---|---|---|---|---|
 | DEBT-01 | 导出时空白行不保留，注释写回采用规范化缩进 | 无损性 | 往返后值树与注释内容等价，但文件与原件的纯格式 `diff` 非空 | 用户反馈导出 `diff` 噪声影响审阅，或重写 JSONC 写回器 | 持有 | [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md)、[oq.md](./oq.md) OQ-8 |
-| DEBT-02 | 字段级 `since` / `until` 版本规则未实现，`version.unsupported_field` 首版不触发 | 功能缺失 | 不提示某字段与对齐版本不匹配 | 引入多版本对齐，或出现字段级兼容需求 | 持有 | [version-compatibility.md](./version-compatibility.md) §4、[oq.md](./oq.md) OQ-21 |
+| DEBT-02 | 字段级 `since` / `until` 版本规则未实现，`version.unsupported_field` 首版不触发 | 功能缺失 | 不提示某字段与对齐版本不匹配；`FieldSpec.Since/Until` 已预留但全空，零赋值零读取 | 引入第二个对齐版本（`AlignedVersion` 不再是唯一对齐目标）时启动字段级 `since`/`until` 规则 | 持有 | [version-compatibility.md](./version-compatibility.md) §4、[oq.md](./oq.md) OQ-21 |
 | DEBT-03 | `structure.not_object` 错误码未实现，由 `structure.type_mismatch` 覆盖 | 诊断精度 | 无法区分「不是对象」与「类型不符」，定位略粗 | 需要更精确的结构错误定位，或错误码目录调整 | 持有 | [design/validation.md](./design/validation.md) §3 |
-| DEBT-04 | 字段规范只完成机器化比对与抽样，剩余子结构未逐条人工核实 | 规范缺口 | 未核实子结构的表单与校验可能不完整 | 表单或校验需要该子结构时按需展开（OQ-12 口径） | 持有 | [design/config-spec.md](./design/config-spec.md) §3、[oq.md](./oq.md) OQ-12 |
-| DEBT-06 | 文档一致性检查只有命令，未接入 CI | 工程缺口 | 相对链接失效、引用 `docs/plans/` 等漂移可能漏检 | 建立 CI 流水线时纳入 | 偿还中 | [test.md](./test.md) §8 |
+| DEBT-04 | 字段规范只完成机器化比对与抽样，剩余子结构未逐条人工核实 | 规范缺口 | 未核实子结构的表单与校验可能不完整 | 表单或校验需要某子结构时按需展开，展开前在 [design/config-spec.md](./design/config-spec.md) §3 登记，展开完成单独记账；不作为独立批次，每次展开由对应功能需求驱动（OQ-12） | 持有 | [design/config-spec.md](./design/config-spec.md) §3、[oq.md](./oq.md) OQ-12 |
+| DEBT-06 | 文档一致性检查已工具化，远端 CI 尚未接入 | 工程缺口 | 相对链接失效、引用 `docs/plans/` 等漂移由本地 `go test ./internal/arch/...` 守护；远端流水线尚未纳入 | 文档一致性检查已工具化并随 `go test ./internal/arch/...` 执行；接入远端 CI 待业主授权推送后另议 | 偿还中 | [test.md](./test.md) §8；`TestNoFormalDocLinksIntoPlans` / `TestRelativeDocLinksResolve` / `TestDocLinkGuardCatchesViolations` |
 
 ## 4. 已偿还
 
