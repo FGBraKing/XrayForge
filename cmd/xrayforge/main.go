@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"runtime/debug"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -14,63 +15,101 @@ import (
 	"XrayForge/internal/logging"
 	"XrayForge/internal/storage"
 	"XrayForge/internal/tui"
+	"XrayForge/internal/validation"
 	"XrayForge/internal/xray"
 )
 
-func main() {
-	os.Exit(run())
+type runOptions struct {
+	args      []string
+	getenv    func(string) string
+	stderr    io.Writer
+	beforeTUI func()
 }
 
-func run() int {
-	if len(os.Args) == 2 && os.Args[1] == "--version" {
+func main() {
+	os.Exit(run(runOptions{args: os.Args[1:], getenv: os.Getenv, stderr: os.Stderr}))
+}
+
+func run(opts runOptions) (exitCode int) {
+	getenv := opts.getenv
+	if getenv == nil {
+		getenv = func(string) string { return "" }
+	}
+	stderr := opts.stderr
+	if stderr == nil {
+		stderr = io.Discard
+	}
+
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	logPath := ""
+	logReady := false
+	var closeLog io.Closer
+	defer func() {
+		if closeLog != nil {
+			if err := closeLog.Close(); err != nil {
+				fmt.Fprintf(stderr, "xrayforge: 关闭日志失败: %v\n", err)
+			}
+		}
+	}()
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			detail := validation.Redact(nil, fmt.Sprintf("panic: %v\n%s", recovered, debug.Stack()))
+			logger.Error("panic", "detail", detail)
+			if logReady {
+				fmt.Fprintf(stderr, "xrayforge: 内部错误，脱敏堆栈已记录到 %s\n", logPath)
+			} else {
+				fmt.Fprintln(stderr, "xrayforge: 内部错误，且诊断日志不可用")
+			}
+			exitCode = 1
+		}
+	}()
+
+	if len(opts.args) == 1 && opts.args[0] == "--version" {
 		fmt.Println("xrayforge " + app.Version)
 		return 0
 	}
 	dataDir, err := storage.DataDir()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "xrayforge: %v\n", err)
+		fmt.Fprintf(stderr, "xrayforge: %v\n", err)
 		return 1
 	}
 	layout := storage.NewLayout(dataDir)
 	if err := layout.Ensure(); err != nil {
-		fmt.Fprintf(os.Stderr, "xrayforge: %v\n", err)
+		fmt.Fprintf(stderr, "xrayforge: %v\n", err)
 		return 1
 	}
 
-	logger, closeLog, logErr := logging.New(layout.LogsDir(), logging.ParseLevel(os.Getenv("XRAYFORGE_LOG_LEVEL")))
-	if logErr != nil {
+	logPath = layout.LogsDir() + string(os.PathSeparator) + logging.FileName
+	logger, closeLog, err = logging.New(layout.LogsDir(), logging.ParseLevel(getenv("XRAYFORGE_LOG_LEVEL")))
+	if err != nil {
 		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
-		fmt.Fprintf(os.Stderr, "xrayforge: 初始化日志失败: %v\n", logErr)
+		fmt.Fprintf(stderr, "xrayforge: 初始化日志失败: %v\n", err)
 	} else {
-		defer func() {
-			if err := closeLog.Close(); err != nil {
-				fmt.Fprintf(os.Stderr, "xrayforge: 关闭日志失败: %v\n", err)
-			}
-		}()
+		logReady = true
 	}
 	logger.Info("启动", "version", app.Version, "data_dir", dataDir)
 
 	store := storage.NewConfigStore(layout)
 	if _, err := store.PurgeTrash(50, 90*24*time.Hour); err != nil {
-		fmt.Fprintf(os.Stderr, "xrayforge: 清理回收站失败: %v\n", err)
+		fmt.Fprintf(stderr, "xrayforge: 清理回收站失败: %v\n", err)
 		logger.Warn("清理回收站失败", "err", err)
 	}
 	configs := app.NewConfigService(store)
 	settingsStore := storage.NewSettingsStore(layout)
 	settings, settingsErr := settingsStore.Read()
 	if settingsErr != nil {
-		fmt.Fprintf(os.Stderr, "xrayforge: %v\n", settingsErr)
+		fmt.Fprintf(stderr, "xrayforge: %v\n", settingsErr)
 		logger.Warn("读取设置失败", "err", settingsErr)
 	}
-	binary := os.Getenv("XRAYFORGE_XRAY_BINARY")
+	binary := getenv("XRAYFORGE_XRAY_BINARY")
 	if binary == "" && settings.XrayBinary != nil {
 		binary = *settings.XrayBinary
 	}
-	assetDir := os.Getenv("XRAYFORGE_XRAY_ASSET_DIR")
+	assetDir := getenv("XRAYFORGE_XRAY_ASSET_DIR")
 	if assetDir == "" && settings.XrayAssetDir != nil {
 		assetDir = *settings.XrayAssetDir
 	}
-	certDir := os.Getenv("XRAYFORGE_XRAY_CERT_DIR")
+	certDir := getenv("XRAYFORGE_XRAY_CERT_DIR")
 	if certDir == "" && settings.XrayCertDir != nil {
 		certDir = *settings.XrayCertDir
 	}
@@ -79,11 +118,11 @@ func run() int {
 	runner.CertDir = certDir
 
 	var session *app.Session
-	if len(os.Args) > 1 {
-		session, err = configs.ImportPath(os.Args[1])
+	if len(opts.args) > 0 {
+		session, err = configs.ImportPath(opts.args[0])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "导入失败：%v\n", err)
-			logger.Error("导入配置失败", "path", os.Args[1], "err", err)
+			fmt.Fprintf(stderr, "导入失败：%v\n", err)
+			logger.Error("导入配置失败", "path", opts.args[0], "err", err)
 			return 1
 		}
 	}
@@ -114,9 +153,12 @@ func run() int {
 		logger.Info("Xray 探测", "state", probe.State.String(), "detail", probe.Detail)
 	}
 
+	if opts.beforeTUI != nil {
+		opts.beforeTUI()
+	}
 	p := tea.NewProgram(root)
 	if _, err := p.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "xrayforge: %v\n", err)
+		fmt.Fprintf(stderr, "xrayforge: %v\n", err)
 		logger.Error("运行 TUI 失败", "err", err)
 		return 1
 	}

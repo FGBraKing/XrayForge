@@ -229,6 +229,7 @@ Go 惯用法：可能失败的操作返回 `(T, error)`，不引入 `Result` 包
 - 轮转：当前文件写满 1 MB 时改名为 `.1`，原有归档依次后移；**当前文件 + 2 个归档，共 3 个文件**，最旧的归档被删除，总占用上限约 3 MB（参数已确认，见 OQ-14）。
 - 默认级别 `info`；通过环境变量 `XRAYFORGE_LOG_LEVEL` 调整，支持 `debug` / `info` / `warn` / `error`，未知值回退 `info`。
 - 日志只记录路径、错误码与状态，不写配置内容或凭据；如需记录自由文本，调用方必须先经过 `validation.redact`。
+- 入口顶层捕获 panic：panic 值与 `debug.Stack()` 经 `validation.Redact` 脱敏后写入日志，stderr 只提示日志位置，进程以退出码 1 结束；不把堆栈直接输出到 TUI。
 
 ## 8. 不做的事情
 
