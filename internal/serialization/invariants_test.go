@@ -221,6 +221,41 @@ func TestStreamSettingsSecuritySubstructuresRoundTrip(t *testing.T) {
 	}
 }
 
+func TestStreamSettingsTransportSubstructuresRoundTrip(t *testing.T) {
+	src := `{
+  "inbounds": [
+    {"protocol":"vless","listen":"127.0.0.1","port":443,"settings":{"decryption":"none"},
+     "streamSettings":{
+       "network":"raw",
+       "rawSettings":{"acceptProxyProtocol":true,"header":{"type":"none"}},
+       "tcpSettings":{"header":{"type":"http"}},
+       "xhttpSettings":{"host":"example.com","path":"/x","mode":"auto","xmux":{"maxConcurrency":"0-4"}},
+       "splithttpSettings":{"path":"/s","mode":"stream-up"},
+       "kcpSettings":{"mtu":1350,"tti":50,"header":{"type":"none"}},
+       "grpcSettings":{"serviceName":"svc","idle_timeout":10,"user_agent":"test"},
+       "wsSettings":{"host":"example.com","path":"/ws","headers":{"X-Test":"1"}},
+       "httpupgradeSettings":{"host":"example.com","path":"/hu"},
+       "hysteriaSettings":{"version":2,"auth":"secret","masquerade":{"type":"string","content":"ok"}},
+       "masqueSettings":{"host":"example.com","path":"/m","warp":{"privateKey":"k","publicKey":"p","address":["a"]}},
+       "xdriveSettings":{"service":"local","remoteFolder":"/tmp/x","xmux":{"maxConnections":"0-4"}}
+     }}
+  ],
+  "outbounds": []
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("传输类 *Settings 子结构往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
 func TestInvariantInvalidUserArraySurvives(t *testing.T) {
 	src := `{"inbounds":[{"protocol":"vless","settings":{"users":[1,2]}}],"outbounds":[]}`
 	v := parseSrc(t, src)
