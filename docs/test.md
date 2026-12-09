@@ -336,6 +336,20 @@ XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./intern
 
 全量自动化：`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./... -count=1`，11 个包全部 `ok`（含 `cmd/xrayforge`）。临时配置、导出文件与隔离 HOME 在验收后清理。
 
+### 7.14 2026-12-10 高频编辑真实终端走查
+
+对应发布后高频编辑批次 B。环境：`go build -o /tmp/xf-b/xrayforge ./cmd/xrayforge`；tmux 120×40；隔离 `HOME=/tmp/xf-b-home`；合成 freedom / SOCKS / DNS 配置，无真实节点或凭据。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| outbound 复制 | 通过 | 在 outbound 列表对 `direct` 按 `c`，源条目之后插入 `direct-copy` 并打开表单；Esc 返回后顺序为 `direct`、`direct-copy`、`proxy-a` |
+| 路由目标选择 | 通过 | routing 列表按 `t` 打开目标选择器，选择 `proxy-a` 后进入规则表单，`outboundTag` 显示 `proxy-a`，原 `ruleTag=dns-flow` 保留 |
+| DNS 摘要与关联规则 | 通过 | DNS 列表显示 `tag=dns-a domains=1 关联规则=1`；按 `R` 显示 `rules[0] dns-flow → direct`，未把 `dns-a-extra` 等近似标签算入 |
+| 从 DNS 新建引用规则 | 通过 | 关联页按 `n` 追加 `routing.rules[1]` 并打开「规则目标」，可选手输 outbound/balancer、清除目标及现有 outbound；未臆造匹配条件 |
+| 退出 | 通过 | 有修改时 `Ctrl+Q` 三选一，选择放弃后会话退出 |
+
+自动化对应：`TestDuplicateOutboundFromListOpensCloneAndWarnsBalancer`、`TestDeleteOutboundConfirmationListsReferences`、`TestRoutingTargetPickerSetsOutboundAndClearsBalancer`、`TestDuplicateRoutingRuleInsertsAfterSource`、`TestDNSListShowsTagDomainsAndReferenceCount`、`TestDNSRelatedRulesListsExactInboundTagReferences`、`TestNewRuleFromDNSInfoPrefillsInboundTagAndAppends`。真实 Xray 链路 `TestDNSFlowConfigPassesNativeValidation` 以 26.11.9 验证两个 VLESS outbound + roundRobin balancer + DNS tag 路由配置可接受（测试节点使用私网地址，避免公网明文 VLESS 的独立限制）。
+
 ## 8. 文档一致性检查
 
 文档层面的漂移已由 `internal/arch/doc_test.go` 工具化，随 `go test ./internal/arch/...` 执行；这是 DEBT-06 的偿还证据，本地门禁即当前唯一门禁：
