@@ -104,6 +104,17 @@ func (f *protocolForm) rebuild() {
 			add("settings."+field.Name, fieldTitle(field), fieldDescription(field), text, field.Secret)
 		}
 	}
+	if f.kind == domain.ProtocolOutbound && strings.EqualFold(protocol, "vless") {
+		fields = append(fields, huh.NewNote().
+			Title("VLESS 出站为单用户").
+			Description("address / port / id / encryption 直接位于 settings；多客户端请在入站的 users / clients 中管理。"))
+	}
+	if f.kind == domain.ProtocolInbound && strings.EqualFold(protocol, "vless") &&
+		f.app.session.VLESSClientsOverrideActive(f.index) {
+		fields = append(fields, huh.NewNote().
+			Title("clients 当前覆盖 users").
+			Description("clients 非 null（空数组也生效）时，users 不会被读取；两个数组都会原样保留。"))
+	}
 	fields = append(fields, huh.NewNote().
 		Title("streamSettings · Ctrl+T · settings JSON · F4").
 		Description("Ctrl+T 编辑传输；F4 查看/整体替换完整 settings；Ctrl+G 管理已展开的条目列表。"))

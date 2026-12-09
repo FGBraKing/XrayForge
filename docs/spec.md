@@ -145,6 +145,8 @@ Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯�
 | CB-20 | 未支持协议 / 未支持段 / 未知字段 | P0 | 在界面上标为「未支持（原样保留）」，可查看但不可结构化编辑，保存导出后内容与顺序不变；**与「未知协议」（Xray 会拒绝，error）区分显示** |
 | CB-21 | 脚本类字段（`routing.script`、`dns.script`） | P1 | 只提供多行文本编辑，不做语法检查；提示「脚本语法由 Xray 原生校验检查」 |
 | CB-22 | 旧出站形态一键迁移（`settings.vnext` / `settings.servers` → 扁平 `settings`） | P1 | VMess/VLESS/Shadowsocks/Trojan/Socks 单服务器出站；先给迁移后 JSON 预览，确认后应用；原条目可用 `u` 还原；冲突或多服务器安全中止，未知子键保留并告警；依据 [ADR-0008](./adr/0008-legacy-outbound-migration.md) |
+| CB-23 | 出站复制与删除引用提示 | P1 | 出站列表可复制完整条目并插入源条目之后，tag 冲突自动生成 `-copy` / `-copy-N`；删除入站/出站前列出相关 routing 规则，出站另列出 fallbackTag / 前缀 selector 命中的 balancer；提示不阻止删除 |
+| CB-24 | DNS server tag 与 routing 规则联动 | P1 | DNS server 列表显示 tag、domains 数量与关联规则数；可查看引用该 DNS tag 的 routing 规则，并可预填 `inboundTag` 新建规则；不根据 `domains` 臆造流量路由 |
 
 > M7 核对后的实际完成范围与顺延项统一登记在 OQ-21（已关闭）；表中 P1 表示目标优先级，不代表所有条目均已完成。复杂结构的完整 JSON 编辑不等同于专用列表/向导控件；旧形态不做结构化编辑，改按 CB-22 提供迁移（OQ-22 已关闭）。
 

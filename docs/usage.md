@@ -105,6 +105,7 @@ xrayforge --version       # 显示版本
 | `↑` / `↓` | 移动光标 |
 | `Enter` | 编辑当前条目 |
 | `n` | 新增条目 |
+| `c` | 复制当前 outbound（仅出站列表） |
 | `w` | 按使用场景引导生成条目（向导） |
 | `d` | 删除条目（需确认） |
 | `J` / `K` | 下移 / 上移条目 |
@@ -113,6 +114,12 @@ xrayforge --version       # 显示版本
 | `Esc` | 返回总览 |
 
 有未保存修改的条目带 `*`。列表会区分已知协议、`（未支持）` 协议与 `（未知协议）`；未知协议会产生 error。
+
+outbound 按 `c` 可复制完整条目（含 settings、streamSettings、sniffing 与未知字段），副本插入源条目之后；tag 自动使用 `<原 tag>-copy`，冲突时追加 `-2`、`-3`。若副本可能被已有 balancer 的前缀 selector 纳入，打开副本后会显示提示。
+
+删除入站或出站时，确认框会列出引用该 tag 的 routing 规则；删除出站还会列出 `fallbackTag` 精确引用和前缀 `selector` 命中的 balancer。引用提示不阻止删除，删除后由引用校验报告悬空目标。
+
+VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` 直接位于 `settings`，没有 `clients` 列表。多客户端在 VLESS **入站**的 `users` / `clients` 中通过 `Ctrl+G` 管理；当 `clients` 非 `null`（包括空数组）且同时存在 `users` 时，表单会提示 `clients` 覆盖 `users`，两个数组仍原样保留。
 
 ### 4.2 协议表单
 
