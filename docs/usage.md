@@ -8,7 +8,7 @@
 
 ```bash
 xrayforge                 # 打开配置库
-xrayforge ./config.jsonc  # 导入一份配置并直接打开
+xrayforge ./config.jsonc  # 直接打开文件（Ctrl+S 后才存入配置库）
 xrayforge --version       # 显示版本
 ```
 

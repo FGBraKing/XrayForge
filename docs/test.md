@@ -305,6 +305,37 @@ XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./intern
 
 自动化对应：`TestProtocolFormTextInputAcceptsCharacterKeys`、`TestF4OpensSettingsJSONWhileInputFocused`、`TestItemListShortcutsStillWorkOutsideTextInputs`、`TestRoutingListEOpensJSONOutsideTextInputs`。
 
+### 7.13 2026-12-10 发布候选迁移与主流程验收
+
+对应发布候选 A3。二进制 `/tmp/xf-rc/xrayforge`（A2 后、版本冻结前构建，显示 `0.1.1`）；真实 Xray 26.11.9；所有配置均为合成 SOCKS/freedom 数据，无真实凭据。
+
+**旧目录迁移演练**
+
+分别构造旧 macOS（`~/Library/Application Support/XrayForge`）与 Linux（`~/.local/share/xrayforge`）目录，包含一份配置及元数据、一份回收站条目和指向 `/opt/homebrew/bin/xray` 的 `settings.json`，再把 `configs/`、`trash/`、`settings.json` 复制到隔离 `HOME` 的 `~/.xrayforge/`。
+
+| 系统 | 结果 |
+|---|---|
+| macOS 旧目录 | 配置库显示名称、修改时间、`↑1 ↓1 ⚠ 2`；回收站条目可见；设置页正确显示 Xray 路径，状态 `可用 (26.11.9)` |
+| Linux 旧目录 | 配置库显示同一合成配置与校验计数；启动、退出正常 |
+
+演练后两个临时 HOME 已删除。该演练验证的是“手动复制后可读”，不表示实现了自动迁移。
+
+**主流程走查（tmux 120×40，除单独注明外）**
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| 启动参数打开与保存 | 通过 | 带注释合成配置直接进入总览；此时配置库仍为空，`Ctrl+S` 后生成受管 ID，返回配置库可见。启动参数只建临时会话，不自动入库 |
+| 原生校验 | 通过 | `Ctrl+V` 显示 `✗ 0 ⚠ 0`，无 error/warning；真实 Xray 集成测试另由 `-race` 全量覆盖 |
+| JSON 预览与注释 | 通过 | 预览共 35 行，首行保留 `// 合成候选验收配置` |
+| 帮助面板 | 通过 | `?` 显示全局、协议表单、条目表单、policy 等分组 |
+| 导出 | 通过 | 导出到 `/tmp/xf-rc-export.jsonc`，权限 `0600`，注释仍在，Xray 可继续读取 |
+| 缩放 | 通过 | 80×24 下总览与 footer 可见，恢复 120×40 后布局正常 |
+| 删除与回收站恢复 | 通过 | 保存后的配置按 `d` 确认进入回收站，`t` 可见，Enter + `y` 恢复后配置库重新出现 |
+| 单色与中文显示 | 通过（伪终端范围） | `TERM=dumb`、80×24 下配置名、数量与状态完整；中文未观察到错位。真实字体渲染与色彩对比度不在伪终端断言范围内 |
+| 退出与进程清理 | 通过 | 无修改时 `Ctrl+Q` 直接退出，tmux 会话结束，`pgrep -fl /tmp/xf-rc/xrayforge` 无残留 |
+
+全量自动化：`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./... -count=1`，11 个包全部 `ok`（含 `cmd/xrayforge`）。临时配置、导出文件与隔离 HOME 在验收后清理。
+
 ## 8. 文档一致性检查
 
 文档层面的漂移已由 `internal/arch/doc_test.go` 工具化，随 `go test ./internal/arch/...` 执行；这是 DEBT-06 的偿还证据，本地门禁即当前唯一门禁：
