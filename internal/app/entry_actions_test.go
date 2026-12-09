@@ -1,10 +1,14 @@
 package app
 
 import (
+	"context"
+	"os"
 	"strings"
 	"testing"
 
 	"XrayForge/internal/domain"
+	"XrayForge/internal/validation"
+	"XrayForge/internal/xray"
 )
 
 func newActionSession(t *testing.T, config string) *Session {
@@ -147,6 +151,33 @@ func TestVLESSClientsOverrideHintDistinguishesNullMissingAndEmpty(t *testing.T) 
 }
 
 const testActionUUID = "aaaaaaaabbbbccccddddeeeeffff0000"
+
+func TestDNSFlowConfigPassesNativeValidation(t *testing.T) {
+	bin := os.Getenv("XRAYFORGE_TEST_XRAY")
+	if bin == "" {
+		t.Skip("未设置 XRAYFORGE_TEST_XRAY，跳过真实二进制校验")
+	}
+	s := newActionSession(t, `{"dns":{"servers":[
+		{"tag":"dns-a","address":"1.1.1.1","domains":["example.com"]}
+	]},"outbounds":[
+		{"protocol":"vless","tag":"proxy-a","settings":{"address":"10.0.0.1","port":443,"id":"`+testActionUUID+`","encryption":"none"}},
+		{"protocol":"vless","tag":"proxy-b","settings":{"address":"10.0.0.2","port":443,"id":"`+testActionUUID+`","encryption":"none"}}
+	],"routing":{
+		"rules":[{"ruleTag":"dns-balanced","inboundTag":["dns-a"],"balancerTag":"pool"}],
+		"balancers":[{"tag":"pool","selector":["proxy-"],"strategy":{"type":"roundRobin"}}]
+	}}`)
+	runner := xray.NewRunner(bin)
+	s.SetNativeChecker(NewNativeAdapter(runner), validation.AlignedVersion)
+	issues, err := s.ValidateAll(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, issue := range issues {
+		if issue.Severity == validation.SeverityError {
+			t.Fatalf("真实 Xray 校验出现 error: %#v", issue)
+		}
+	}
+}
 
 func mustSessionJSON(t *testing.T, s *Session) []byte {
 	t.Helper()

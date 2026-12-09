@@ -118,6 +118,10 @@ func (a *App) breadcrumb() string {
 			label = protocolFormLabel(t)
 		case *entryListScreen:
 			label = "条目列表"
+		case *tagPickerScreen:
+			label = "规则目标"
+		case *dnsReferencesScreen:
+			label = "DNS 关联规则"
 		}
 		parts = append(parts, label)
 	}
@@ -487,6 +491,9 @@ func (a *App) runValidation() tea.Cmd {
 func (a *App) topCapturesText() bool {
 	if len(a.stack) == 0 {
 		return false
+	}
+	if picker, ok := a.stack[len(a.stack)-1].(*tagPickerScreen); ok {
+		return picker.manual
 	}
 	switch a.stack[len(a.stack)-1].(type) {
 	case *inboundForm, *protocolForm, *scalarForm, *segmentForm, *routingRuleForm,

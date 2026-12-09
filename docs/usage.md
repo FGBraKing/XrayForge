@@ -164,12 +164,16 @@ VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` �
 
 | 屏幕 | 常用按键 |
 |---|---|
-| routing | `Enter` 编辑规则，`e` 完整 JSON，`n` 新增，`d` 删除，`J` / `K` 调整顺序，`b` 管理 balancer，`f` 段设置 |
-| dns | `Enter` 编辑服务器，`e` 完整 JSON，`n` 新增，`d` 删除，`f` 顶层字段 |
+| routing | `Enter` 编辑规则，`t` 选择目标，`c` 复制规则，`e` 完整 JSON，`n` 新增，`d` 删除，`J` / `K` 调整顺序，`b` 管理 balancer，`f` 段设置 |
+| dns | `Enter` 编辑服务器，`R` 查看关联路由规则，`e` 完整 JSON，`n` 新增，`d` 删除，`f` 顶层字段 |
 | policy | 段表单内按 `Ctrl+L` 编辑 levels |
 | sniffing | `Enter` 编辑条目，`n` 新增，`d` 删除 |
 
-路由规则的列表顺序就是匹配顺序，导出时保持一致。标签类字段可从现有标签中选择，也允许手输；脚本字段（`routing.script`、`dns.script`）只提供多行文本编辑，语法由 Xray 原生校验检查。
+路由规则的列表顺序就是匹配顺序，导出时保持一致。按 `t` 可从现有 outbound / balancer 中选择目标，也可手输尚未创建的 tag 或清除目标；选择后会保持 `outboundTag` 与 `balancerTag` 互斥，不影响其他匹配条件。按 `c` 可复制整条规则到源规则之后，再用 `J` / `K` 调整顺序。
+
+DNS 列表显示每个 server 的 tag、`domains` 数量和引用它的 routing 规则数。按 `R` 查看精确包含该 tag 的 `inboundTag` 规则，Enter 跳转编辑；在关联页按 `n` 会追加一条只预填该 `inboundTag` 的规则并打开目标选择器。DNS server 未设置 tag 时需先补 tag。`dns.servers[].domains` 决定域名由哪个 DNS server 解析，不会自动生成流量路由；routing 规则仍决定流量去向。
+
+标签类字段可从现有标签中选择，也允许手输；脚本字段（`routing.script`、`dns.script`）只提供多行文本编辑，语法由 Xray 原生校验检查。
 
 ## 6. 校验
 

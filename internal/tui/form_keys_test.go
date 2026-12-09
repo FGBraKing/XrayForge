@@ -21,8 +21,10 @@ func updateAppWithCmds(a *App, msg tea.Msg) {
 			if sub == nil {
 				continue
 			}
-			next = sub()
-			break
+			if candidate := sub(); candidate != nil {
+				next = candidate
+				break
+			}
 		}
 	}
 	if next != nil {
