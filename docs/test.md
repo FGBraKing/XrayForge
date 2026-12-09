@@ -278,6 +278,21 @@ XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./intern
 
 结构快照只守护文本结构；真实终端验收仍须人工记录字体渲染与彩色对比度。
 
+### 7.11 2026-12-09 无损导出（空白行 + 缩进）终端验收
+
+对应 [ADR-0009](./adr/0009-lossless-blank-lines-and-indent.md) 与 DEBT-01。环境：`go build -o /tmp/xf-b4/xrayforge ./cmd/xrayforge`；tmux 120×40；隔离 `HOME`；以 4 空格缩进、含分组空行与行前注释的 `/tmp/xf-b4/sample.jsonc` 作为启动参数导入。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| 导入与首屏 | 通过 | 总览显示 `inbounds 1 项`、`outbounds 1 项`、`log 已配置` |
+| 内容修改 | 通过 | 进入 `inbounds[0] · socks` 表单，把 `tag` 由 `socks-in` 改为 `socks-in-2` 并 `Ctrl+S` |
+| 导出 diff | 通过 | `Ctrl+E` 覆盖导出后 `diff -u sample.jsonc.bak sample.jsonc` **只有一行**：`-"tag": "socks-in"` / `+"tag": "socks-in-2"`；4 空格缩进、分组空行、行前注释全部原位保留，无格式噪声 |
+| 退出与清理 | 通过 | `Ctrl+Q` 退出，tmux 会话销毁，`pgrep -fl /tmp/xf-b4/xrayforge` 无残留；旧文件按既有策略保留为 `.bak` |
+
+自动化对应：`TestRoundTripPreservesBlankLinesAndIndent`（4 空格 + 注释前后空行 + 数组元素空行逐字节往返）、`TestEmbeddedExamplesCodecRoundTrip`（98 个官方 `.jsonc` 样本）、`TestEqualDetectsBlankLineLoss` / `TestEqualDetectsArrayBlankLineLoss`（空行纳入 `Equal`，`IndentWidth` 不纳入）。六条不变式的逐条证据见 [domain-model.md](./design/domain-model.md) §10。
+
+操作注意：入站表单自身的 `e` 快捷键会打开 settings JSON，输入含该字母的文本时会被截获；本次改用纯数字后缀完成修改。这属于表单键位与输入焦点边界，不是本次无损改造引入的问题。
+
 ## 8. 文档一致性检查
 
 文档层面的漂移已由 `internal/arch/doc_test.go` 工具化，随 `go test ./internal/arch/...` 执行（DEBT-06 第一步）：

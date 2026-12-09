@@ -9,25 +9,32 @@ type Value interface {
 type Comments []string
 
 // Object 的 Keys 保持源码顺序；Trailing 保存对象结束花括号之后的注释。
+// IndentWidth 仅根对象有效，承载源文件缩进宽度；0 表示未检测，写回时默认 2。
 type Object struct {
 	Keys        []Key
 	BeforeClose Comments
 	Trailing    Comments
+	IndentWidth int
 }
 
 // Key 保存键的原始拼写及其前后注释。
+// BlankBefore/BlankAfter 分别记录键前、前导注释之前/之后的空行数。
 type Key struct {
 	Name        string
 	Value       Value
 	Before      Comments
 	ValueBefore Comments
 	After       Comments
+	BlankBefore int
+	BlankAfter  int
 }
 
 type Array struct {
 	Items       []Value
 	Before      []Comments
 	After       []Comments
+	BlankBefore []int // 与元素一一对应：元素前、前导注释之前的空行数
+	BlankAfter  []int // 与元素一一对应：元素前、前导注释之后的空行数
 	BeforeClose Comments
 	Trailing    Comments
 }
@@ -66,6 +73,7 @@ func Clone(v Value) Value {
 		out := &Object{
 			BeforeClose: append(Comments(nil), x.BeforeClose...),
 			Trailing:    append(Comments(nil), x.Trailing...),
+			IndentWidth: x.IndentWidth,
 		}
 		for _, k := range x.Keys {
 			out.Keys = append(out.Keys, Key{
@@ -74,6 +82,8 @@ func Clone(v Value) Value {
 				Before:      append(Comments(nil), k.Before...),
 				ValueBefore: append(Comments(nil), k.ValueBefore...),
 				After:       append(Comments(nil), k.After...),
+				BlankBefore: k.BlankBefore,
+				BlankAfter:  k.BlankAfter,
 			})
 		}
 		return out
@@ -81,6 +91,8 @@ func Clone(v Value) Value {
 		out := &Array{
 			BeforeClose: append(Comments(nil), x.BeforeClose...),
 			Trailing:    append(Comments(nil), x.Trailing...),
+			BlankBefore: append([]int(nil), x.BlankBefore...),
+			BlankAfter:  append([]int(nil), x.BlankAfter...),
 		}
 		for _, c := range x.Before {
 			out.Before = append(out.Before, append(Comments(nil), c...))

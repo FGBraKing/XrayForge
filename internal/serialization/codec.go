@@ -41,6 +41,7 @@ func Decode(v jsonx.Value) (*domain.Config, error) {
 	if err := decodeObject(obj, reflect.ValueOf(cfg).Elem(), domain.ConfigSpec, ""); err != nil {
 		return nil, err
 	}
+	baseOf(reflect.ValueOf(cfg).Elem()).IndentWidth = obj.IndentWidth
 	return cfg, nil
 }
 
@@ -92,6 +93,7 @@ func Encode(cfg *domain.Config) (jsonx.Value, error) {
 	if err := encodeStruct(reflect.ValueOf(cfg).Elem(), domain.ConfigSpec, obj); err != nil {
 		return nil, err
 	}
+	obj.IndentWidth = baseOf(reflect.ValueOf(cfg).Elem()).IndentWidth
 	return obj, nil
 }
 
@@ -119,6 +121,8 @@ func decodeObject(obj *jsonx.Object, target reflect.Value, spec *domain.TypeSpec
 				meta.ValueBefore = append(meta.ValueBefore, k.ValueBefore...)
 				meta.After = append(meta.After, k.After...)
 				meta.OriginalValue = k.Value
+				meta.BlankBefore = k.BlankBefore
+				meta.BlankAfter = k.BlankAfter
 				if arr, ok := k.Value.(*jsonx.Array); ok {
 					meta.ArrayTrailing = append(jsonx.Comments(nil), arr.BeforeClose...)
 				}
@@ -290,6 +294,12 @@ func decodeStructSlice(arr *jsonx.Array, fv reflect.Value) error {
 		if i < len(arr.After) {
 			base.ItemAfter = append(jsonx.Comments(nil), arr.After[i]...)
 		}
+		if i < len(arr.BlankBefore) {
+			base.ItemBlankBefore = arr.BlankBefore[i]
+		}
+		if i < len(arr.BlankAfter) {
+			base.ItemBlankAfter = arr.BlankAfter[i]
+		}
 		out = reflect.Append(out, elem)
 	}
 	fv.Set(out)
@@ -436,10 +446,12 @@ func encodeStruct(target reflect.Value, spec *domain.TypeSpec, obj *jsonx.Object
 				}
 				raw := base.Extra[ref.Pos]
 				obj.Keys = append(obj.Keys, jsonx.Key{
-					Name:   raw.Key,
-					Value:  raw.Value,
-					Before: append(jsonx.Comments(nil), raw.Before...),
-					After:  append(jsonx.Comments(nil), raw.After...),
+					Name:        raw.Key,
+					Value:       raw.Value,
+					Before:      append(jsonx.Comments(nil), raw.Before...),
+					After:       append(jsonx.Comments(nil), raw.After...),
+					BlankBefore: raw.BlankBefore,
+					BlankAfter:  raw.BlankAfter,
 				})
 			}
 		}
@@ -452,8 +464,10 @@ func encodeStruct(target reflect.Value, spec *domain.TypeSpec, obj *jsonx.Object
 		for _, raw := range base.Extra {
 			obj.Keys = append(obj.Keys, jsonx.Key{
 				Name: raw.Key, Value: raw.Value,
-				Before: append(jsonx.Comments(nil), raw.Before...),
-				After:  append(jsonx.Comments(nil), raw.After...),
+				Before:      append(jsonx.Comments(nil), raw.Before...),
+				After:       append(jsonx.Comments(nil), raw.After...),
+				BlankBefore: raw.BlankBefore,
+				BlankAfter:  raw.BlankAfter,
 			})
 		}
 	}
@@ -483,6 +497,8 @@ func encodeKnownField(name string, fv reflect.Value, field domain.FieldSpec, met
 		Before:      append(jsonx.Comments(nil), meta.Before...),
 		ValueBefore: append(jsonx.Comments(nil), meta.ValueBefore...),
 		After:       append(jsonx.Comments(nil), meta.After...),
+		BlankBefore: meta.BlankBefore,
+		BlankAfter:  meta.BlankAfter,
 	}
 	if fv.Kind() == reflect.Interface && fv.Type() == reflect.TypeOf((*jsonx.Value)(nil)).Elem() {
 		if fv.IsNil() {
@@ -558,6 +574,8 @@ func encodeKnownField(name string, fv reflect.Value, field domain.FieldSpec, met
 			itemBase := baseOf(item.Elem())
 			arr.Before = append(arr.Before, itemBase.ItemBefore)
 			arr.After = append(arr.After, itemBase.ItemAfter)
+			arr.BlankBefore = append(arr.BlankBefore, itemBase.ItemBlankBefore)
+			arr.BlankAfter = append(arr.BlankAfter, itemBase.ItemBlankAfter)
 			arr.Trailing = append(arr.Trailing, obj.Trailing...)
 			obj.Trailing = nil
 			arr.Items = append(arr.Items, obj)
@@ -638,6 +656,7 @@ func rawFromKey(k jsonx.Key, pos int, duplicate bool) domain.RawField {
 	return domain.RawField{
 		Key: k.Name, Value: k.Value, Before: k.Before, After: k.After,
 		Pos: pos + 1, Duplicate: duplicate,
+		BlankBefore: k.BlankBefore, BlankAfter: k.BlankAfter,
 	}
 }
 
