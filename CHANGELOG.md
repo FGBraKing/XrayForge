@@ -8,19 +8,16 @@
 
 ## [未发布]
 
-### 新增
-
-- 新增 `xrayforge validate <file>` 非交互校验：支持 `--native`、`--json`、`--fail-on-warning` 与 Xray 路径参数；退出码区分配置错误、用法/读取错误和原生校验未完成，不写入配置库、不修改源文件。
-- routing 规则支持 `t` 快速选择 outbound / balancer 目标、`c` 整规则复制；DNS 列表展示 tag、domains 数量与关联规则数，`R` 可查看/跳转关联规则，并可预填 `inboundTag` 新建分流规则。
-- 出站列表支持 `c` 复制完整节点并自动避开 tag 冲突；删除入站/出站前展示相关 routing 规则与 balancer 引用，删除后仍由既有引用校验报告悬空目标。
-- VLESS 表单明确区分出站单用户与入站多客户端；`clients` 非 null（含空数组）覆盖 `users` 时显示提示。
-
 ## [0.2.0] - 2026-12-10
 
 > 发布候选：已在 `dev` 冻结；尚未合入 `main`、打 tag 或 push。
 
 ### 新增
 
+- 新增 `xrayforge validate <file>` 非交互校验：支持 `--native`、`--json`、`--fail-on-warning` 与 Xray 路径参数；退出码区分配置错误、用法/读取错误和原生校验未完成，不写入配置库、不修改源文件。
+- routing 规则支持 `t` 快速选择 outbound / balancer 目标、`c` 整规则复制；DNS 列表展示 tag、domains 数量与关联规则数，`R` 可查看/跳转关联规则，并可预填 `inboundTag` 新建分流规则。
+- 出站列表支持 `c` 复制完整节点并自动避开 tag 冲突；删除入站/出站前展示相关 routing 规则与 balancer 引用，删除后仍由既有引用校验报告悬空目标。
+- VLESS 表单明确区分出站单用户与入站多客户端；`clients` 非 null（含空数组）覆盖 `users` 时显示提示。
 - 入口新增 panic 恢复：崩溃堆栈脱敏后写入诊断日志，终端只提示日志位置，避免直接退出且无排查证据。
 - 新增诊断日志与轮转：日志写入 `~/.xrayforge/logs/xrayforge.log`，按「当前文件 + 2 个归档」保留共 3 个文件，单文件上限 1 MB，总占用上限约 3 MB；级别由 `XRAYFORGE_LOG_LEVEL` 控制，默认 `info`。规则见 [architecture.md](./docs/architecture.md) §7.4。
 - 新增 `version.unsupported_field` warning：检测到可解析的 Xray 版本且配置显式写出超出字段 `since`/`until` 边界的字段时给出字段级提示（当前仅三处可确证边界：VLESS/VMess 出站 `multiplex`、freedom `firewall` 自 26.11.9 起支持）。版本未知、字段缺省或显式 `null` 不触发；warning 不阻止导出，既有降级规则不变。见 [version-compatibility.md](./docs/version-compatibility.md) §4。
