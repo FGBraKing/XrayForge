@@ -58,7 +58,7 @@
 |---|---|
 | `domain` 独立 | 不 import `serialization`、`validation`、`xray`、`storage`、`app`、`tui` |
 | 方向 | `serialization`、`validation` 不 import `app`、`tui`；`validation` 不 import `serialization`、`xray` |
-| 叶子包 | `xray`、`storage` 不 import 任何内部包 |
+| 叶子包 | `xray`、`storage`、`logging` 不 import 任何内部包 |
 | 表现层隔离 | `tui` 不 import `storage`、`xray`、`serialization` |
 | 无循环依赖 | **由 Go 编译器保证**（Go 禁止 import 循环），无需测试 |
 | 无模块级可变状态 | 用 `go/ast` 扫描包级 `var`：类型为 map / slice / chan / func 的直接失败；白名单为 `*domain.TypeSpec`、`error`、`*regexp.Regexp` |
@@ -344,7 +344,7 @@ go test -coverpkg=./internal/... -coverprofile=/tmp/xf-cover.out ./internal/... 
 
 > 本节是覆盖率数字与门槛的唯一登记处，其他文档只引用不重述。
 
-提交前下限（单包视角 `go test -cover ./...`）：`app` / `tui` ≥ 50%、`domain` ≥ 55%，其余包 ≥ 70%（分档依据见 OQ-24）。2026-12-07 0.1.1 复核实测：`app` 77.6%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 58.6%、`validation` 80.6%、`xray` 83.0%，各包均达标；2026-12-08 OQ-22 迁移复核实测：`app` 79.2%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 59.7%、`validation` 80.6%、`xray` 83.0%，仍全部达标。跨包 `jsonx/value.go` 的 `isValue` 为纯接口标记方法（无语句可测）；跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
+提交前下限（单包视角 `go test -cover ./...`）：`app` / `tui` ≥ 50%、`domain` ≥ 55%，其余包 ≥ 70%（分档依据见 OQ-24）。2026-12-07 0.1.1 复核实测：`app` 77.6%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 58.6%、`validation` 80.6%、`xray` 83.0%，各包均达标；2026-12-08 OQ-22 迁移复核实测：`app` 79.2%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 59.7%、`validation` 80.6%、`xray` 83.0%，仍全部达标。2026-12-10 数据目录与日志批次实测：`app` 79.5%、`domain` 63.1%、`jsonx` 78.1%、`logging` 73.0%、`serialization` 78.2%、`storage` 77.3%、`tui` 60.9%、`validation` 87.0%、`xray` 83.0%，各包均达标；同一批次 `XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 全部通过。跨包 `jsonx/value.go` 的 `isValue` 为纯接口标记方法（无语句可测）；跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
 
 ### 9.3 官方样本库完整性
 

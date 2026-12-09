@@ -132,7 +132,7 @@ func allowedInternalDeps(layer string) map[string]bool {
 		return allow("jsonx")
 	case "serialization", "validation":
 		return allow("domain", "jsonx")
-	case "xray", "storage":
+	case "xray", "storage", "logging":
 		return allow()
 	case "app":
 		return allow("domain", "serialization", "validation", "xray", "storage", "jsonx")
