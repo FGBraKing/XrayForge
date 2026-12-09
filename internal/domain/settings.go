@@ -205,32 +205,32 @@ var (
 
 func registerCoreSettings() {
 	SocksAccountSpec = MustRegister[SocksAccount]("SocksAccount", []FieldSpec{
-		{Name: "user", GoName: "Username", Shape: ShapeScalar, Source: "infra/conf/socks.go:11", Verified: true},
-		{Name: "pass", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/socks.go:12", Verified: true},
+		{Name: "user", GoName: "Username", Shape: ShapeScalar, Source: "infra/conf/socks.go:14", Verified: true},
+		{Name: "pass", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/socks.go:15", Verified: true},
 	})
 	SocksInboundSpec = MustRegister[SocksInboundSettings]("SocksInboundSettings", []FieldSpec{
-		{Name: "auth", GoName: "AuthMethod", Shape: ShapeScalar, Enum: []string{"noauth", "password"}, EnumFallback: true, Default: "noauth", Source: "infra/conf/socks.go:28,38-45；未知值回退 noauth", Verified: true},
-		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/socks.go:29", Verified: true},
-		{Name: "accounts", GoName: "Accounts", Shape: ShapeArray, Source: "infra/conf/socks.go:30,47-49", Verified: true},
-		{Name: "udp", GoName: "UDP", Shape: ShapeScalar, Source: "infra/conf/socks.go:31,58", Verified: true},
-		{Name: "ip", GoName: "Host", Shape: ShapeRaw, Source: "infra/conf/socks.go:32", Verified: true},
-		{Name: "userLevel", GoName: "UserLevel", Shape: ShapeScalar, Source: "infra/conf/socks.go:33", Verified: true},
+		{Name: "auth", GoName: "AuthMethod", Shape: ShapeScalar, Enum: []string{"noauth", "password"}, EnumFallback: true, Default: "noauth", Source: "infra/conf/socks.go:31,38-45；未知值回退 noauth", Verified: true},
+		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/socks.go:32", Verified: true},
+		{Name: "accounts", GoName: "Accounts", Shape: ShapeArray, Source: "infra/conf/socks.go:33,47-49", Verified: true},
+		{Name: "udp", GoName: "UDP", Shape: ShapeScalar, Source: "infra/conf/socks.go:34,58", Verified: true},
+		{Name: "ip", GoName: "Host", Shape: ShapeRaw, Source: "infra/conf/socks.go:35", Verified: true},
+		{Name: "userLevel", GoName: "UserLevel", Shape: ShapeScalar, Source: "infra/conf/socks.go:36", Verified: true},
 	})
 	HTTPInboundSpec = MustRegister[HTTPInboundSettings]("HTTPInboundSettings", []FieldSpec{
-		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/http.go:23", Verified: true},
-		{Name: "accounts", GoName: "Accounts", Shape: ShapeArray, Source: "infra/conf/http.go:24,35-37", Verified: true},
-		{Name: "allowTransparent", GoName: "Transparent", Shape: ShapeScalar, Source: "infra/conf/http.go:25", Verified: true},
-		{Name: "userLevel", GoName: "UserLevel", Shape: ShapeScalar, Source: "infra/conf/http.go:26", Verified: true},
+		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/http.go:26", Verified: true},
+		{Name: "accounts", GoName: "Accounts", Shape: ShapeArray, Source: "infra/conf/http.go:27,35-37", Verified: true},
+		{Name: "allowTransparent", GoName: "Transparent", Shape: ShapeScalar, Source: "infra/conf/http.go:28", Verified: true},
+		{Name: "userLevel", GoName: "UserLevel", Shape: ShapeScalar, Source: "infra/conf/http.go:29", Verified: true},
 	})
 	TrojanUserSpec = MustRegister[TrojanUser]("TrojanUser", []FieldSpec{
-		{Name: "password", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/trojan.go:72", ConstraintSource: "infra/conf/trojan.go:85-107；入站 Build 直接构造 Account，未检查空密码，因此不设必填", Verified: true},
-		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/trojan.go:73", Verified: true},
-		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/trojan.go:74", Verified: true},
+		{Name: "password", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/trojan.go:74", ConstraintSource: "infra/conf/trojan.go:85-107；入站 Build 直接构造 Account，未检查空密码，因此不设必填", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/trojan.go:75", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/trojan.go:76", Verified: true},
 	})
 	TrojanInboundSpec = MustRegister[TrojanInboundSettings]("TrojanInboundSettings", []FieldSpec{
-		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/trojan.go:79", Verified: true},
-		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/trojan.go:80,88-90", Verified: true},
-		{Name: "fallbacks", GoName: "Fallbacks", Shape: ShapeRaw, Source: "infra/conf/trojan.go:81", ConstraintSource: "infra/conf/trojan.go:60-68,112-128；元素 6 键 name/alpn/path/type/dest/xver，与 VLESS fallbacks 同构，dest 为原始 JSON", Verified: true},
+		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/trojan.go:81", Verified: true},
+		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/trojan.go:82,88-90", Verified: true},
+		{Name: "fallbacks", GoName: "Fallbacks", Shape: ShapeRaw, Source: "infra/conf/trojan.go:83", ConstraintSource: "infra/conf/trojan.go:60-68,112-128；元素 6 键 name/alpn/path/type/dest/xver，与 VLESS fallbacks 同构，dest 为原始 JSON", Verified: true},
 	})
 	DokodemoSpec = MustRegister[DokodemoSettings]("DokodemoSettings", []FieldSpec{
 		{Name: "allowedNetwork", GoName: "AllowedNetwork", Shape: ShapeRaw, Source: "infra/conf/dokodemo.go:11", Verified: true},
@@ -244,21 +244,21 @@ func registerCoreSettings() {
 		{Name: "userLevel", GoName: "UserLevel", Shape: ShapeScalar, Source: "infra/conf/dokodemo.go:19", Verified: true},
 	})
 	SocksOutboundSpec = MustRegister[SocksOutboundSettings]("SocksOutboundSettings", []FieldSpec{
-		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/socks.go:68,79-81；nil 时 Build 会 panic，必须显式提供", Verified: true},
-		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/socks.go:69；0 会被服务端拒绝，M3 按语义必填提示", Verified: true},
-		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/socks.go:70", Verified: true},
-		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/socks.go:71", Verified: true},
-		{Name: "user", GoName: "Username", Shape: ShapeScalar, Source: "infra/conf/socks.go:72,83-94", Verified: true},
-		{Name: "pass", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/socks.go:73", Verified: true},
+		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/socks.go:71,79-81；nil 时 Build 会 panic，必须显式提供", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/socks.go:72；0 会被服务端拒绝，M3 按语义必填提示", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/socks.go:73", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/socks.go:74", Verified: true},
+		{Name: "user", GoName: "Username", Shape: ShapeScalar, Source: "infra/conf/socks.go:75,83-94", Verified: true},
+		{Name: "pass", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/socks.go:76", Verified: true},
 	})
 	HTTPOutboundSpec = MustRegister[HTTPOutboundSettings]("HTTPOutboundSettings", []FieldSpec{
-		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/http.go:50,62-65；nil 时 Build 会 panic", Verified: true},
-		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/http.go:51", Verified: true},
-		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/http.go:52", Verified: true},
-		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/http.go:53", Verified: true},
-		{Name: "user", GoName: "Username", Shape: ShapeScalar, Source: "infra/conf/http.go:54", Verified: true},
-		{Name: "pass", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/http.go:55", Verified: true},
-		{Name: "headers", GoName: "Headers", Shape: ShapeRaw, Source: "infra/conf/http.go:56", Verified: true},
+		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/http.go:53,62-65；nil 时 Build 会 panic", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/http.go:54", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/http.go:55", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/http.go:56", Verified: true},
+		{Name: "user", GoName: "Username", Shape: ShapeScalar, Source: "infra/conf/http.go:57", Verified: true},
+		{Name: "pass", GoName: "Password", Shape: ShapeScalar, Secret: true, Source: "infra/conf/http.go:58", Verified: true},
+		{Name: "headers", GoName: "Headers", Shape: ShapeRaw, Source: "infra/conf/http.go:59", Verified: true},
 	})
 	TrojanOutboundSpec = MustRegister[TrojanOutboundSettings]("TrojanOutboundSettings", []FieldSpec{
 		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/trojan.go:22,35-37", Verified: true},
@@ -268,23 +268,23 @@ func registerCoreSettings() {
 		{Name: "password", GoName: "Password", Shape: ShapeScalar, Required: true, Secret: true, Source: "infra/conf/trojan.go:26,41-43", Verified: true},
 	})
 	VLESSOutboundSpec = MustRegister[VLESSOutboundSettings]("VLESSOutboundSettings", []FieldSpec{
-		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/vless.go:260,282-284", Verified: true},
-		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/vless.go:261,297-300；源码未检查 0，但 0 不是可用远端端口", Verified: true},
-		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/vless.go:262", Verified: true},
-		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/vless.go:263", Verified: true},
-		{Name: "id", GoName: "ID", Shape: ShapeScalar, Required: true, Pattern: "xray-uuid", Secret: true, Source: "infra/conf/vless.go:264,285-288；common/uuid/uuid.go:67-104", Verified: true},
-		{Name: "flow", GoName: "Flow", Shape: ShapeScalar, Enum: []string{"", "xtls-rprx-vision", "xtls-rprx-vision-udp443"}, Source: "infra/conf/vless.go:265,290-295", Verified: true},
-		{Name: "seed", GoName: "Seed", Shape: ShapeScalar, Secret: true, Source: "infra/conf/vless.go:266；Build 中未使用", Verified: true},
-		{Name: "encryption", GoName: "Encryption", Shape: ShapeScalar, Required: true, Source: "infra/conf/vless.go:267,321-363；空值会报错，通常填 none", Verified: true},
-		{Name: "multiplex", GoName: "Multiplex", Shape: ShapeRaw, Source: "infra/conf/vless.go:268", ConstraintSource: "infra/conf/vless.go:240-244,246-257；proxy/vless/multiplex/client.go:21-33；concurrency/xudpConcurrency 为 int16 且非负，xudpProxyUDP443 取 reject/allow/skip（空默认 reject），双 0 时不启用", Verified: true},
-		{Name: "reverse", GoName: "Reverse", Shape: ShapeRaw, Source: "infra/conf/vless.go:269", ConstraintSource: "infra/conf/vless.go:218-221,223-237；tag 必填，sniffing 为可选 SniffingConfig", Verified: true},
-		{Name: "testpre", GoName: "Testpre", Shape: ShapeScalar, Source: "infra/conf/vless.go:270", Verified: true},
-		{Name: "testseed", GoName: "Testseed", Shape: ShapeRaw, Source: "infra/conf/vless.go:271", ConstraintSource: "infra/conf/vless.go:271；元素为 uint32 数组", Verified: true},
+		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/vless.go:219,282-284", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/vless.go:220,297-300；源码未检查 0，但 0 不是可用远端端口", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/vless.go:221", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/vless.go:222", Verified: true},
+		{Name: "id", GoName: "ID", Shape: ShapeScalar, Required: true, Pattern: "xray-uuid", Secret: true, Source: "infra/conf/vless.go:223,285-288；common/uuid/uuid.go:67-104", Verified: true},
+		{Name: "flow", GoName: "Flow", Shape: ShapeScalar, Enum: []string{"", "xtls-rprx-vision", "xtls-rprx-vision-udp443"}, Source: "infra/conf/vless.go:224,290-295", Verified: true},
+		{Name: "seed", GoName: "Seed", Shape: ShapeScalar, Secret: true, Source: "infra/conf/vless.go:225；Build 中未使用", Verified: true},
+		{Name: "encryption", GoName: "Encryption", Shape: ShapeScalar, Required: true, Source: "infra/conf/vless.go:226,321-363；空值会报错，通常填 none", Verified: true},
+		{Name: "multiplex", GoName: "Multiplex", Shape: ShapeRaw, Source: "infra/conf/vless.go:227", ConstraintSource: "infra/conf/vless.go:240-244,246-257；proxy/vless/multiplex/client.go:21-33；concurrency/xudpConcurrency 为 int16 且非负，xudpProxyUDP443 取 reject/allow/skip（空默认 reject），双 0 时不启用", Verified: true},
+		{Name: "reverse", GoName: "Reverse", Shape: ShapeRaw, Source: "infra/conf/vless.go:228", ConstraintSource: "infra/conf/vless.go:218-221,223-237；tag 必填，sniffing 为可选 SniffingConfig", Verified: true},
+		{Name: "testpre", GoName: "Testpre", Shape: ShapeScalar, Source: "infra/conf/vless.go:229", Verified: true},
+		{Name: "testseed", GoName: "Testseed", Shape: ShapeRaw, Source: "infra/conf/vless.go:230", ConstraintSource: "infra/conf/vless.go:271；元素为 uint32 数组", Verified: true},
 	})
 	VMessUserSpec = MustRegister[VMessUser]("VMessUser", []FieldSpec{
 		{Name: "id", GoName: "ID", Shape: ShapeScalar, Required: true, Pattern: "xray-uuid", Secret: true, Source: "infra/conf/vmess.go:19,88-92", Verified: true},
-		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/common.go:282", ConstraintSource: "infra/conf/common.go:280-283", Verified: true},
-		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/common.go:281", ConstraintSource: "infra/conf/common.go:280-283", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/common.go:288", ConstraintSource: "infra/conf/common.go:280-283", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/common.go:287", ConstraintSource: "infra/conf/common.go:280-283", Verified: true},
 		{Name: "security", GoName: "Security", Shape: ShapeScalar, Enum: []string{"auto", "aes-128-gcm", "chacha20-poly1305"}, EnumFold: true, EnumFallback: true, Source: "infra/conf/vmess.go:20,25-36；未知值回退 auto", Verified: true},
 		{Name: "experiments", GoName: "Experiments", Shape: ShapeScalar, Source: "infra/conf/vmess.go:21,42", Verified: true},
 	})
@@ -304,29 +304,29 @@ func registerCoreSettings() {
 		{Name: "multiplex", GoName: "Multiplex", Shape: ShapeRaw, Source: "infra/conf/vmess.go:113", Verified: true},
 	})
 	ShadowsocksUserSpec = MustRegister[ShadowsocksUser]("ShadowsocksUser", []FieldSpec{
-		{Name: "method", GoName: "Cipher", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:31；枚举由 cipherFromString 与 2022 方法表决定", Verified: true},
-		{Name: "password", GoName: "Password", Shape: ShapeScalar, Required: true, Secret: true, Source: "infra/conf/shadowsocks.go:32,72-74", Verified: true},
-		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:33", Verified: true},
-		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:34", Verified: true},
-		{Name: "address", GoName: "Address", Shape: ShapeRaw, Source: "infra/conf/shadowsocks.go:35", Verified: true},
-		{Name: "port", GoName: "Port", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:36", Verified: true},
+		{Name: "method", GoName: "Cipher", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:32；枚举由 cipherFromString 与 2022 方法表决定", Verified: true},
+		{Name: "password", GoName: "Password", Shape: ShapeScalar, Required: true, Secret: true, Source: "infra/conf/shadowsocks.go:33,72-74", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:34", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:35", Verified: true},
+		{Name: "address", GoName: "Address", Shape: ShapeRaw, Source: "infra/conf/shadowsocks.go:36", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:37", Verified: true},
 	})
 	ShadowsocksInboundSpec = MustRegister[ShadowsocksInboundSettings]("ShadowsocksInboundSettings", []FieldSpec{
-		{Name: "method", GoName: "Cipher", Shape: ShapeScalar, Enum: shadowsocksMethods(), EnumFold: true, Condition: &Condition{When: "users", Is: []string{"nil"}, UnlessPresent: []string{"clients"}, Require: []string{"method"}, Source: "infra/conf/shadowsocks.go:52-56,63-100；仅 users==nil 且 clients==nil 时走单用户分支"}, Source: "infra/conf/shadowsocks.go:40", ConstraintSource: "infra/conf/shadowsocks.go:56,98-100", Verified: true},
-		{Name: "password", GoName: "Password", Shape: ShapeScalar, Secret: true, Condition: &Condition{When: "users", Is: []string{"nil"}, UnlessPresent: []string{"clients"}, Require: []string{"password"}, Source: "infra/conf/shadowsocks.go:52-56,90-97；有 users/clients 时不读取顶层 password"}, Source: "infra/conf/shadowsocks.go:41", ConstraintSource: "infra/conf/shadowsocks.go:95-97", Verified: true},
-		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:42", Verified: true},
-		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:43", Verified: true},
-		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/shadowsocks.go:44", Verified: true},
-		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/shadowsocks.go:45,52-54", Verified: true},
-		{Name: "network", GoName: "NetworkList", Shape: ShapeRaw, Source: "infra/conf/shadowsocks.go:46,61", Verified: true},
+		{Name: "method", GoName: "Cipher", Shape: ShapeScalar, Enum: shadowsocksMethods(), EnumFold: true, Condition: &Condition{When: "users", Is: []string{"nil"}, UnlessPresent: []string{"clients"}, Require: []string{"method"}, Source: "infra/conf/shadowsocks.go:52-56,63-100；仅 users==nil 且 clients==nil 时走单用户分支"}, Source: "infra/conf/shadowsocks.go:41", ConstraintSource: "infra/conf/shadowsocks.go:56,98-100", Verified: true},
+		{Name: "password", GoName: "Password", Shape: ShapeScalar, Secret: true, Condition: &Condition{When: "users", Is: []string{"nil"}, UnlessPresent: []string{"clients"}, Require: []string{"password"}, Source: "infra/conf/shadowsocks.go:52-56,90-97；有 users/clients 时不读取顶层 password"}, Source: "infra/conf/shadowsocks.go:42", ConstraintSource: "infra/conf/shadowsocks.go:95-97", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:43", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:44", Verified: true},
+		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/shadowsocks.go:45", Verified: true},
+		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/shadowsocks.go:46,52-54", Verified: true},
+		{Name: "network", GoName: "NetworkList", Shape: ShapeRaw, Source: "infra/conf/shadowsocks.go:47,61", Verified: true},
 	})
 	ShadowsocksOutboundSpec = MustRegister[ShadowsocksOutboundSettings]("ShadowsocksOutboundSettings", []FieldSpec{
-		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/shadowsocks.go:181,192-194", Verified: true},
-		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/shadowsocks.go:182,195-197", Verified: true},
-		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:183", Verified: true},
-		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:184", Verified: true},
-		{Name: "method", GoName: "Cipher", Shape: ShapeScalar, Required: true, Enum: shadowsocksMethods(), EnumFold: true, Source: "infra/conf/shadowsocks.go:185", ConstraintSource: "infra/conf/shadowsocks.go:15-28,185,202-215；2022 方法见 proxy/shadowsocks_2022/shadowsocks_2022.go:171-173", Verified: true},
-		{Name: "password", GoName: "Password", Shape: ShapeScalar, Required: true, Secret: true, Source: "infra/conf/shadowsocks.go:186,198-200", Verified: true},
+		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/shadowsocks.go:182,192-194", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/shadowsocks.go:183,195-197", Verified: true},
+		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:184", Verified: true},
+		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:185", Verified: true},
+		{Name: "method", GoName: "Cipher", Shape: ShapeScalar, Required: true, Enum: shadowsocksMethods(), EnumFold: true, Source: "infra/conf/shadowsocks.go:186", ConstraintSource: "infra/conf/shadowsocks.go:15-28,185,202-215；2022 方法见 proxy/shadowsocks_2022/shadowsocks_2022.go:171-173", Verified: true},
+		{Name: "password", GoName: "Password", Shape: ShapeScalar, Required: true, Secret: true, Source: "infra/conf/shadowsocks.go:187,198-200", Verified: true},
 	})
 	FreedomSpec = MustRegister[FreedomSettings]("FreedomSettings", []FieldSpec{
 		{Name: "targetStrategy", GoName: "TargetStrategy", Shape: ShapeScalar, Enum: FreedomStrategies(), EnumFold: true, Source: "infra/conf/freedom.go:21,90-119", Verified: true},
