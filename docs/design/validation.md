@@ -70,6 +70,7 @@ type NativeResult struct {
 
 | 级别 | 错误码 | 含义 | 严重级别 |
 |---|---|---|---|
+| structural | `structure.syntax` | JSON / JSONC 语法错误；CLI 结果的 path 带行列（TUI 导入仍直接显示 `jsonx.SyntaxError`） | error |
 | structural | `structure.type_mismatch` | 字段类型不符（如 `inbounds` 不是数组） | error |
 | structural | `structure.not_object` | 期望对象，实际是标量或数组 | error |
 | structural | `structure.unknown_protocol` | `protocol` 不在 26.11.9 的 loader 清单中 | error |

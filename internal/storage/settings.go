@@ -36,8 +36,26 @@ func NewSettingsStore(layout *Layout) *SettingsStore {
 func (s *SettingsStore) SetClock(now func() time.Time) { s.now = now }
 
 func (s *SettingsStore) Read() (Settings, error) {
+	settings, err := ReadSettingsFile(s.layout.SettingsPath())
+	if !errors.Is(err, ErrSettingsCorrupt) {
+		return settings, err
+	}
+	backup := s.layout.SettingsPath() + ".corrupt-" + s.now().Format("20060107-150405")
+	if renameErr := os.Rename(s.layout.SettingsPath(), backup); renameErr != nil {
+		return DefaultSettings(), fmt.Errorf("%w；重命名失败: %v", ErrSettingsCorrupt, renameErr)
+	}
+	return DefaultSettings(), fmt.Errorf("%w：%s", ErrSettingsCorrupt, backup)
+}
+
+// ReadReadOnly 解析设置但不改名、不创建目录；供非交互命令使用。
+func (s *SettingsStore) ReadReadOnly() (Settings, error) {
+	return ReadSettingsFile(s.layout.SettingsPath())
+}
+
+// ReadSettingsFile 只读解析设置；文件不存在时返回默认值。
+func ReadSettingsFile(path string) (Settings, error) {
 	settings := DefaultSettings()
-	data, err := os.ReadFile(s.layout.SettingsPath())
+	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return settings, nil
 	}
@@ -45,11 +63,7 @@ func (s *SettingsStore) Read() (Settings, error) {
 		return settings, err
 	}
 	if err := json.Unmarshal(data, &settings); err != nil || settings.Schema != SettingsSchema {
-		backup := s.layout.SettingsPath() + ".corrupt-" + s.now().Format("20060107-150405")
-		if renameErr := os.Rename(s.layout.SettingsPath(), backup); renameErr != nil {
-			return DefaultSettings(), fmt.Errorf("%w；重命名失败: %v", ErrSettingsCorrupt, renameErr)
-		}
-		return DefaultSettings(), fmt.Errorf("%w：%s", ErrSettingsCorrupt, backup)
+		return DefaultSettings(), fmt.Errorf("%w：%s", ErrSettingsCorrupt, path)
 	}
 	settings.Schema = SettingsSchema
 	return settings, nil

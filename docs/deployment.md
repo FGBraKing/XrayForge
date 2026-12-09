@@ -174,7 +174,21 @@ rm -rf ~/.xrayforge
 
 卸载前如需保留配置，可从数据目录的 `configs/` 中取走 `<id>.json`；这些文件本身就是 Xray 可用的 JSON 配置，不依赖本工具。删除数据目录后，导入来源的外部文件不受影响。
 
-## 8. 常见问题
+## 8. 非交互校验
+
+部署后可在不启动 TUI 的情况下检查配置：
+
+```bash
+xrayforge validate /path/to/config.jsonc                 # 本地校验
+xrayforge validate --json /path/to/config.jsonc          # JSON 输出，便于 CI 解析
+xrayforge validate --native /path/to/config.jsonc       # 追加 Xray 原生校验
+```
+
+退出码：`0` 通过；`1` 配置错误或 `--fail-on-warning` 命中 warning；`2` 用法/读取/内部错误；`3` 原生校验不可用、超时或结果未知。完整参数与 CI 示例见 [usage.md](./usage.md) §11。
+
+`validate` 不写入配置库、不修改源文件，也不初始化日志；适合只读检查与自动化。
+
+## 9. 常见问题
 
 | 现象 | 处理 |
 |---|---|

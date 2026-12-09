@@ -248,7 +248,59 @@ DNS 列表显示每个 server 的 tag、`domains` 数量和引用它的 routing 
 
 完整按键定义见 [design/tui.md](./design/tui.md) §2，或按 `?` 在应用内查看。
 
-## 11. 边界与限制
+## 11. 非交互校验与 CI
+
+`validate` 子命令用于脚本、CI 或更新前检查，不启动 TUI：
+
+```bash
+xrayforge validate ./config.jsonc
+xrayforge validate --json ./config.jsonc
+xrayforge validate --fail-on-warning ./config.jsonc
+xrayforge validate --native --xray /opt/homebrew/bin/xray ./config.jsonc
+```
+
+默认只跑本地校验；`--native` 追加 Xray 原生校验。可用 `--asset-dir`、`--cert-dir` 指定资产与证书目录。未安装 Xray 时不要加 `--native`，否则会得到退出码 3（原生校验未完成），而不是“配置合法”。
+
+| 退出码 | 含义 |
+|---|---|
+| `0` | 无 error；`--fail-on-warning` 下也无 warning（info 不影响） |
+| `1` | 存在语法/配置 error，或 `--fail-on-warning` 时有 warning |
+| `2` | 用法错误、文件不可读或内部执行错误 |
+| `3` | 请求了原生校验，但 Xray 不可用、超时或结果未知，未能完成判定 |
+
+文本模式逐条输出级别、错误码、路径、原因与建议；`--json` 输出单个对象：
+
+```json
+{
+  "file": "/path/to/config.jsonc:2:10",
+  "valid": false,
+  "summary": {"error": 1, "warning": 0, "info": 0},
+  "issues": [
+    {
+      "severity": "error",
+      "code": "structure.syntax",
+      "path": "/path/to/config.jsonc:2:10",
+      "message": "第 2 行第 10 列：…",
+      "suggestion": "修正 JSON/JSONC 语法…",
+      "source": "structural",
+      "downgraded": false
+    }
+  ]
+}
+```
+
+`valid` 只表示没有 error，warning 不会把它改为 `false`。`validate` 不把文件导入配置库、不修改源文件，也不创建 `~/.xrayforge` 或诊断日志；`--native` 读取损坏设置时只警告，不会像 TUI 那样自动改名备份。
+
+GitHub Actions 示例：
+
+```yaml
+- name: Validate Xray config
+  run: xrayforge validate --fail-on-warning ./server.jsonc
+```
+
+若 CI 已安装同版本 Xray，可改为 `xrayforge validate --native --fail-on-warning ./server.jsonc`，并通过 `--xray` 或 `XRAYFORGE_XRAY_BINARY` 指定路径。
+
+## 12. 边界与限制
 
 - 只做配置构建与管理：不代理流量、不启动/守护 Xray、不管理订阅、不远程部署、不提供 Web/GUI。
 - 只支持 JSON / JSONC；YAML / TOML 不在首版范围。

@@ -19,6 +19,7 @@ var errorCodeRe = regexp.MustCompile(`^(?:structure|field|semantic|reference|ver
 type examplePair struct{ trigger, negative string }
 
 var codeExamples = map[string]examplePair{
+	"structure.syntax":                {"TestStructureSyntaxBothExamples", "TestStructureSyntaxBothExamples"},
 	"structure.type_mismatch":         {"TestStructuralTypeMismatchHasBothExamples", "TestStructuralTypeMismatchHasBothExamples"},
 	"structure.not_object":            {"TestStructuralNotObjectHasBothExamples", "TestStructuralNotObjectHasBothExamples"},
 	"structure.unknown_protocol":      {"TestUnknownVersusUnsupportedProtocol", "TestUnknownVersusUnsupportedProtocol"},
@@ -181,7 +182,7 @@ func TestErrorCodeExamplesCovered(t *testing.T) {
 			}
 		}
 	}
-	if len(codes) < 27 {
+	if len(codes) < 28 {
 		t.Errorf("实现错误码只有 %d 个，守护覆盖面可能退化: %v", len(codes), codes)
 	}
 }

@@ -22,12 +22,26 @@ import (
 type runOptions struct {
 	args      []string
 	getenv    func(string) string
+	stdout    io.Writer
 	stderr    io.Writer
 	beforeTUI func()
+	skipTUI   bool
+}
+
+func printRootHelp(w io.Writer) {
+	_, _ = fmt.Fprintln(w, "用法：xrayforge [options] [config.json|config.jsonc]")
+	_, _ = fmt.Fprintln(w, "      xrayforge validate [flags] <config.json|config.jsonc>")
+	_, _ = fmt.Fprintln(w)
+	_, _ = fmt.Fprintln(w, "不带配置路径时打开配置库；带配置路径时直接打开，Ctrl+S 后存入配置库。")
+	_, _ = fmt.Fprintln(w, "validate 子命令只校验文件，不写入配置库；运行 xrayforge validate --help 查看其参数与退出码。")
+	_, _ = fmt.Fprintln(w)
+	_, _ = fmt.Fprintln(w, "选项：")
+	_, _ = fmt.Fprintln(w, "  --version    显示版本")
+	_, _ = fmt.Fprintln(w, "  -h, --help   显示帮助")
 }
 
 func main() {
-	os.Exit(run(runOptions{args: os.Args[1:], getenv: os.Getenv, stderr: os.Stderr}))
+	os.Exit(run(runOptions{args: os.Args[1:], getenv: os.Getenv, stdout: os.Stdout, stderr: os.Stderr}))
 }
 
 func run(opts runOptions) (exitCode int) {
@@ -38,6 +52,10 @@ func run(opts runOptions) (exitCode int) {
 	stderr := opts.stderr
 	if stderr == nil {
 		stderr = io.Discard
+	}
+	stdout := opts.stdout
+	if stdout == nil {
+		stdout = io.Discard
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -64,8 +82,15 @@ func run(opts runOptions) (exitCode int) {
 		}
 	}()
 
+	if len(opts.args) > 0 && opts.args[0] == "validate" {
+		return runValidate(opts.args[1:], getenv, stdout, stderr)
+	}
+	if len(opts.args) == 1 && (opts.args[0] == "--help" || opts.args[0] == "-h") {
+		printRootHelp(stdout)
+		return 0
+	}
 	if len(opts.args) == 1 && opts.args[0] == "--version" {
-		fmt.Println("xrayforge " + app.Version)
+		_, _ = fmt.Fprintln(stdout, "xrayforge "+app.Version)
 		return 0
 	}
 	dataDir, err := storage.DataDir()
@@ -155,6 +180,9 @@ func run(opts runOptions) (exitCode int) {
 
 	if opts.beforeTUI != nil {
 		opts.beforeTUI()
+	}
+	if opts.skipTUI {
+		return 0
 	}
 	p := tea.NewProgram(root)
 	if _, err := p.Run(); err != nil {

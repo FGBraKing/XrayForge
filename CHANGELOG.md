@@ -10,6 +10,7 @@
 
 ### 新增
 
+- 新增 `xrayforge validate <file>` 非交互校验：支持 `--native`、`--json`、`--fail-on-warning` 与 Xray 路径参数；退出码区分配置错误、用法/读取错误和原生校验未完成，不写入配置库、不修改源文件。
 - routing 规则支持 `t` 快速选择 outbound / balancer 目标、`c` 整规则复制；DNS 列表展示 tag、domains 数量与关联规则数，`R` 可查看/跳转关联规则，并可预填 `inboundTag` 新建分流规则。
 - 出站列表支持 `c` 复制完整节点并自动避开 tag 冲突；删除入站/出站前展示相关 routing 规则与 balancer 引用，删除后仍由既有引用校验报告悬空目标。
 - VLESS 表单明确区分出站单用户与入站多客户端；`clients` 非 null（含空数组）覆盖 `users` 时显示提示。
