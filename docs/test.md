@@ -228,6 +228,20 @@ go test -race ./...
 
 本轮为缺陷修复，未改变无损契约、声明表结构与存储格式；四条新回归测试与既有 `TestHelpPanelMatchesKeys`、`TestTrashScreenListsAndRestores` 均通过。
 
+### 7.8 2026-12-09 旧形态迁移独立验收复审记录
+
+对应 [reviews/2026-12-09-legacy-migration-acceptance.md](./reviews/2026-12-09-legacy-migration-acceptance.md)。环境：当前 HEAD `60e67e8` 构建，tmux 120×40，隔离 `HOME`，`XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray`；真实二进制为 Xray 26.11.9。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| VMess 预览、应用与原生校验 | 通过 | `Ctrl+K` 显示「旧 → 扁平迁移 · settings」与 `address`/`port`，`alterId` 告警保留；`Ctrl+S` 回到表单，`Ctrl+V` 显示「✗ 0 ⚠ 0」「未发现问题」 |
+| 应用后提示 | 不符合 ADR | 底部实际显示「已应用 JSON 修改」，没有「返回列表后按 u 可还原」；模型探针得到同一消息，登记 OQ-34 |
+| `u` 还原 | 通过 | 返回 outbounds 列表按 `u`，显示「已还原本条目」；模型探针确认 settings 恢复 `"vnext"` |
+| SOCKS 官方旧样本 | **失败（OQ-32）** | 打开 `Socks5-TLS/config_client.jsonc` 的 `outbounds[0]`，`Ctrl+K` 后预览只有 `"address": ""`、`"port": 1234`；原 `servers[0].users[0].user/pass` 消失，且没有未映射字段告警。未应用即退出 |
+| 退出与清理 | 通过 | 两轮均放弃未保存修改并退出，对应 tmux 会话结束，`pgrep` 无本次二进制进程，未新增 `xrayforge-check-*` |
+
+同一轮 `XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./internal/xray -run 'Migrat|Legacy' -count=1` 全部 PASS。另以一次性探针直接消费迁移预览并调用真实 Xray：五种基础协议及 VMess/VLESS `multiplex` 构造均通过；SOCKS `users` 构造虽然 `run -test` 为 OK，但预览已删除认证块，不能视为迁移正确。探针执行后已删除，永久回归缺口登记 DEBT-08。
+
 ## 8. 文档一致性检查
 
 文档层面的漂移用以下命令抽查（建议接进 CI）：

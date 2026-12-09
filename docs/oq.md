@@ -46,11 +46,13 @@
 
 ## 2. 开放
 
-> 2026-12-09 处置方案见 [reviews/2026-12-09-open-issues-disposition-review.md](./reviews/2026-12-09-open-issues-disposition-review.md)；可执行步骤在临时计划目录，本文不展开。
+> 2026-12-09 首轮处置方案见 [reviews/2026-12-09-open-issues-disposition-review.md](./reviews/2026-12-09-open-issues-disposition-review.md)；OQ-32～34 由同日独立验收新增，证据见 [reviews/2026-12-09-legacy-migration-acceptance.md](./reviews/2026-12-09-legacy-migration-acceptance.md)。可执行步骤在临时计划目录，本文不展开。
 
 | ID | 问题 | 类型 | 下一步 / 触发条件 | 详细出处 |
 |---|---|---|---|---|
-| — | （暂无开放问题） | — | — | — |
+| OQ-32 | SOCKS 旧形态的嵌套 `users` 认证块在迁移时丢失 | 实测 | **P1，修复前含 `servers[].users[]` 的 SOCKS 出站不要迁移。** 2026-12-09 验收复现：`servers[0].users[0]` 的 `user/pass/level` 未展开，`users` 又被无条件跳过；预览只剩 `address/port`，`Unmapped=[]`，应用后认证信息被静默删除。`vnext` 以外的未处理 `users` 也不应再静默跳过。下一步：支持 SOCKS 单用户映射，多用户或无法安全展开的结构必须中止；所有未识别子键保留并告警，并补官方样本与回归测试 | [reviews/2026-12-09-legacy-migration-acceptance.md](./reviews/2026-12-09-legacy-migration-acceptance.md) §3.3、§8.1；`reference/Xray-examples/Socks5-TLS/config_client.jsonc:37-47` |
+| OQ-33 | VMess/VLESS 的 `multiplex` 未纳入迁移展开表，是否构成偏差 | 评估 | 验收计划要求展开集合与上游结构体 `json` tag 一一对应，但两协议各少 `multiplex`；初版评审所称「有意排除」没有 ADR 或已批准计划依据。当前若旧节点携带该键，会作为未映射键提升、保留并告警，真实 Xray 接受其扁平结果。需决定纳入白名单，或在 ADR/字段规范中明确排除并修正验收口径；决定前不改实现 | [reviews/2026-12-09-legacy-migration-acceptance.md](./reviews/2026-12-09-legacy-migration-acceptance.md) §3.2 |
+| OQ-34 | 迁移应用后的「按 `u` 可还原」提示被通用 JSON 保存提示覆盖 | 实测 | 2026-12-09 模型探针与 120×40 真实终端均显示实际消息为「已应用 JSON 修改」；`u` 还原本身可用。与 ADR-0008 决策 4 的应用后提示不符。下一步：让迁移预览的保存回调保留专用成功消息，并补消息断言 | [reviews/2026-12-09-legacy-migration-acceptance.md](./reviews/2026-12-09-legacy-migration-acceptance.md) §5；[test.md](./test.md) §7.8 |
 
 ## 3. 维护规则
 

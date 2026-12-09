@@ -13,7 +13,7 @@
 - 标签引用改为本地引用图：入站/出站/API/DNS/DNS 客户端/reverse 的标签声明统一索引并带精确路径，路由引用检查不再依赖临时收集逻辑；新增 `reference.dangling_dns_tag` info 提示（DNS 客户端标签未被路由引用时不影响解析，仅走默认出站）。源码核实发现「内置 `api`」与 legacy `reverse.bridges/portals` 在本版本无依据；2026-12-09 严格对齐后已移除两者，见下方行为变化。
 - 校验错误码补反例：9 个原本只有「会触发」断言的错误码（`field.enum_fallback`、`semantic.duplicate_tag` / `target_conflict`、`reference.unknown_*`、`version.binary_mismatch`、`structure.duplicate_key(_ci)` 等）现有「不应触发」的对照断言，合法配置不再对 `reference.unknown_outbound_tag` 开例外；新增目录守护测试确保每个已实现错误码都有正反例。对校验行为本身无变化。
 - 字段声明表的源码出处改为构建期守护：`Source` 必须指向含 `json` tag 的键定义行（缺行号、行号漂移、指向非键定义都会让测试失败），约束逻辑另填 `ConstraintSource`，协议分派槽位显式标 `FieldKindDispatch`。本次修正 9 条粗引用、7 处行号偏移与 14 处语义混用；对配置行为无影响，但每条字段出处现在可直接复核。
-- 出站协议表单新增 `Ctrl+K`「旧 → 扁平迁移」：对 VMess/VLESS/Shadowsocks/Trojan/Socks 的单服务器 `settings.vnext` / `settings.servers` 先预览迁移后的扁平 JSON，确认后应用，可用 `u` 还原到迁移前条目；数组非单元素、目标键已存在时安全中止，未知子键原样保留并告警，VLESS 缺 `encryption` 时按源码要求补 `"none"`。旧形态在源码快照的出站结构中无对应 JSON 键，本机 26.11.9 二进制仍兼容数字端口旧形态，详见 [ADR-0008](./docs/adr/0008-legacy-outbound-migration.md) 与 [reference.md](./docs/reference.md) §2。真实终端走查见 [test.md](./docs/test.md) §7.5。
+- 出站协议表单新增 `Ctrl+K`「旧 → 扁平迁移」：对 VMess/VLESS/Shadowsocks/Trojan/Socks 的单服务器 `settings.vnext` / `settings.servers` 先预览迁移后的扁平 JSON，确认后应用，可用 `u` 还原到迁移前条目；数组非单元素、目标键已存在时安全中止，已遍历的未知子键原样保留并告警，VLESS 缺 `encryption` 时按源码要求补 `"none"`。旧形态在源码快照的出站结构中无对应 JSON 键，本机 26.11.9 二进制仍兼容数字端口旧形态，详见 [ADR-0008](./docs/adr/0008-legacy-outbound-migration.md) 与 [reference.md](./docs/reference.md) §2。真实终端走查见 [test.md](./docs/test.md) §7.5。**已知风险：含 `servers[].users[]` 的 SOCKS 出站会丢失认证块（OQ-32），修复前请勿对该形态使用迁移；`multiplex` 映射口径与应用后还原提示分别见 OQ-33、OQ-34。**
 
 ### 补丁修复
 
