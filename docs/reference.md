@@ -8,20 +8,23 @@
 
 | 目录 | 来源 | 版本 | 用途 | 是否入库 |
 |---|---|---|---|---|
-| `reference/Xray-core` | `github.com/XTLS/Xray-core` | 26.11.9 | 键名、类型、必填性、默认值的唯一事实来源 | 否（`.gitignore`） |
+| `reference/Xray-core-latest` | `https://github.com/XTLS/Xray-core.git` | 26.11.9 | 键名、类型、必填性、默认值的唯一事实来源；声明表 `Source` 的解析基线 | 否（`.gitignore`） |
+| `reference/Xray-core-261031` | `https://github.com/XTLS/Xray-core.git` | 26.10.31 | 字段级版本边界的对照快照，只用于确认字段新增/移除 | 否（`.gitignore`） |
 | `reference/Xray-examples` | `github.com/XTLS/Xray-examples` | 未记录 | 往返测试样本 | 否 |
 
 ### 1.1 版本与获取日期
 
-- Xray-core 版本 **26.11.9**，取自 `core/core.go` 的 `Version_x` / `Version_y` / `Version_z`。
+- 对齐版本 **26.11.9**、对照版本 **26.10.31**，均取自各快照 `core/core.go` 的 `Version_x` / `Version_y` / `Version_z`。**目录名不作为契约**：出处守护按版本发现快照，不依赖固定目录名（见 `internal/domain/source_test.go`）。
 - 上游 tag 形如 `vX.Y.Z`（`.github/workflows/docker.yml` 的 tag 校验正则为 `^v[0-9]+\.[0-9]`）。
-- 本机副本获取日期：**2026-12-07**。业主确认两个仓库均取最新版，不核实 git 历史（OQ-6）。
+- 本机副本获取日期：**2026-12-07**。业主确认 2026-12-08：副本取自 `https://github.com/XTLS/Xray-core.git`，仅删除 `.git` 历史，内容不是手工拼凑；按 OQ-6 不核实提交号。
 - 因此规范复核的基线是「**版本号 + 获取日期**」，不是提交号。若将来需要严格复现某次核实结果，应改为从指定 tag 克隆并记录提交号。
+- **源码快照 ≠ 本机发行二进制**：同为 26.11.9，源码出站结构已无 `vnext` / `servers` JSON 键，但 Homebrew 二进制仍兼容数字端口旧形态。差异事实与测试见 [ADR-0008](./adr/0008-legacy-outbound-migration.md)；不能用「版本一致」推断行为一致。
 
 ### 1.2 获取方式（可选）
 
 ```bash
-git clone --depth 1 --branch v26.11.9 https://github.com/XTLS/Xray-core reference/Xray-core
+git clone --depth 1 --branch v26.11.9 https://github.com/XTLS/Xray-core.git reference/Xray-core-latest
+git clone --depth 1 --branch v26.10.31 https://github.com/XTLS/Xray-core.git reference/Xray-core-261031
 git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-examples
 ```
 
@@ -36,9 +39,10 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 在注释掉最后一个字段后留下尾逗号，真实 Xray 26.11.9 也以 `invalid character '}' looking for beginning of object key string`
 拒绝。因此无损往返语料为 **96 个可解析样本 + 2 个上游无效语法样本**；后者用于语法错误测试，不计入往返通过数。
 
-语法可解析不等于配置可通过 Build：`Shadowsocks-TCP/client.jsonc` 使用 `settings.servers[]`，
-但 26.11.9 的 `ShadowsocksClientConfig` 只有顶层 `address/port/method/password`（`infra/conf/shadowsocks.go:180-187`），
+语法可解析不等于配置可通过 Build：`Shadowsocks-TCP/client.jsonc` 的 `settings.servers[0].port` 是字符串，
 真实 `xray run -test` 以 `cannot unmarshal string into ... servers.0.port` 拒绝。
+2026-12-08 复核进一步确认：本机 26.11.9 二进制**能接受**数字端口的 `servers` / `vnext`，
+但该兼容形态在源码快照的出站结构体中没有 JSON 键（见 [ADR-0008](./adr/0008-legacy-outbound-migration.md)）。
 这类样本仍可用于「无损往返」，但不能作为协议正例或语义合法依据；协议正例以源码结构和手工构造为准。
 
 结论：
@@ -48,7 +52,7 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 
 ## 3. 已核实事实索引
 
-以下均为 **[已核实]**，出处相对 `reference/Xray-core/`。
+以下均为 **[已核实]**，出处相对对应版本的源码快照；对齐版本 26.11.9 的快照是声明表 `Source` 的解析基线，目录名不作为契约。
 
 ### 3.1 命令行与退出码
 
@@ -96,6 +100,22 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 - `settings` 在两侧都是 `*json.RawMessage`，内部结构由 `protocol` 决定。
 - 示例中 `listen` 可以是 Unix socket 路径（如 `/dev/shm/Xray-VLESS-gRPC.socket,0666`），因此地址类型不能假定为 IP 或域名。
 
+### 3.6 标签引用与 handler 注册（2026-12-08 M8 核实）
+
+| 事实 | 出处 |
+|---|---|
+| `api` 只是顶层 JSON 键；默认 App 列表不含 commander，只有 `api` 段存在时才构建它 | `infra/conf/xray.go:460`、`:600-605`、`:607-613` |
+| `api.tag` 为空时 `Build()` 直接报错，没有默认值；也没有固定名 `"api"` 的内置 handler | `infra/conf/api.go:22-25` |
+| `api.tag` 原样注册为 **outbound handler** 的 tag（不是 inbound handler） | `infra/conf/api.go:45-49`；`app/commander/config.proto:11-14`；`app/commander/commander.go:108-115` |
+| 官方样本存在引用 `"api"` 却未声明 `api` 段的写法；本快照无源码依据支持「内置名」。2026-12-09 起严格对齐源码，不再放行（OQ-29 已关闭），该样本按未知引用报错 | `reference/Xray-examples/VLESS-gRPC-REALITY/config_client.jsonc:105-107` |
+| `dns.servers[].tag` 在查询时写入 `session.Inbound.Tag`，可被 `routing.inboundTag` 匹配 | `app/dns/dns.go:143-146`；`app/dns/nameserver.go:187-189`；`features/routing/session/context.go:18-24`；`app/router/condition.go:220-230` |
+| `app/dns/dns.go:224-226` 仅用该 tag 做防环比较，不是路由匹配证据；`dns.tag` 未设置时生成 `xray.system.<uuid>` | `app/dns/dns.go:90-93`、`:224-226`；`app/dns/config.go:37-40` |
+| 本快照没有 `reverse.bridges` / `reverse.portals` 字段；`reverse` 段在 Build 时报「已移除」 | `infra/conf/xray.go:463`、`:663-665` |
+| 替代机制 VLESS Reverse Proxy：portal 的 tag 注册为 outbound handler，bridge 的 tag 写入 `session.Inbound.Tag` | `proxy/vless/account.proto:11-14`；`proxy/vless/inbound/inbound.go:192-204`；`proxy/vless/outbound/outbound.go:107-115` |
+| `dns.servers[].tag` 无路由引用时查询照常发出并走默认出站；`+local` 变体直连系统网络；源码无 dangling 检测或告警 | `app/dispatcher/default.go:463-490`；`app/dns/nameserver.go:62-74` |
+
+> 严格对齐（2026-12-09，OQ-29 已关闭）：引用图不再放行未声明的 `"api"`，也不再解析 `reverse.bridges/portals` 标签；两者都按未知引用处理。受影响的官方样本与计数见 [design/validation.md](./design/validation.md) §4.4。
+
 ## 4. 引用写法
 
-文档与声明表统一写相对 `reference/Xray-core/` 的路径加行号，例如 `infra/conf/xray.go:463`。
+文档与声明表统一写相对对应版本源码快照的路径加行号，例如对齐版本 26.11.9 的 `infra/conf/xray.go:463`；目录名不作为契约，版本以各快照 `core/core.go` 为准。

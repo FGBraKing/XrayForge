@@ -1,0 +1,310 @@
+# 使用指南
+
+> 面向日常使用：从创建或导入配置，到编辑、校验、预览、导出与管理。
+> 安装、Xray 路径配置、升级与卸载见 [deployment.md](./deployment.md)；界面结构与按键的详细设计见 [design/tui.md](./design/tui.md)。
+> 本工具只读写配置文件，不启动、不守护 Xray 进程，也不管理订阅或远程部署（边界见 [intent.md](./intent.md) §5）。
+
+## 1. 启动与界面
+
+```bash
+xrayforge                 # 打开配置库
+xrayforge ./config.jsonc  # 直接打开文件（Ctrl+S 后才存入配置库）
+xrayforge --version       # 显示版本
+```
+
+界面由三部分组成：
+
+- **顶部**：版本与面包屑，显示当前层级，例如「配置库 › 配置总览 › inbounds › 表单」。
+- **中部**：当前屏幕内容。
+- **底部**：当前屏幕可用的按键提示；有操作结果或错误时，提示会临时替换为消息。
+
+按 `?` 打开帮助面板，按 `Ctrl+Q` 退出。终端小于 80×24 时会显示「终端过小」，调整终端尺寸即可。
+
+配置库顶部显示 Xray 状态（`可用 (x.y.z)` / `未就绪`），列表显示配置名、修改时间、入站/出站数量与最近一次校验状态：
+
+| 标记 | 含义 |
+|---|---|
+| `未校验` | 尚未运行过校验 |
+| `✓ 0` | 最近一次校验无问题 |
+| `⚠ n` | 有 n 个 warning |
+| `✗ n` | 有 n 个 error |
+
+## 2. 配置库
+
+| 按键 | 操作 |
+|---|---|
+| `↑` / `↓` 或 `k` / `j` | 移动光标 |
+| `Enter` | 打开当前配置 |
+| `n` | 新建空白配置（默认名「未命名配置」） |
+| `i` | 导入 JSON / JSONC 文件 |
+| `r` | 重命名当前配置（只改显示名，不改内容） |
+| `c` | 复制当前配置并要求新名称 |
+| `d` | 删除当前配置（需确认，移入回收站） |
+| `t` | 打开回收站并恢复单份配置 |
+| `T` | 清空回收站（需确认，不可在应用内恢复） |
+| `,` | Xray 设置 |
+| `?` | 帮助 |
+| `Ctrl+Q` | 退出 |
+
+### 2.1 新建
+
+按 `n` 创建一份空配置，内容只包含空的 `inbounds` 与 `outbounds` 数组，不会自动写入 Xray 的默认值。随后在配置总览中逐段添加内容。
+
+### 2.2 导入
+
+按 `i` 输入文件路径，回车后先显示导入摘要：
+
+- 入站数、出站数、路由规则数；
+- 注释段数量与未建模顶层段数量；
+- 提示「注释、键顺序与原始字面量会原样保留」。
+
+确认后配置被复制进受管配置库，**原文件不会被修改**。导入只接受 `.json` / `.jsonc`：
+
+- 语法错误会拒绝导入并给出行列位置；
+- 支持 `//`、`/* */`、`#` 注释；
+- 不支持尾逗号、单引号字符串，也不支持 YAML / TOML。
+
+### 2.3 删除与回收站
+
+`d` 删除的是受管副本，不会删除最初导入的外部文件。删除前需确认；删除后进入回收站：
+
+- `t` 打开回收站，`Enter` 恢复当前条目，`Esc` 返回；
+- 恢复使用原配置 ID；若该 ID 已被占用，不会覆盖现有配置；
+- `T` 清空回收站，不可在应用内恢复。
+
+回收站在启动时自动清理超出保留策略的条目（最近 50 份且不超过 90 天），规则见 [design/storage.md](./design/storage.md) §3.3。
+
+## 3. 配置总览
+
+打开配置后进入总览，显示各段状态与问题数：
+
+| 段 | 操作 |
+|---|---|
+| `inbounds` | 进入入站列表 |
+| `outbounds` | 进入出站列表 |
+| `routing` | 编辑路由规则与 balancer |
+| `dns` | 编辑 DNS 服务器与顶层字段 |
+| `sniffing` | 编辑 sniffing 条目 |
+| `log` / `policy` / `api` | 打开对应段表单 |
+| `stats` | `Enter` 切换空对象开关；统计项在 policy 与 API services 中配置 |
+
+界面会区分三种状态：
+
+- **未支持（原样保留）**：本工具暂不提供结构化表单，内容不丢，保存后原样写回；
+- **已移除**：Xray 已移除的段，存在会导致启动失败；
+- **未核实 N**：该段有 N 个字段尚未核实约束，可以编辑与往返，但不会产生必填/取值校验。
+
+其他未知顶层段会列在总览中并标注「原样保留」。
+
+## 4. 编辑入站与出站
+
+### 4.1 条目列表
+
+| 按键 | 操作 |
+|---|---|
+| `↑` / `↓` | 移动光标 |
+| `Enter` | 编辑当前条目 |
+| `n` | 新增条目 |
+| `c` | 复制当前 outbound（仅出站列表） |
+| `w` | 按使用场景引导生成条目（向导） |
+| `d` | 删除条目（需确认） |
+| `J` / `K` | 下移 / 上移条目 |
+| `u` | 还原当前条目的未保存修改 |
+| `p` | 显示 / 隐藏凭据 |
+| `Esc` | 返回总览 |
+
+有未保存修改的条目带 `*`。列表会区分已知协议、`（未支持）` 协议与 `（未知协议）`；未知协议会产生 error。
+
+outbound 按 `c` 可复制完整条目（含 settings、streamSettings、sniffing 与未知字段），副本插入源条目之后；tag 自动使用 `<原 tag>-copy`，冲突时追加 `-2`、`-3`。若副本可能被已有 balancer 的前缀 selector 纳入，打开副本后会显示提示。
+
+删除入站或出站时，确认框会列出引用该 tag 的 routing 规则；删除出站还会列出 `fallbackTag` 精确引用和前缀 `selector` 命中的 balancer。引用提示不阻止删除，删除后由引用校验报告悬空目标。
+
+VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` 直接位于 `settings`，没有 `clients` 列表。多客户端在 VLESS **入站**的 `users` / `clients` 中通过 `Ctrl+G` 管理；当 `clients` 非 `null`（包括空数组）且同时存在 `users` 时，表单会提示 `clients` 覆盖 `users`，两个数组仍原样保留。
+
+### 4.2 协议表单
+
+协议表单的字段由声明表生成：
+
+- 字段留空表示不写出该键；
+- 导入时为 `null` 的字段显示为只读，清空即回到未设置；
+- `Verified=false` 的字段会带「未核实」标记；当前声明表已完成全量核实，正常情况下不会出现；
+- 表单底部显示当前字段的校验问题与建议。
+
+协议表单中的附加操作：
+
+| 按键 | 操作 |
+|---|---|
+| `Ctrl+G` | 打开 `users` / `clients` / `accounts` 条目列表 |
+| `Ctrl+T` | 编辑 `streamSettings` |
+| `Ctrl+K` | 旧形态出站迁移（仅出站） |
+| `Ctrl+B` | 显示 / 隐藏凭据 |
+| `F4` | 编辑完整 settings JSON（协议表单） |
+| `e` | 编辑当前条目的完整 JSON（routing / DNS / balancer 等段列表） |
+| `Esc` | 返回列表（修改保留） |
+
+条目列表内支持 `n` 新增、`d` 删除、`J` / `K` 排序、`Tab` 切换列表、`p` 显隐凭据、`Enter` 编辑。
+
+### 4.3 旧形态出站迁移
+
+对 VMess / VLESS / Shadowsocks / Trojan / Socks 的单服务器出站，`Ctrl+K` 可以把旧形态 `settings.vnext` / `settings.servers` 迁移为扁平 `settings`：
+
+1. 先显示迁移后的 JSON 预览；
+2. 确认后应用；
+3. 迁移后在出站列表中按 `u` 还原到迁移前条目。
+
+多服务器、目标键冲突等不安全情况会中止；未知子键会保留并告警。规则见 [ADR-0008](./adr/0008-legacy-outbound-migration.md)。
+
+### 4.4 未支持与未知内容
+
+- 未支持协议、未支持段、未知字段都会原样保留；
+- 未知字段不出现在表单中，在表单底部以计数和只读查看器呈现；
+- 已展开的列表字段由 `Ctrl+G` 编辑；未展开的列表字段提示「未展开，原样保留」，可按 `F4` 编辑完整 settings JSON。
+
+## 5. 路由、DNS、Policy 与 Sniffing
+
+| 屏幕 | 常用按键 |
+|---|---|
+| routing | `Enter` 编辑规则，`t` 选择目标，`c` 复制规则，`e` 完整 JSON，`n` 新增，`d` 删除，`J` / `K` 调整顺序，`b` 管理 balancer，`f` 段设置 |
+| dns | `Enter` 编辑服务器，`R` 查看关联路由规则，`e` 完整 JSON，`n` 新增，`d` 删除，`f` 顶层字段 |
+| policy | 段表单内按 `Ctrl+L` 编辑 levels |
+| sniffing | `Enter` 编辑条目，`n` 新增，`d` 删除 |
+
+路由规则的列表顺序就是匹配顺序，导出时保持一致。按 `t` 可从现有 outbound / balancer 中选择目标，也可手输尚未创建的 tag 或清除目标；选择后会保持 `outboundTag` 与 `balancerTag` 互斥，不影响其他匹配条件。按 `c` 可复制整条规则到源规则之后，再用 `J` / `K` 调整顺序。
+
+DNS 列表显示每个 server 的 tag、`domains` 数量和引用它的 routing 规则数。按 `R` 查看精确包含该 tag 的 `inboundTag` 规则，Enter 跳转编辑；在关联页按 `n` 会追加一条只预填该 `inboundTag` 的规则并打开目标选择器。DNS server 未设置 tag 时需先补 tag。`dns.servers[].domains` 决定域名由哪个 DNS server 解析，不会自动生成流量路由；routing 规则仍决定流量去向。
+
+标签类字段可从现有标签中选择，也允许手输；脚本字段（`routing.script`、`dns.script`）只提供多行文本编辑，语法由 Xray 原生校验检查。
+
+## 6. 校验
+
+编辑过程中的本地校验会实时反映在总览的问题数和表单底部的字段提示中。按 `Ctrl+V` 运行全量校验，包含六个层级：
+
+1. 结构；
+2. 字段；
+3. 语义；
+4. 引用；
+5. 版本；
+6. Xray 原生校验（`xray run -test`）。
+
+校验结果面板按 error → warning → info 排序：
+
+| 按键 | 操作 |
+|---|---|
+| `↑` / `↓` | 移动问题光标 |
+| `Enter` | 跳转到对应字段或屏幕 |
+| `r` | 重新校验 |
+| `Esc` | 返回 |
+
+原生校验不可用时，面板会显示原因，而不是显示「通过」。Xray 二进制版本与 26.11.9 不一致时，字段与语义类 error 会降级为 warning；规则见 [version-compatibility.md](./version-compatibility.md)。
+
+## 7. 预览、保存与导出
+
+### 7.1 预览
+
+按 `Ctrl+P` 查看当前配置序列化后的 JSON：
+
+- `/` 搜索；
+- `PgUp` / `PgDn` 滚动；
+- 预览中凭据按原样显示，因为这里的目的就是核对将要写出的内容。
+
+### 7.2 保存
+
+按 `Ctrl+S` 把工作副本写回配置库。写入使用临时文件加原子替换；失败时原文件保持不变。正在编辑 JSON 或设置页时，`Ctrl+S` 分别保存当前 JSON / 设置，而不是整个配置。
+
+### 7.3 导出
+
+按 `Ctrl+E` 导出为 Xray 可直接使用的 JSON 文件：
+
+- 默认目标为导入来源路径；没有来源时默认 `xray-config.json`；
+- 路径没有扩展名时自动补 `.json`；
+- 导出前运行本地校验；存在 error 时默认阻止，需要再次确认才会「仍然导出」；
+- 目标已存在且内容相同：提示「内容相同」，不写入；
+- 目标已存在且内容不同：要求确认；确认后旧文件备份为 `<目标>.bak`（只保留一份）。
+
+导出的文件不掺入本工具的元数据。覆盖规则详见 [design/storage.md](./design/storage.md) §3.1。
+
+## 8. 未保存修改与退出
+
+- `Esc` 从表单返回列表时，修改保留；条目带 `*`，可再次进入继续编辑；
+- 在条目列表按 `u` 还原该条目；
+- 有未保存修改时退出或切换配置，会提示三选一：**保存并继续 / 放弃修改 / 取消**；
+- 三选一用 `←` / `→` 选择，`Enter` 确认，`Esc` 取消。
+
+## 9. Xray 设置
+
+在配置库按 `,` 打开设置，可配置 Xray 可执行文件、资产目录与证书目录。按 `Ctrl+S` 保存并立即探测；`PATH` 中检测到的 `xray` 只作为建议值，仍需确认。
+
+环境变量 `XRAYFORGE_XRAY_BINARY`、`XRAYFORGE_XRAY_ASSET_DIR`、`XRAYFORGE_XRAY_CERT_DIR` 非空时优先于设置文件，详见 [deployment.md](./deployment.md) §4。
+
+## 10. 常用按键速查
+
+| 场景 | 按键 |
+|---|---|
+| 全局 | `Ctrl+S` 保存，`Ctrl+V` 校验，`Ctrl+P` 预览，`Ctrl+E` 导出，`?` 帮助，`Ctrl+Q` 退出，`Esc` 返回 |
+| 配置库 | `Enter` 打开，`n` 新建，`i` 导入，`r` 重命名，`c` 复制，`d` 删除，`t` 回收站，`T` 清空回收站，`,` 设置 |
+| 列表 | `↑` / `↓` 或 `j` / `k` 移动，`Enter` 编辑，`n` 新增，`d` 删除，`J` / `K` 排序，`u` 还原，`w` 向导 |
+| 表单 | `Tab` / `Shift+Tab` 切换字段，`Ctrl+G` 条目列表，`Ctrl+T` 传输设置，`Ctrl+K` 旧形态迁移，`Ctrl+B` 凭据显隐，`e` 完整 JSON |
+| 预览 / 校验 | `/` 搜索，`PgUp` / `PgDn` 滚动，`r` 重新校验 |
+
+完整按键定义见 [design/tui.md](./design/tui.md) §2，或按 `?` 在应用内查看。
+
+## 11. 非交互校验与 CI
+
+`validate` 子命令用于脚本、CI 或更新前检查，不启动 TUI：
+
+```bash
+xrayforge validate ./config.jsonc
+xrayforge validate --json ./config.jsonc
+xrayforge validate --fail-on-warning ./config.jsonc
+xrayforge validate --native --xray /opt/homebrew/bin/xray ./config.jsonc
+```
+
+默认只跑本地校验；若配置了可用的 Xray 路径，会额外探测版本并启用版本类规则，但**不会**执行 `run -test`。`--native` 才追加 Xray 原生校验。可用 `--asset-dir`、`--cert-dir` 指定资产与证书目录。未安装 Xray 时不要加 `--native`，否则会得到退出码 3（原生校验未完成），而不是“配置合法”。
+
+| 退出码 | 含义 |
+|---|---|
+| `0` | 无 error；`--fail-on-warning` 下也无 warning（info 不影响） |
+| `1` | 存在语法/配置 error，或 `--fail-on-warning` 时有 warning |
+| `2` | 用法错误、文件不可读或内部执行错误 |
+| `3` | 请求了原生校验，但 Xray 不可用、超时或结果未知，未能完成判定 |
+
+文本模式逐条输出级别、错误码、路径、原因与建议；`--json` 输出单个对象：
+
+```json
+{
+  "file": "/path/to/config.jsonc",
+  "valid": false,
+  "summary": {"error": 1, "warning": 0, "info": 0},
+  "issues": [
+    {
+      "severity": "error",
+      "code": "structure.syntax",
+      "path": "/path/to/config.jsonc:2:10",
+      "message": "第 2 行第 10 列：…",
+      "suggestion": "修正 JSON/JSONC 语法…",
+      "source": "structural",
+      "downgraded": false
+    }
+  ]
+}
+```
+
+`valid` 只表示没有 error，warning 不会把它改为 `false`。`validate` 不把文件导入配置库、不修改源文件，也不创建 `~/.xrayforge` 或诊断日志；`--native` 读取损坏设置时只警告，不会像 TUI 那样自动改名备份。
+
+GitHub Actions 示例：
+
+```yaml
+- name: Validate Xray config
+  run: xrayforge validate --fail-on-warning ./server.jsonc
+```
+
+若 CI 已安装同版本 Xray，可改为 `xrayforge validate --native --fail-on-warning ./server.jsonc`，并通过 `--xray` 或 `XRAYFORGE_XRAY_BINARY` 指定路径。
+
+## 12. 边界与限制
+
+- 只做配置构建与管理：不代理流量、不启动/守护 Xray、不管理订阅、不远程部署、不提供 Web/GUI。
+- 只支持 JSON / JSONC；YAML / TOML 不在首版范围。
+- 未支持协议与段只读保留；未知字段原样往返。
+- 脚本字段只做文本编辑，不做语法检查。
+- 不随包提供 Xray-core；未配置二进制时，本地校验仍可用，原生校验不可用。
+- 已知限制与技术债务登记在 [debt.md](./debt.md)，开放问题登记在 [oq.md](./oq.md)。

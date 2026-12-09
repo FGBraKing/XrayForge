@@ -77,7 +77,9 @@ var inboundSpec = MustRegister[Inbound]("Inbound", []FieldSpec{
 | `Condition` | 条件依赖（见 §3.2） | 规范整理时核实 |
 | `Secret` | 是否凭据字段 | 规范整理时核实 |
 | `Since` / `Until` | 版本范围，首版留空 | — |
-| `Source` | 出处，如 `infra/conf/xray.go:463` | 规范整理时填写 |
+| `Kind` | `FieldKindJSON`（默认）为 JSON 键；`FieldKindDispatch` 为协议分派槽位（非 JSON 键，不出处守护） | 设计约定 |
+| `Source` | 键名出处，如 `infra/conf/xray.go:454`，必须指向含 `json:"..."` tag 的行 | 规范整理时填写，由 `internal/domain/source_test.go` 守护 |
+| `ConstraintSource` | 约束出处，如 `infra/conf/vless.go:67-71；proxy/vless/account.pb.go:80`，可指向 `Build()` / 结构体定义；只校验文件存在且行号有效 | 规范整理时填写 |
 | `Verified` | 是否已核实 | 规范整理时填写 |
 
 **约束只在 `Verified=true` 时参与校验。** 未核实的字段可以编辑、可以往返，但不产生「必填缺失」「取值非法」类的错误——避免把猜测当成规则。
@@ -224,11 +226,11 @@ func (c *Cursor) String() string // "outbounds[2].settings.vnext[0].address"
 
 ## 10. 不变式
 
-以下不变式由测试守护：
+以下不变式由测试守护（2026-12-09 B4 复核，逐条给出证据）：
 
-1. 对任意可导入配置：`decode(encode(decode(text)))` 与 `decode(text)` 深度相等（含注释、键顺序、键拼写、数字字面量）。
-2. `encode` 输出中不存在状态为 `unset` 的键。
-3. 任意数组在往返后元素顺序与内容一致；任意对象的键顺序一致。
-4. `extra` 中的内容（含 `Invalid` 标记）往返后深度相等。
-5. `domain` 不 import `serialization`、`validation`、`xray`、`storage`、`app`、`tui`。
-6. 声明表与结构体双向一致（§3.3）。
+1. 对任意可导入配置：`decode(encode(decode(text)))` 与 `decode(text)` 深度相等（含注释、键顺序、键拼写、数字字面量、空白行）。证据：`TestEmbeddedExamplesCodecRoundTrip`（98 个官方 `.jsonc` 样本）、`TestRoundTripPreservesCommentsAndOrder`、`TestRoundTripPreservesBlankLinesAndIndent`（4 空格缩进 + 注释前后空行 + 数组元素空行逐字节往返）、`TestEqualDetectsBlankLineLoss` / `TestEqualDetectsArrayBlankLineLoss`（空行纳入 `Equal`，`IndentWidth` 不纳入）。
+2. `encode` 输出中不存在状态为 `unset` 的键。证据：`TestInvariantUnsetKeysNotWrittenAndNullPreserved`、`TestInvariantExplicitNullForKnownObjectPointers`。
+3. 任意数组在往返后元素顺序与内容一致；任意对象的键顺序一致。证据：`TestInvariantArrayOrderAndUnknownExtra`。
+4. `extra` 中的内容（含 `Invalid` 标记）往返后深度相等。证据：`TestInvariantInvalidRawSurvives`、`TestInvariantInvalidUserArraySurvives`。
+5. `domain` 不 import `serialization`、`validation`、`xray`、`storage`、`app`、`tui`。证据：`TestDependencyRules`（`internal/arch/arch_test.go`）。
+6. 声明表与结构体双向一致（§3.3）。证据：`TestInvariantSpecCoversAllRegisteredStructs`、`TestMustRegisterAcceptsConsistentSpec` / `TestMustRegisterRejectsMissingGoField` / `TestMustRegisterRejectsUnregisteredExportedField`。

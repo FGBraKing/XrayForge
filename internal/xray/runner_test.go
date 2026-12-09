@@ -64,6 +64,83 @@ func TestProbeStates(t *testing.T) {
 	}
 }
 
+// OQ-22 事实基线（2026-12-08 实测）：本机 26.11.9 二进制仍兼容数字端口的旧形态，
+// 但 reference/Xray-core 源码快照的出站结构已没有 vnext/servers JSON 键；
+// 官方样本被拒的原因是字符串端口。迁移的价值是对齐源码，不能宣称旧形态必然报错。
+func TestLegacyOutboundFormsNativeStatus(t *testing.T) {
+	bin := os.Getenv("XRAYFORGE_TEST_XRAY")
+	if bin == "" {
+		t.Skip("未设置 XRAYFORGE_TEST_XRAY，跳过真实二进制校验")
+	}
+	cases := []struct {
+		name    string
+		config  string
+		wantOK  bool
+		wantMsg string
+	}{
+		{
+			name: "vnext 数字端口",
+			config: `{"outbounds":[{"protocol":"vmess","settings":{"vnext":[` +
+				`{"address":"example.com","port":443,"users":[` +
+				`{"id":"b831381d-6324-4d53-ad4f-8cda48b30811","security":"auto"}]}]}}]}`,
+			wantOK: true,
+		},
+		{
+			name: "servers 数字端口",
+			config: `{"outbounds":[{"protocol":"shadowsocks","settings":{"servers":[` +
+				`{"address":"example.com","port":8388,"method":"aes-256-gcm","password":"pw"}]}}]}`,
+			wantOK: true,
+		},
+		{
+			name: "servers 字符串端口（官方样本形态）",
+			config: `{"outbounds":[{"protocol":"shadowsocks","settings":{"servers":[` +
+				`{"address":"example.com","port":"8388","method":"aes-256-gcm","password":"pw"}]}}]}`,
+			wantMsg: "cannot unmarshal string into",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := NewRunner(bin)
+			r.TempParent = t.TempDir()
+			res := r.Check(context.Background(), []byte(tc.config))
+			if res.OK != tc.wantOK {
+				t.Fatalf("结果 = %#v, wantOK=%v", res, tc.wantOK)
+			}
+			if tc.wantMsg != "" && !strings.Contains(res.Message, tc.wantMsg) {
+				t.Fatalf("消息 %q 不含 %q", res.Message, tc.wantMsg)
+			}
+		})
+	}
+}
+
+// 迁移目标：扁平 settings 必须通过同一个原生校验，否则迁移没有意义。
+func TestMigratedFlatOutboundPassesNativeValidation(t *testing.T) {
+	bin := os.Getenv("XRAYFORGE_TEST_XRAY")
+	if bin == "" {
+		t.Skip("未设置 XRAYFORGE_TEST_XRAY，跳过真实二进制校验")
+	}
+	cases := []struct {
+		name   string
+		config string
+	}{
+		{"vmess", `{"outbounds":[{"protocol":"vmess","settings":{"address":"example.com","port":443,"id":"b831381d-6324-4d53-ad4f-8cda48b30811","security":"auto"}}]}`},
+		{"vless", `{"outbounds":[{"protocol":"vless","settings":{"address":"127.0.0.1","port":443,"id":"b831381d-6324-4d53-ad4f-8cda48b30811","encryption":"none"}}]}`},
+		{"shadowsocks", `{"outbounds":[{"protocol":"shadowsocks","settings":{"address":"example.com","port":8388,"method":"aes-256-gcm","password":"pw"}}]}`},
+		{"trojan", `{"outbounds":[{"protocol":"trojan","settings":{"address":"127.0.0.1","port":443,"password":"pw"}}]}`},
+		{"socks", `{"outbounds":[{"protocol":"socks","settings":{"address":"example.com","port":1080}}]}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := NewRunner(bin)
+			r.TempParent = t.TempDir()
+			res := r.Check(context.Background(), []byte(tc.config))
+			if !res.OK {
+				t.Fatalf("扁平 %s 应通过原生校验，结果 = %#v", tc.name, res)
+			}
+		})
+	}
+}
+
 func TestCheckBranchesAndCleanup(t *testing.T) {
 	bin := fakeBinary(t)
 	cases := []struct {

@@ -14,7 +14,9 @@ const (
 	keyExport     = "ctrl+e"
 	keyStream     = "ctrl+t"
 	keyEntryList  = "ctrl+g"
+	keyMigrate    = "ctrl+k"
 	keyReveal     = "ctrl+b"
+	keyJSON       = "f4"
 	keyLevels     = "ctrl+l"
 	keySettings   = ","
 	keyHelp       = "?"
@@ -49,6 +51,7 @@ func keyHints() []keyHint {
 		{keyExport, "Ctrl+E", "导出文件", "导出", "全局"},
 		{keyStream, "Ctrl+T", "编辑传输设置", "传输", "协议表单"},
 		{keyEntryList, "Ctrl+G", "打开协议条目列表", "条目列表", "协议表单"},
+		{keyMigrate, "Ctrl+K", "旧形态迁移为扁平 settings（出站）", "迁移", "协议表单"},
 		{keyReveal, "Ctrl+B", "显示/隐藏凭据", "凭据显隐", "条目表单"},
 		{keyLevels, "Ctrl+L", "编辑 policy 级别", "级别", "policy 表单"},
 		{keySettings, ",", "Xray 设置", "设置", "配置库"},
@@ -63,14 +66,17 @@ func keyHints() []keyHint {
 		{"J", "J", "下移条目", "下移排序", "有序列表"},
 		{"K", "K", "上移条目", "上移排序", "有序列表"},
 		{"n", "n", "新建 / 添加", "新建", "列表"},
+		{"c", "c", "复制当前出站 / 路由规则", "复制", "出站 / routing"},
 		{"d", "d", "删除（需确认）", "删除", "列表"},
-		{"t", "t", "打开回收站并恢复单份配置", "回收站", "配置库"},
+		{"t", "t", "修改规则目标 / 打开回收站", "上下文 t", "routing / 配置库"},
 		{"T", "T", "清空回收站（需确认）", "清空回收站", "配置库"},
 		{"w", "w", "按使用场景引导生成条目", "向导", "列表"},
-		{"e", "e", "编辑完整 JSON", "完整 JSON", "协议表单"},
+		{"e", "e", "编辑完整 JSON（列表）", "完整 JSON", "列表"},
+		{keyJSON, "F4", "编辑完整 settings JSON（协议表单）", "完整 JSON", "协议表单"},
 		{"b", "b", "管理 balancer", "balancer", "routing"},
 		{"f", "f", "段设置", "段设置", "段表单"},
 		{keyRevalidate, "r", "重新校验", "重新校验", "校验面板"},
+		{"R", "R", "查看 DNS tag 关联的路由规则", "DNS 关联", "dns"},
 		{keySearch, "/", "搜索预览内容", "搜索", "JSON 预览"},
 		{keyPageUp, "PgUp", "向上滚动预览", "上翻", "JSON 预览"},
 		{keyPageDown, "PgDn", "向下滚动预览", "下翻", "JSON 预览"},

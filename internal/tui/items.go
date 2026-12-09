@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"XrayForge/internal/app"
 	"XrayForge/internal/domain"
 )
 
@@ -15,6 +16,7 @@ type itemListScreen struct {
 	cursor   int
 	confirm  bool
 	issueMap map[int]int
+	refs     app.TagReferences
 }
 
 func newInboundsScreen(a *App) Screen {
@@ -33,7 +35,7 @@ func (s *itemListScreen) Kind() screenKind {
 }
 
 func (s *itemListScreen) Footer() string {
-	return "Enter 编辑  n 添加  w 向导  d 删除  J/K 排序  u 还原  Esc 返回"
+	return "Enter 编辑  n 添加  c 复制  w 向导  d 删除  J/K 排序  u 还原  Esc 返回"
 }
 
 func (s *itemListScreen) count() int {
@@ -169,8 +171,23 @@ func (s *itemListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		s.add()
 	case "w":
 		s.app.push(newWizardScreen(s.app, s.kind))
+	case "c":
+		if s.kind == domain.ProtocolOutbound && s.cursor >= 0 && s.cursor < s.count() {
+			newIndex, err := s.app.session.DuplicateOutbound(s.cursor)
+			if err != nil {
+				s.app.message = err.Error()
+				return s, nil
+			}
+			s.cursor = newIndex
+			warnings := s.app.session.PrefixBalancersForTag(s.tag(newIndex))
+			s.open(newIndex)
+			if len(warnings) > 0 {
+				s.app.message = "副本可能已被 balancer 前缀 selector 纳入：" + strings.Join(warnings, ", ")
+			}
+		}
 	case "d":
 		if s.cursor < s.count() {
+			s.refs = s.app.session.ReferencesToTag(s.kind, s.tag(s.cursor))
 			s.confirm = true
 		}
 	case keyRestore:
@@ -209,6 +226,15 @@ func (s *itemListScreen) View(width int) string {
 	}
 	if s.confirm {
 		b.WriteString("\n" + warnStyle.Render("确认删除该条目？ y/Enter 删除，n/Esc 取消") + "\n")
+		if !s.refs.Empty() {
+			b.WriteString(warnStyle.Render("以下本地引用将悬空：") + "\n")
+			for _, ref := range s.refs.Rules {
+				b.WriteString("  规则 " + ref + "\n")
+			}
+			for _, ref := range s.refs.Balancers {
+				b.WriteString("  balancer " + ref + "\n")
+			}
+		}
 	}
 	if s.app.message != "" {
 		b.WriteString("\n" + s.app.message + "\n")

@@ -35,10 +35,24 @@ const AlignedVersion = "26.11.9"
 
 ## 4. 字段级版本元数据
 
-`FieldSpec` 保留 `Since` / `Until` 两个可选属性，**首版全部留空**。
+`FieldSpec.Since` / `Until` 已启用，边界语义为 **[Since, Until)**：`Since` 含、`Until` 不含；任一端为空表示未知，不产生该端告警。
 
-- `version.unsupported_field`（warning）在首版不会触发。
-- 保留这两个位置是为了将来支持多版本时不推翻声明表结构，不为它编写迁移代码。
+- 执行时机：`Engine.Validate` 在生成整体版本提示后调用 `unsupportedFieldRules`；仅当 `DetectedVersion` 非空且可解析为 `x.y.z` 时执行。`ValidateLocal` 与版本探测失败不触发，与整体版本提示一致。
+- 触发范围：仅 `Verified=true` 的 typed 字段，且配置中显式写出、值非 `null`；字段不存在或显式 `null` 不告警。Raw / 透传子结构不建版本映射，仍由原生校验兜底。
+- 输出：`version.unsupported_field`（warning），来源 `version`，路径由 `domain.Cursor` 精确到字段；warning 不阻止导出，也不参与降级。
+- 版本比较按三段十进制数值逐段进行；版本串或边界无法解析时跳过该字段，不猜测。
+
+当前边界只登记两份快照可确证的事实：
+
+| 字段 | 边界 | 依据 |
+|---|---|---|
+| `VLESSOutboundSpec.multiplex` | `Since: "26.11.9"` | 26.10.31 的 `VLessOutboundConfig` 无 `multiplex` 键；26.11.9 新增 |
+| `VMessOutboundSpec.multiplex` | `Since: "26.11.9"` | 26.10.31 的 `VMessOutboundConfig` 无 `multiplex` 键；26.11.9 新增 |
+| `FreedomSpec.firewall` | `Since: "26.11.9"` | 26.10.31 仅有 `finalRules`；26.11.9 新增 `firewall` |
+
+明确不标边界：`freedom.noise`（26.10.31 的 `Build()` 已报移除，不能算 26.11.9 移除）、出站 `mux` 与 `freedom.proxyProtocol`（26.11.9 仍接受，仅废弃/忽略）、`vnext` / `servers` 旧形态（由 CB-22 迁移与原生校验处理）、`tun.guid` 与 `finalmask` 子键（透传 / Raw）。两份快照之外的历史不臆测，未知即留空。
+
+这是字段级提示，不是多版本对齐模型：`AlignedVersion` 不变，升级对齐版本时按 §5 逐字段更新 `Since` / `Until`，无需修改声明表结构。
 
 ## 5. 升级对齐版本的流程
 

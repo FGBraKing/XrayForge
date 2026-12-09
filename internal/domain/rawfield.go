@@ -10,6 +10,10 @@ type RawField struct {
 	After       jsonx.Comments
 	Pos         int
 	Invalid     bool
+	WantShape   Shape
+	GotShape    Shape
+	BlankBefore int
+	BlankAfter  int
 	Duplicate   bool
 	DuplicateCI bool
 }
@@ -23,6 +27,8 @@ type KeyMeta struct {
 	OriginalValue jsonx.Value
 	ArrayTrailing jsonx.Comments
 	Pos           int
+	BlankBefore   int
+	BlankAfter    int
 }
 
 // Base 嵌入所有已知结构，保存原始键顺序、未知内容与容器注释。
@@ -35,9 +41,13 @@ type Base struct {
 	BeforeClose jsonx.Comments
 	Trailing    jsonx.Comments
 
-	// 数组元素的前后注释挂在元素自身，避免下标变化后错位。
-	ItemBefore jsonx.Comments
-	ItemAfter  jsonx.Comments
+	// 数组元素的前后注释与空行挂在元素自身，避免下标变化后错位。
+	ItemBefore      jsonx.Comments
+	ItemAfter       jsonx.Comments
+	ItemBlankBefore int
+	ItemBlankAfter  int
+	// IndentWidth 仅根 Base 有效，承载源文件缩进宽度；0 表示未检测。
+	IndentWidth int
 }
 
 // RawRefKind 标识原始位置上的键由哪条路径写回。

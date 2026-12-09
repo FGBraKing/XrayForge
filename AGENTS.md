@@ -24,13 +24,14 @@ XrayForge 的 Agent 开发约定已迁移到 `docs/development/`，本文件只�
 | 架构设计 | [docs/architecture.md](./docs/architecture.md) |
 | 路线图与里程碑 | [docs/roadmap.md](./docs/roadmap.md) |
 | 开放问题 | [docs/oq.md](./docs/oq.md) |
+| 技术债务与已知限制 | [docs/debt.md](./docs/debt.md) |
 | Xray-core 事实出处 | [docs/reference.md](./docs/reference.md) |
 | 变更记录 | [CHANGELOG.md](./CHANGELOG.md) |
 
 ## 硬性提醒
 
 - 动手前先读 [docs/development/workflow.md](./docs/development/workflow.md)；改架构或实现前先读相关设计文档。
-- Xray-core 的行为以 `reference/Xray-core` 源码为准，不做假设；事实与出处见 [docs/reference.md](./docs/reference.md)。
+- Xray-core 的行为以 [docs/reference.md](./docs/reference.md) §1 登记的对应版本源码快照为准，不做假设；事实与出处见该文档。
 - 每类内容只登记在一处（对照表见 [docs/development/doc-rules.md](./docs/development/doc-rules.md) §1），不要在多处重复。
 - **不得引用 `docs/plans/` 下的临时计划**；计划实施完应删除。
 - 开放问题先在 [docs/oq.md](./docs/oq.md) 登记取 ID，文档中只引用 `OQ-n`。

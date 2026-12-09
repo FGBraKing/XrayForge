@@ -13,23 +13,35 @@
 | 3 · 校验与集成 | 让工具能说清「配置对不对、错在哪」 | M3、M4 |
 | 4 · 管理与界面 | 做成可用的产品 | M5、M6 |
 | 5 · 收尾 | 补齐 P1 | M7 |
+| 6 · 引用完整性 | 让工具能说清「标签引用对不对」 | M8 |
 
 原则：里程碑之间不并行；每个里程碑的退出条件必须可验证。
 
 ## 2. 当前状态
 
+- **发布候选、高频编辑与非交互校验批次：已完成**（2026-12-10；以下为发布执行前快照：位于 `dev`，尚未合入 `main` / 未打 tag / 未 push）。A：输入焦点冲突、panic 脱敏落盘、旧目录迁移演练与 0.2.0 版本冻结已完成，证据见 [test.md](./test.md) §7.12–7.13；B：outbound/规则复制、删除引用提示、路由目标选择器、VLESS 单用户/clients 覆盖提示、DNS tag 关联规则已完成，终端记录见 [test.md](./test.md) §7.14，`TestDNSFlowConfigPassesNativeValidation` 经真实 Xray 26.11.9 通过；C：`validate` 子命令支持本地/`--native`、文本/JSON、`--fail-on-warning` 与退出码 0/1/2/3，`TestValidateRealXraySuccessAndRejection` 等通过，CLI 实测 `ok=0 syntax=1 read=2 native=3` 且不创建数据目录。全量 `XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...`、`go vet`、`gofmt`、`golangci-lint run` 通过，覆盖率见 [test.md](./test.md) §9.2。临时实施计划已按文档规则删除。
+
+- **0.2.0 发布候选 A：已完成**（2026-12-10；以下为发布执行前快照：位于 `dev`，未合入 `main` / 未打 tag / 未 push）。① 文本输入不再被 `e` 等字符键截获，协议表单完整 settings JSON 改用 `F4`；`TestProtocolFormTextInputAcceptsCharacterKeys`、`TestF4OpensSettingsJSONWhileInputFocused` 通过，真实终端记录见 [test.md](./test.md) §7.12。② 入口 panic 恢复并把脱敏堆栈写入轮转日志；`TestPanicRecoveryLogsStackAndReturnsFailure`、`TestPanicLogRedactsSecretLikeText` 通过。③ 旧 macOS / Linux 数据目录手动复制到 `~/.xrayforge` 后，配置、校验计数、回收站与 Xray 设置均可读；主流程、缩放、单色、导出与回收站恢复走查见 [test.md](./test.md) §7.13。④ `version.txt` 与 CHANGELOG 冻结为 `0.2.0`；`cmd/xrayforge` 覆盖率 71.7%，全量真实 Xray `-race` 测试通过。发布候选不等于已发布；后续高频编辑与 CLI 批次仍在同一实施计划中推进。
+
 > 状态约定：只允许「未开始 / 进行中 / 已完成（逐条附退出条件证据）/ 阻塞」，禁止「主体完成」这类模糊表述（见 [workflow.md](./development/workflow.md) §10）。
-> 2026-12-07 定版 0.1.0 结论：M0 ~ M7 全部完成。M6 的七项走查见 [test.md](./test.md) §7.3；M7 的 P1 逐项核对与顺延见 OQ-21（已关闭）。证据命令与门槛见 [test.md](./test.md) §9。同日发布 0.1.1 补丁：修复回收站崩溃、表单按键吞字符、新增空用户、恢复部分失败与向导残留，并补齐格式门禁；用户可见变化见 [CHANGELOG.md](../CHANGELOG.md)。
-> 0.1.1 发布状态（2026-12-07）：版本号为 `0.1.1`，tag `v0.1.1` 指向 `61d2f67`；已合回 `main`（`--no-ff`，合并提交 `cce1128`）。`main` 与 tag **均已推送**：`git ls-remote --heads --tags origin` 复核 `origin/main` = `cce1128`、远端 tag 含 `v0.1.1` = `61d2f67`，与 `--version` 输出 `xrayforge 0.1.1` 三方一致。`dev` 上另有一项凭据显隐焦点修复已实现但未发布，登记在 CHANGELOG「未发布」小节。评审证据见 [reviews/2026-12-07-0.1.1-closure-review.md](./reviews/2026-12-07-0.1.1-closure-review.md)。
+> 2026-12-07 定版 0.1.0 结论：M0 ~ M7 全部完成。M6 的七项走查见 [test.md](./test.md) §7.3；M7 的 P1 逐项核对与顺延见 OQ-21（已关闭）。2026-12-08 针对验收评审 §6 的未核实项做了真实终端复验（M6/M7 走查重放、视觉两项、迁移记录核对），结果与发现的两个缺陷见 [test.md](./test.md) §7.6（OQ-30、OQ-31）。证据命令与门槛见 [test.md](./test.md) §9。同日发布 0.1.1 补丁：修复回收站崩溃、表单按键吞字符、新增空用户、恢复部分失败与向导残留，并补齐格式门禁；用户可见变化见 [CHANGELOG.md](../CHANGELOG.md)。
+> 0.1.1 发布状态（2026-12-07 复核快照）：版本号为 `0.1.1`；**发布点**为 tag `v0.1.1` → `61d2f67`，已合回 `main`（`--no-ff`，合并提交 `cce1128`）并推送；**当前主线** `origin/main` = `b8a6a7f`（含发布后的文档提交）。`git merge-base --is-ancestor 61d2f67 origin/main` 成立；发布后 main 继续前进属正常，tag 固定在发布点。另有一项凭据显隐焦点修复已合入 `main` 但未包含在 tag 中，登记在 CHANGELOG「未发布」小节。评审证据见 [reviews/2026-12-07-0.1.1-closure-review.md](./reviews/2026-12-07-0.1.1-closure-review.md) 与 [reviews/2026-12-07-post-0.1.1-review.md](./reviews/2026-12-07-post-0.1.1-review.md)。
 
 - **M0、M0.5：已完成**（2026-12-07）。工程骨架、JSONC 有序值树、声明表编解码、四级校验、xray 子进程、最小存储、会话与切片 TUI 均已落地；96 个 Xray 可解析的官方 `.jsonc` 样本经 `parse → decode → encode → parse` 值树等价（另 2 个上游尾逗号样本被 Xray 同样拒绝，不计入），真实 xray 26.11.9 原生校验与伪终端交互通过。
 - **M1：已完成**。P0 协议与段顶层声明、通用类型/枚举/标签/凭据清单已核实；嵌套子结构的剩余核实项在 config-spec §3 登记。
 - **M2：已完成**。官方样本以 `go:embed` 固化为测试资产（96 个可解析样本往返、2 个上游无效样本明确排除），六条无损不变式均有测试；新增 PortList/Address/StringList/NetworkList/Duration 解析视图与共享 Cursor，显式 `null` 的已知对象段也能原样保留。
-- **M3：已完成**（2026-12-07）。声明驱动的 required/enum/range/pattern/condition 覆盖已建声明表，routing target/balancer/selector/fallback、端口冲突、内部 handler/DNS 标签引用均有正反例；枚举按 Xray 实际语义区分 error 与静默回退 warning。退出条件证据：每个错误码有正反例测试（`TestStructuralTypeMismatchHasBothExamples`、`TestFieldTypeMismatchHasBothExamples`、`TestInboundPortRequiredHasBothExamples` 及 `engine_test.go` / `rules_test.go` / `native_test.go` 其余用例），`field.type_mismatch` 零测试缺口已消除；未核实字段不产生规则的测试 `TestUnverifiedFieldProducesNoRules` 通过；版本降级测试 `TestDowngradeOnlyFieldAndSemantic` / `TestDowngradeAppliesToSemanticErrors` 通过；错误码目录与实现已在 `design/validation.md` §3 对齐。未展开的嵌套结构继续由 Raw 与原生校验兜底，剩余引用/DNS 组合问题见 OQ-19/OQ-20（不阻塞本里程碑）。
+- **M3：已完成**（2026-12-07）。声明驱动的 required/enum/range/pattern/condition 覆盖已建声明表，routing target/balancer/selector/fallback、端口冲突、内部 handler/DNS 标签引用均有正反例；枚举按 Xray 实际语义区分 error 与静默回退 warning。退出条件证据：每个错误码有正反例测试（`TestStructuralTypeMismatchHasBothExamples`、`TestFieldTypeMismatchHasBothExamples`、`TestInboundPortRequiredHasBothExamples` 及 `engine_test.go` / `rules_test.go` / `native_test.go` 其余用例），`field.type_mismatch` 零测试缺口已消除；未核实字段不产生规则的测试 `TestUnverifiedFieldProducesNoRules` 通过；版本降级测试 `TestDowngradeOnlyFieldAndSemantic` / `TestDowngradeAppliesToSemanticErrors` 通过；错误码目录与实现已在 `design/validation.md` §3 对齐。未展开的嵌套结构继续由 Raw 与原生校验兜底；标签引用的完整建模已定为独立里程碑（OQ-19），DNS 多 server 组合校验不做（OQ-20 已关闭），二者均不阻塞本里程碑。2026-12-08 OQ-26 收口：9 个仅触发侧错误码补齐反例，`TestFieldPositiveExamples` 不再给 `reference.unknown_outbound_tag` 开例外；`TestErrorCodeExamplesCovered` / `TestErrorCodeCatalogMatchesImplementation` 守护 26 个已实现码的正反例与目录一致性，mutation 验证反例能抓规则回归，`validation` 覆盖率 80.6%。
 - **M4：已完成**。Runner 覆盖成功/拒绝/超时/未知退出/不可用分支，环境缺失由 validation 统一分类，原生输出可提取常见数组路径并继续脱敏；真实 Xray 26.11.9 的成功、routing 拒绝、证书缺失回归通过，OQ-9 已关闭。版本探测已接入启动装配。
 - **M5：已完成**（2026-12-07）。配置/元数据、复制/重命名/回收站、按份保留策略、设置损坏恢复、导出确认与单份 `.bak` 均有测试；ConfigService 接通来源、最近校验计数与设置到 Runner 的应用，启动时读取 `settings.json` 并清理回收站。退出条件证据：[design/storage.md](./design/storage.md) §7 全部测试通过，其中原子写失败注入由 `TestWriteAtomicRenameFailureLeavesTargetIntact` / `TestWriteAtomicMkdirFailureLeavesNoTemp` 覆盖（原文件不变、无临时文件残留，spec CM-9）；覆盖率门槛与当前实测值只登记在 [test.md](./test.md) §9.2。
 - **M6：已完成**（2026-12-07）。配置库、总览、入站/出站表单与排序还原、路由顺序、设置、导入摘要与导出确认均已接入；问题可跳转入站/出站/routing/DNS/log/policy/api/stats/sniffing/streamSettings；面包屑、帮助同源、未知字段只读查看器、默认值灰字、总览未核实计数、预览搜索与滚动、`r` 重新校验及 [design/tui.md](./design/tui.md) §8 的七类界面测试均已补齐。退出条件证据：[test.md](./test.md) §7 手工清单七项逐项走查并记录于 §7.3（键盘导航、缩放、单色、中文对齐、真实 Xray 校验与临时目录/进程检查逐帧通过；三选一退出由自动化覆盖、注释保留由往返测试覆盖，已如实标注）。字段级精确聚焦仍以路径匹配替代（OQ-21 结论③，huh v2 无公开 API，不阻塞里程碑）。
 - **M7：已完成**（2026-12-07，定版 0.1.0）。路由规则覆盖 `RawFieldRule` 全部键并支持完整 JSON；balancer、DNS server、policy levels/system、sniffing、stats 空对象与 stream 标量/Raw 均可编辑；脚本字段使用多行文本；配置复制要求命名，列表区分「未校验」，切换配置取消会清除 pending，PATH 二进制仅作为设置建议；Ctrl+S 在 JSON/设置页不再误触发整配置保存。P0 协议表单的 `users`/`clients`/`accounts` 条目列表控件已在 M7 收尾补齐并通过真实 Xray 原生校验。M7 收尾另补齐：CB-19 协议向导（入站/出站按场景生成、产物可继续编辑）、回收站单份恢复（storage/app/TUI 三层，原 id 不变、占用拒绝覆盖）、真实终端七项走查（见 test.md §7.3）。退出条件「spec P1 逐项核对、未做的移入后续计划并更新 spec.md」已满足：OQ-21 已关闭，`vnext`/`servers` 旧形态转 OQ-22，V-5 字段级版本规则按业主裁决保持现状，字段级精确聚焦受 huh v2 API 限制不做，Reverse 表单为 P2 不做。
+- **OQ-22 旧出站形态迁移：已完成**（2026-12-08 实现；2026-12-09 独立验收复审并完成缺陷修复）。出站协议表单 `Ctrl+K` 已提供「旧 → 扁平」预览与应用，单服务器五协议的基础构造、冲突中止与 `u` 还原可用；不做旧形态结构化编辑，导入仍无损。SOCKS `servers[0].users[0]` 的认证块已按官方样本展开，VMess/VLESS `multiplex` 已纳入展开集合，迁移成功提示恢复「按 `u` 还原」。OQ-32～34 与 DEBT-08 均已关闭/偿还；`TestMigratedOutputPassesNativeValidation` 直接消费迁移输出并由真实 Xray 26.11.9 接受，TUI 精确断言见 `TestCtrlKShowsMigrationPreviewAndCancelKeepsOriginal`、`TestCtrlKAppliesMigrationAfterConfirm`、`TestMigrationUndoRestoresLegacyShapeFromOutboundsList`。独立验收报告见 [reviews/2026-12-09-legacy-migration-acceptance.md](./reviews/2026-12-09-legacy-migration-acceptance.md)。
+- **M8：已完成**（2026-12-08，2026-12-09 严格对齐修订）。`internal/domain/refs.go` 建立本地标签引用图（`inbounds[].tag`、`outbounds[].tag`、`api.tag`、`dns.tag`、`dns.servers[].tag`），`referenceRules` 改为消费索引并删除 `auxiliaryHandlerTags` 与无条件 `"api"` 放行；新增 `reference.dangling_dns_tag` info。退出条件证据：`TestTagIndexCoversAllSources` / `TestDanglingDNSTagBothExamples` / `TestAPICompatNameRemoved` / `TestOfficialSamplesNoFalseReferenceIssues` 通过。2026-12-09 严格对齐（OQ-29 已关闭）：移除内置 `"api"` 兼容名与 `reverse.bridges/portals` 标签解析，样本守护更新为 **88/96 零 error 级引用问题 + 8 个显式例外**（1 个引用未声明 `proxy`、1 个引用未声明 `"api"`、6 个 ReverseProxy 模板引用已移除 `reverse` 段标签）；`TestOfficialSamplesNoFalseReferenceIssues` 逐条校验每个例外确实触发 error，避免例外失效。样本中无 `dns.servers[].tag`，故 dangling info 为 0；OQ-26 反例全绿，既有 `reference.*` 语义与消息未变。事实见 reference.md §3.6。
+- **OQ-25 出处守护与语义分层：已完成**（2026-12-08）。`internal/domain/source_test.go` 的 `TestSourceProvenance` / `TestSourceGuardCatchesViolations` 把「出处可复现」变成构建期约束：196 条 `Source` 全部指向含 `json` tag 的行，9 条粗引用补行号、7 处偏移修正、14 处语义混用迁到新增的 `FieldSpec.ConstraintSource`（18 条约束出处文件与行号有效），17 个协议分派槽位显式标 `FieldKindDispatch` 并跳过。213 字段 = 196 + 17，无隐式无出处。门禁：`go test ./internal/domain/... -run TestSource -v` 通过、`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff` 无差异、`golangci-lint run` 0 issues、`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 全绿（9 个包），`domain` 覆盖率 59.9%（≥ 55%）。OQ-25 已关闭；设计写法同步至 `design/config-spec.md` §1 与 `design/domain-model.md` §3.1。
+- **2026-12-09 问题处置批次：已完成**。原定四项的范围与证据：① OQ-30 配置列表刷新——`TestConfigListRefreshesAfterServiceInjection`、`TestTrashRestoreRefreshesConfigList` 通过；② OQ-31 帮助面板裁剪与滚动——`TestHelpPanelScrollsWithinHeight` 通过，120×40 真实终端复验见 [test.md](./test.md) §7.7；③ OQ-29 引用图严格对齐——`TestAPICompatNameRemoved`、`TestTagIndexCoversAllSources`、`TestOfficialSamplesNoFalseReferenceIssues` 通过，样本 88/96 零 error + 8 例外；④ DEBT-07 旧形态迁移独立验收——报告 [reviews/2026-12-09-legacy-migration-acceptance.md](./reviews/2026-12-09-legacy-migration-acceptance.md)，DEBT-07 已偿还。方案与关闭口径见 [reviews/2026-12-09-open-issues-disposition-review.md](./reviews/2026-12-09-open-issues-disposition-review.md)。验收复审随后新增的 OQ-32～34 与 DEBT-08 已于同日修复并关闭/偿还，证据见 OQ 已关闭表与上方 CB-22 行。
+- **2026-12-09 技术债务分批处理：已完成**。B1 守护与制度化——`TestNoFormalDocLinksIntoPlans` / `TestRelativeDocLinksResolve` / `TestDocLinkGuardCatchesViolations` 工具化文档一致性检查（44 份正式文档 / 459 条链接），`TestConfigListScreenSnapshot` / `TestOverviewScreenSnapshot` / `TestHelpPanelSnapshot` 补关键屏结构快照，发布前视觉验收写入 [test.md](./test.md) §6.1 / §7.10，DEBT-05 已偿还。DEBT-06 于 2026-12-09 关闭：业主裁决暂无免费条件执行远端 CI，以本地验证为门禁，证据见 [debt.md](./debt.md) §4。B2 台账对齐——DEBT-02 / DEBT-04 / DEBT-06 触发条件改写为可判定事件，OQ-21 / OQ-12 补台账指引。B3 诊断精度——`TestStructuralNotObjectHasBothExamples` 先红后绿，DEBT-03 已偿还。B4 无损输出——[ADR-0009](./adr/0009-lossless-blank-lines-and-indent.md) 修订 ADR-0005 与 [serialization.md](./design/serialization.md) §1.4/§6，`TestRoundTripPreservesBlankLinesAndIndent` 逐字节往返、98 样本往返、`TestEqualDetectsBlankLineLoss` 守护，真实终端只改 `tag` 后导出的 `diff` 无格式噪声（[test.md](./test.md) §7.11），DEBT-01 已偿还；六条不变式逐条证据见 [domain-model.md](./design/domain-model.md) §10。每批均通过全量门禁，未 push。
+- **DEBT-04 字段级规范全量核实：已完成**（2026-12-09）。按 [ADR-0010](./adr/0010-full-field-spec-verification.md) 以 B1～B6 六个独立批次核实 config-spec §3 全部子结构：B1 VLESS 入站四处 `Verified=false`；B2 VLESS 出站与 freedom 九处；B3 TLS / REALITY / sockopt；B4 11 处传输 `*Settings`；B5 sniffing geodata / DNS hosts / routing 匹配条件；B6 proxySettings / policy levels / trojan / VMess / wireguard / Duration。退出条件证据：`TestAllJSONFieldsVerified`（声明表零 `Verified=false`）、`TestSourceProvenance`（53 处约束出处）及六组子结构往返测试（`TestVLESSRemainderSubstructuresRoundTrip`、`TestVLESSOutboundAndFreedomSubstructuresRoundTrip`、`TestStreamSettingsSecuritySubstructuresRoundTrip`、`TestStreamSettingsTransportSubstructuresRoundTrip`、`TestGeodataAndSegmentSubstructuresRoundTrip`、`TestRemainingRawSubstructuresRoundTrip`），98 个官方样本不回归。DEBT-04 已偿还，临时计划按文档规则删除。
+- **DEBT-02 字段级版本边界：已完成**（2026-12-09）。触发条件（本地同时存在 26.10.31 与 26.11.9 快照）已满足，按 [version-compatibility.md](./version-compatibility.md) §4 偿还：VLESS/VMess 出站 `multiplex` 与 freedom `firewall` 三处写入 `Since: "26.11.9"`；`unsupportedFieldRules` 在检测到可解析版本时按 `[Since, Until)` 生成 `version.unsupported_field` warning，`ValidateLocal` 不触发。退出条件证据：`TestVersionCompareParsesAndOrders`（解析与数值排序）、`TestVersionBoundIssueHasBothExamples` / `TestVersionUnsupportedFieldHasBothExamples`（Since/Until 正反例、旧版三字段与对齐版/未知/非法版本/null/缺省）、`TestErrorCodeExamplesCovered`（门槛 26→27）与 `TestErrorCodeCatalogMatchesImplementation`、`TestSourceProvenance`（按版本发现快照并真实执行，Source 196 / 分派槽位 17 / ConstraintSource 53；出处行号按 26.11.9 快照校正 71 处）。门禁：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff` 无差异、`golangci-lint run` 0 issues、`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 全绿（9 个包）。临时计划按文档规则删除。
 - **验收环境**：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff`、`golangci-lint run` 0 issues、`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 通过（9 个包）。lint 是否可用以当次实测为准。技术栈见 [ADR-0001](./adr/0001-go-bubbletea-stack.md)。
 
 ## 3. 前置条件
@@ -78,7 +90,7 @@
 | 5. Lip Gloss 中文对齐 / 缩放 | **切片内可行**。标签交给 Lip Gloss 渲染，80×24 / 120×40 / 200×60 下模型与视图测试通过，真实伪终端可启动、导航、退出 | 尚未做逐列 golden 与单色终端走查；M6 按 [test.md](./test.md) §7 人工验证 |
 | 6. 界面测试方案 | **选定方案 A**：直接驱动 `Update` / `View` + 标准 `testing`，不引入新依赖；伪终端脚本仅用于真实终端冒烟 | 不验证真实输入解析与渲染差异，M6 仍需真实终端手工清单；暂不引入 golden，避免大量 ANSI 噪声（OQ-17 已关闭） |
 
-与设计无不可调和冲突，因此未新增 ADR。切片债务统一登记在 OQ-18。另实测确认 `certificateFile` 在 Build 阶段读取（OQ-9），环境缺失分类有效。
+与设计无不可调和冲突，因此未新增 ADR。切片债务曾统一登记在 OQ-18（已关闭：8 项均已解决或转为一键迁移）。另实测确认 `certificateFile` 在 Build 阶段读取（OQ-9），环境缺失分类有效。
 
 ### M1 · 规范整理
 
@@ -94,7 +106,7 @@
 
 范围：`jsonx/`、`domain/`、`serialization/` 全量。
 
-退出条件：`reference/Xray-examples` 全部 98 个 `.jsonc` 样本与手工构造样本的往返测试通过；[design/domain-model.md](./design/domain-model.md) §10 的六条不变式有对应测试。
+退出条件：`reference/Xray-examples` 的 96 个可解析 `.jsonc` 样本与手工构造样本的往返测试通过（另 2 个上游无效语法样本用于语法错误测试，不计入往返通过数，见 [reference.md](./reference.md) §2）；[design/domain-model.md](./design/domain-model.md) §10 的六条不变式有对应测试。
 
 ### M3 · 校验（结构、字段、语义、引用）
 
@@ -129,6 +141,14 @@
 退出条件：spec 中 P1 条目逐项核对，未做的移入后续计划并更新 spec.md。
 
 > 2026-12-07 定版核对：CB-3、CB-9、CB-12、CB-16、CB-17（stats 为空对象开关，无字段）、CB-21、XI-6 已有入口；CB-5/CB-6/CB-7 所需的 `users`/`clients`/`accounts` 专用列表控件与 CB-19 协议向导均已在 M7 收尾补齐；`vnext`/`servers` 旧形态仍以完整 settings JSON 编辑，转 OQ-22，不记为专用控件完成。V-5 字段级版本规则按业主裁决保持现状（OQ-21 结论）。M7 的真实终端走查见 test.md §7.3。spec 中保留 P1 优先级与验收标准。
+
+### M8 · 标签引用完整建模
+
+范围：`routing` 的 `inboundTag` / `outboundTag` / `balancerTag`、`dns.servers[].tag`、`api.tag` 纳入本地引用图；实现 `reference.dangling_dns_tag` 的 info 提示。`reverse.bridges/portals` 标签与内置 `"api"` 兼容名在 2026-12-09 严格对齐中移除（OQ-29 已关闭）。
+
+退出条件：引用图覆盖上述全部标签来源与引用点；`reference.dangling_dns_tag` 有正反例测试；官方 96 个可解析样本在引用图下不产生新增误报——**2026-12-09 严格对齐后为 88 个零 error 级 `reference.*`，8 个上游样本显式登记为例外**（1 个引用未声明的 `proxy`、1 个引用未声明的 `"api"`、6 个 ReverseProxy 模板引用已移除 `reverse` 段的标签）。源码核实结果与边界见 reference.md §3.6，严格对齐结论见 OQ-29。
+
+> 本里程碑属「新交互 / 跨模块」类，**进入前必须写详细计划**（见 [development/workflow.md](./development/workflow.md) §11）。
 
 ## 5. P0 协议的实现顺序
 

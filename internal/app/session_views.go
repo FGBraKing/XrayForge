@@ -137,6 +137,56 @@ func (s *Session) UpdateRoutingRule(index int, raw string) error {
 	return nil
 }
 
+// DuplicateRoutingRule 深拷贝规则并插入源规则之后；匹配条件、目标与未知键全部保留。
+func (s *Session) DuplicateRoutingRule(index int) (int, error) {
+	arr, ok := s.routingRulesArray(false)
+	if !ok || index < 0 || index >= len(arr.Items) {
+		return 0, errors.New("routing rule 不存在")
+	}
+	clone := jsonx.Clone(arr.Items[index])
+	arr.Items = append(arr.Items, nil)
+	copy(arr.Items[index+2:], arr.Items[index+1:])
+	arr.Items[index+1] = clone
+	s.Dirty = true
+	return index + 1, nil
+}
+
+// RoutingRuleIndexesForInboundTag 返回 inboundTag 精确包含 tag 的规则下标。
+func (s *Session) RoutingRuleIndexesForInboundTag(tag string) []int {
+	if tag == "" {
+		return nil
+	}
+	arr, ok := s.routingRulesArray(false)
+	if !ok {
+		return nil
+	}
+	var out []int
+	for i, item := range arr.Items {
+		obj, ok := item.(*jsonx.Object)
+		if ok && stringListContains(rawJSONStringListField(obj, "inboundTag"), tag) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// AddRoutingRuleForDNS 追加仅预填 inboundTag 的规则，返回新下标。
+// 不根据 DNS domains 臆造 outboundTag 或其他匹配条件。
+func (s *Session) AddRoutingRuleForDNS(tag string) (int, error) {
+	if tag == "" {
+		return 0, errors.New("DNS server 尚未设置 tag")
+	}
+	rule := &jsonx.Object{Keys: []jsonx.Key{{
+		Name:  "inboundTag",
+		Value: &jsonx.Array{Items: []jsonx.Value{&jsonx.String{Decoded: tag}}},
+	}}}
+	arr, _ := s.routingRulesArray(true)
+	arr.Items = append(arr.Items, rule)
+	s.Working.Routing.Rules = arr
+	s.Dirty = true
+	return len(arr.Items) - 1, nil
+}
+
 func (s *Session) DeleteRoutingRule(index int) {
 	arr, ok := s.Working.Routing.Rules.(*jsonx.Array)
 	if !ok || index < 0 || index >= len(arr.Items) {
@@ -235,9 +285,11 @@ func (s *Session) DNSServerJSON(index int) string {
 
 // DNSServerView 是 DNS server 列表所需的摘要。
 type DNSServerView struct {
-	Index   int
-	Address string
-	Tag     string
+	Index      int
+	Address    string
+	Tag        string
+	Domains    int
+	References int
 }
 
 func (s *Session) DNSServers() []DNSServerView {
@@ -251,8 +303,12 @@ func (s *Session) DNSServers() []DNSServerView {
 		if obj, ok := item.(*jsonx.Object); ok {
 			view.Address = rawFieldText(obj, "address")
 			view.Tag = rawJSONStringField(obj, "tag")
+			view.Domains = len(rawJSONStringListField(obj, "domains"))
 		} else {
 			view.Address = rawFieldText(&jsonx.Object{Keys: []jsonx.Key{{Name: "address", Value: item}}}, "address")
+		}
+		if view.Tag != "" {
+			view.References = len(s.ReferencesToTag(domain.ProtocolInbound, view.Tag).Rules)
 		}
 		out = append(out, view)
 	}

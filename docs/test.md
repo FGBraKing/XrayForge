@@ -32,7 +32,7 @@
 
 | 来源 | 作用 |
 |---|---|
-| `reference/Xray-examples` 中全部 **98 个 `.jsonc`** 的副本 | 真实世界配置的往返（含注释） |
+| `reference/Xray-examples` 中全部 **98 个 `.jsonc`** 的副本 | 真实世界配置的往返（含注释）；其中 96 个参与往返，2 个上游无效语法样本用于错误测试 |
 | `reference/Xray-core/infra/conf/*_test.go` 中的配置片段 | 覆盖源码自己测试的边界情况 |
 | 手工构造 | 三态、未知字段、未支持协议、未知协议、已移除段（`transport` / `reverse`）、仅大小写不同的键、深层嵌套、空数组 |
 
@@ -58,7 +58,7 @@
 |---|---|
 | `domain` 独立 | 不 import `serialization`、`validation`、`xray`、`storage`、`app`、`tui` |
 | 方向 | `serialization`、`validation` 不 import `app`、`tui`；`validation` 不 import `serialization`、`xray` |
-| 叶子包 | `xray`、`storage` 不 import 任何内部包 |
+| 叶子包 | `xray`、`storage`、`logging` 不 import 任何内部包 |
 | 表现层隔离 | `tui` 不 import `storage`、`xray`、`serialization` |
 | 无循环依赖 | **由 Go 编译器保证**（Go 禁止 import 循环），无需测试 |
 | 无模块级可变状态 | 用 `go/ast` 扫描包级 `var`：类型为 map / slice / chan / func 的直接失败；白名单为 `*domain.TypeSpec`、`error`、`*regexp.Regexp` |
@@ -94,14 +94,17 @@ go test -race ./...
 
 按顺序执行，每步以当次实测输出为准，不得凭记忆写结论：
 
-1. 改 `internal/app/views.go` 的 `Version`；`TestVersionMatchesChangelog` 负责守护它与 CHANGELOG 顶部版本一致。
-2. 同步 CHANGELOG 与 [roadmap.md](./roadmap.md) §2 的版本与发布状态：补记本轮用户可见变化，清空「未发布」小节，写明已合回 / 已打 tag / 推送状态（未获授权前写「待授权，未推送」，不得写「已发布」）。
+1. 改 `internal/app/version.txt`（`Version` 由 `go:embed` 读入，是程序的单一来源；CHANGELOG 顶部版本只作人读记录）；`TestVersionMatchesChangelog` 在仓库内守护两者一致。
+2. 同步 CHANGELOG 与 [roadmap.md](./roadmap.md) §2 的版本与发布状态：把**随本次发布**的用户可见变化写入版本节；**未随发布点 tag 发布**的内容保留在「未发布」小节，并注明「已合入 main、未包含在 tag 中」，待下一版本发布；写明已合回 / 已打 tag / 推送状态（未获授权前写「待授权，未推送」，不得写「已发布」），并把发布状态写成带复核日期的快照，不写成无日期的现在时断言。
 3. 门禁全绿：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff` 无差异、`golangci-lint run`、真实 Xray 下 `go test -race ./...`。
-4. `git merge --no-ff dev` 合回 `main`（主线上留合并提交）。
-5. 打 tag 并核对 `git tag --points-at main` 含该版本。
-6. 推送 `main` 与 tag：**需业主明确授权**，未授权则停在此步，文档保持「待授权」。
-7. 推送后复核三方一致：`xrayforge --version` 输出、`git tag --points-at main`、`git ls-remote --heads --tags origin` 指向同一版本。
-8. 完成后删除本轮 `docs/plans/` 下的临时计划文件。
+4. 发布前视觉验收：用 `tmux` 120×40 伪终端启动构建产物，按 [§7](#7-手工验证清单) 的走查记录模板逐项记录结果。关键屏的文本结构由 `TestConfigListScreenSnapshot` / `TestOverviewScreenSnapshot` / `TestHelpPanelSnapshot` 在门禁中守护；人工验收仍覆盖自动化不覆盖的真实字体渲染与彩色对比度，不得用快照结果冒充人工走查。
+5. `git merge --no-ff dev` 合回 `main`（主线上留合并提交）。
+6. 打 tag 并核对 tag 指向**发布提交**（发布时与 `main` HEAD 相同，`git tag --points-at main` 含该版本）。
+7. 推送 `main` 与 tag：**需业主明确授权**，未授权则停在此步，文档保持「待授权」。
+8. 推送后复核：`xrayforge --version` 输出对应版本；tag 仍指向发布提交；`git ls-remote --heads --tags origin` 中 `origin/main` **包含**该发布提交（`git merge-base --is-ancestor <发布提交> origin/main` 成立）、远端 tag 指向该提交。不要求三者指向同一提交——发布后 main 继续前进属正常。
+9. 完成后删除本轮 `docs/plans/` 下的临时计划文件。
+
+> 检查单自身也要被检验：下一次发版按本检查单从第 1 步完整实跑一遍，并把每步实际输出贴进发布记录。第一次自检暴露的口径问题（把快照写成断言、清空「未发布」小节）见 [reviews/2026-12-07-post-0.1.1-review.md](./reviews/2026-12-07-post-0.1.1-review.md) §4。
 
 ## 7. 手工验证清单
 
@@ -163,9 +166,203 @@ go test -race ./...
 
 说明：`tmux send-keys S-Tab` 实际发送的是前进 Tab（焦点到 `flow`），Shift+Tab 用 `Escape [Z` 才正确复现；这不是产品缺陷。此前焦点行为只由自动化守护，本轮补上真实终端证据。
 
+### 7.5 2026-12-08 OQ-22 迁移真实终端走查记录
+
+用 `tmux` 120×40 伪终端启动 `go build` 产物（隔离 `HOME`，以含 `vnext` 的 VMess 出站配置作为启动参数），逐帧走查迁移入口：
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 进入与热键 | 通过 | 总览 `j` → Enter 进入 outbounds 列表，Enter 打开 `outbounds[0] · vmess (proxy)` 表单；`Ctrl+K` 打开面包屑为 `… › JSON 编辑` 的迁移预览页，标题为「旧 → 扁平迁移 · settings」。 |
+| 预览内容 | 通过 | 预览首屏显示 `"address": "example.com"`、`"port": 443` 等扁平键，无 `vnext`；底部提示「未映射字段已原样保留（当前版本不识别）：alterId」。 |
+| 应用迁移 | 通过 | 预览页 `Ctrl+S` 回到表单，`address` 值为 `example.com`、`port` 为 `443`；未知字段仍以「未支持字段 1 个」只读列出。 |
+| 快照还原 | 通过 | Esc 回到 outbounds 列表按 `u`，提示「已还原本条目」，恢复进入表单时的旧形态条目。 |
+| 退出与清理 | 通过 | `Ctrl+Q` 退出后销毁 tmux 会话，`pgrep -fl xrayforge` 无残留进程。 |
+
+热键选择教训：最初绑定 `Ctrl+M`，真实终端中 `Ctrl+M` 就是回车（ASCII CR），被 huh 表单当成 Enter，无法进入迁移预览；自动化用 `tea.KeyPressMsg{Code:'m', Mod:tea.ModCtrl}` 构造时却能通过，属于模型测试无法替代真实终端的证据。已改为 `Ctrl+K`（不与列表的 `K` 排序冲突），并在键位表/帮助/footer 同步。
+
+### 7.6 2026-12-08 验收评审 §6 未核实项复验记录
+
+对应 [reviews/2026-12-08-m0-m7-acceptance.md](./reviews/2026-12-08-m0-m7-acceptance.md) §6「真实终端走查只能追溯文字、视觉表现未重新走查」。本轮为纯验证，未改产品代码；目的是让 §7.1 七项与 §7.4 两项在变更后可重放。
+
+环境：`go build -o /tmp/xrayforge-walk ./cmd/xrayforge`；`HOME=/tmp/xf-walk-home`（隔离数据目录）；`XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray`；`tmux` 会话 120×40 启动，按需 `resize-window` 到 80×24 / 200×60。
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 键盘导航 | 部分通过 | 配置库 → 总览 → `inbounds` 列表 → `inbounds[0] · vless` 表单，逐层 `Esc` 返回正确；`t` 进回收站、`Enter` 弹「确认恢复」、`Esc` 返回正确。但 120×40 下 `?` 帮助面板在「条目列表」分组处截断，`t`/`T`/`w` 等后段按键不可见且无法滚动，见 OQ-31 |
+| 终端缩放 | 通过 | 120×40 → 80×24 → 200×60 → 120×40 逐帧捕获；标题、条目与底部提示均完整；80×24 面包屑按预期折叠为 `XrayForge 0.1.1 … › 表单`，窄屏未截断关键信息 |
+| 单色配色 | 通过 | `TERM=dumb` 启动，标题、`Xray: 可用 (26.11.9)`、条目与 `›`/`↑↓`/`✗` 标记、底部提示全部以文本可读，信息不依赖颜色 |
+| 中文标签对齐 | 通过 | 120×40 与 80×24 下，入站表单「监听地址」「端口 / 端口区间」「协议」「标签」，条目表单「id/level/email」均与相邻值对齐，无错位 |
+| 未保存退出三选一 | 通过 | 条目表单改脏后 `Ctrl+Q` 出现「保存并继续 / 放弃修改 / 取消」三选一，`←/→` 可切换：取消留在原屏，保存并继续与放弃修改均正常退出会话 |
+| 真实 Xray 校验 | 通过 | 以 `VLESS-TCP/config_client.jsonc` 启动，`Ctrl+V` 输出 Xray 判定 `Failed to start: main: failed to load config files: [.../xrayforge-check-…]` 并附本地 `settings.id` 必填错误；校验后 `ls -d "$TMPDIR"xrayforge-check-*` 无匹配、`pgrep -fl 'xray run -test'` 无输出。注：`/tmp` 下若干 `xrayforge-b10`/`b27`/`audit` 等文件为 12-07 人工走查遗留，非本次产生，也未新增 `xrayforge-check-*` |
+| 注释导入导出 | 通过（替代样本） | 实查 `Shadowsocks-TCP/client.jsonc` **不含注释**（计划指定的样本与其目的不符）；改用同库官方示例 `VLESS-TCP-REALITY (without being stolen)/config_client.jsonc`（含首行注释与 `id` 行尾注释）复制到 `/tmp/walk-comment.jsonc`，导入后 `Ctrl+E` 导出并确认覆盖：`diff` 仅显示缩进规范化与行尾空格差异，两处注释均保留在原位，旧文件存为 `.bak` |
+
+视觉复验（§7.4 两项，在 `users[0]` 条目表单中重放）：
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 凭据显隐焦点 | 通过 | 初始焦点 `id`、值为掩码；`Ctrl+B` 后 `id` 变明文 `b27bfa2f-…`，焦点仍在 `id`；焦点移到 `level` 后再按 `Ctrl+B`，仅 `id` 在明文/掩码间切换，`level` 保持高亮 |
+| 字段切换 | 通过 | `Tab` 依次 `id` → `level` → `email`；`Escape [Z`（Shift+Tab）由 `email` 退回 `level`，高亮与字段一一对应 |
+
+§7.5 迁移记录核对：`git log ae7b503..HEAD -- internal/tui/protocol_form.go internal/tui/keys.go internal/tui/items.go internal/app/legacy_migrate.go` 无输出（走查后无相关代码变更）；`Ctrl+K`、预览标题「旧 → 扁平迁移 · settings」、列表 `u` →「已还原本条目」均与 §7.5 一致。以含 `vnext` 的 VMess 出站冒烟：`j` → `Enter` → `Enter` → `Ctrl+K`，预览显示 `address`/`port` 与「未映射字段已原样保留…alterId」，与 §7.5 一致，故不重走整轮。
+
+本轮发现两个缺陷，已在 [oq.md](./oq.md) 登记，不在本复验计划内修复：
+
+- **OQ-30**：磁盘已有配置时不带启动参数启动，首屏仍显示「暂无配置」与「配置库未连接」；`n` 新建一次后 `Esc` 返回才列出全部条目。从回收站恢复后返回配置库同样不刷新。
+- **OQ-31**：120×40 下帮助面板截断且不可滚动（200×60 下完整）。
+
+已知限制：伪终端走查覆盖文本层与布局，**不覆盖真实字体渲染差异**；`TERM=dumb` 只验证「信息不依赖颜色」，不验证彩色下的对比度。
+
+门禁（当次实跑）：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd`（无输出）通过；`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 9 个包全部 ok（`xray` 3.103s、`tui` 2.904s、`arch` 2.513s）。
+
+### 7.7 2026-12-09 OQ-30 / OQ-31 修复复验记录
+
+对应 [oq.md](./oq.md) 中 OQ-30、OQ-31 的关闭。修复为：注入配置服务后刷新栈内配置列表；确认框动作后统一刷新所有列表屏幕；帮助面板按可用高度裁剪并支持滚动。
+
+环境：`go build -o /tmp/xrayforge-tui ./cmd/xrayforge`；`tmux` 120×40 伪终端；隔离 `HOME`（空配置库）；`XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray`。
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 启动首屏刷新 | 通过 | 空配置库不带启动参数启动，首屏显示「配置库」与「（暂无配置；按 n 新建…）」，**不再出现**「配置库未连接；可通过启动参数导入」。注入后列表已按 `ListSummaries` 重载，对应自动化 `TestConfigListRefreshesAfterServiceInjection` |
+| 回收站恢复后列表刷新 | 通过（自动化） | `TestTrashRestoreRefreshesConfigList` 覆盖：从回收站恢复并返回配置库后，恢复条目出现在下层列表中 |
+| 帮助高度裁剪 | 通过 | 120×40 下 `?` 打开帮助，正文按可用高度裁剪，底部提示始终可见；自动化 `TestHelpPanelScrollsWithinHeight` 断言渲染行数不超过 `app.listLimit()` |
+| 帮助滚动 | 通过 | 连续 `j` 滚到底后，帮助可见「打开回收站」「清空回收站」「引导生成条目」，即 `t`/`T`/`w` 等后段按键可到达；`k` 可滚回顶部，缩放后偏移夹紧，footer 提示为「j/k 滚动 PgUp/PgDn 翻页 Esc 返回」 |
+
+本轮为缺陷修复，未改变无损契约、声明表结构与存储格式；四条新回归测试与既有 `TestHelpPanelMatchesKeys`、`TestTrashScreenListsAndRestores` 均通过。
+
+### 7.8 2026-12-09 旧形态迁移独立验收复审记录
+
+对应 [reviews/2026-12-09-legacy-migration-acceptance.md](./reviews/2026-12-09-legacy-migration-acceptance.md)。环境：当前 HEAD `60e67e8` 构建，tmux 120×40，隔离 `HOME`，`XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray`；真实二进制为 Xray 26.11.9。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| VMess 预览、应用与原生校验 | 通过 | `Ctrl+K` 显示「旧 → 扁平迁移 · settings」与 `address`/`port`，`alterId` 告警保留；`Ctrl+S` 回到表单，`Ctrl+V` 显示「✗ 0 ⚠ 0」「未发现问题」 |
+| 应用后提示 | 不符合 ADR | 底部实际显示「已应用 JSON 修改」，没有「返回列表后按 u 可还原」；模型探针得到同一消息，登记 OQ-34 |
+| `u` 还原 | 通过 | 返回 outbounds 列表按 `u`，显示「已还原本条目」；模型探针确认 settings 恢复 `"vnext"` |
+| SOCKS 官方旧样本 | **失败（OQ-32）** | 打开 `Socks5-TLS/config_client.jsonc` 的 `outbounds[0]`，`Ctrl+K` 后预览只有 `"address": ""`、`"port": 1234`；原 `servers[0].users[0].user/pass` 消失，且没有未映射字段告警。未应用即退出 |
+| 退出与清理 | 通过 | 两轮均放弃未保存修改并退出，对应 tmux 会话结束，`pgrep` 无本次二进制进程，未新增 `xrayforge-check-*` |
+
+同一轮 `XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./internal/xray -run 'Migrat|Legacy' -count=1` 全部 PASS。另以一次性探针直接消费迁移预览并调用真实 Xray：五种基础协议及 VMess/VLESS `multiplex` 构造均通过；SOCKS `users` 构造虽然 `run -test` 为 OK，但预览已删除认证块，不能视为迁移正确。探针执行后已删除，永久回归缺口登记 DEBT-08。
+
+### 7.9 2026-12-09 旧形态迁移缺陷修复终端走查
+
+对应 OQ-32～34 与 DEBT-08。环境：当前 HEAD 构建产物（`go build -o /tmp/xrayforge-walk/bin/xrayforge ./cmd/xrayforge`），tmux 120×40，隔离 `HOME`，`XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray`（Xray 26.11.9），以含 `servers[0].users[0]` 的 SOCKS 旧形态配置为启动参数。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| SOCKS 嵌套认证预览 | 通过 | `Ctrl+K` 进入「旧 → 扁平迁移 · settings」，预览含 `"user": "alice"`、`"pass": "s3cret"`、`"level": 2`，不再是只有 `address/port` |
+| 应用迁移与提示 | 通过 | `Ctrl+S` 回到表单，`address`/`port`/`level`/`user` 已填充、`pass` 掩码显示；底部显示「已迁移为扁平 settings；返回列表后按 u 可还原」，不再被「已应用 JSON 修改」覆盖 |
+| 应用后原生校验 | 通过 | `Ctrl+V` 显示「校验结果：✗ 0 ⚠ 0」「未发现问题」 |
+| `u` 还原 | 通过 | 返回 outbounds 列表按 `u` 显示「已还原本条目」；再次按 `e` 打开 settings 可见 `servers`/`users` 已恢复 |
+| 同名冲突不泄密 | 通过 | 服务器级与用户级 `level` 同时存在时中止，底部只显示「旧形态中 level 与 level 都映射到 level，迁移中止」，未出现配置中的口令 |
+| 多用户不泄密 | 通过 | 两个用户时显示「servers[0].users 必须是恰好一个元素的数组」，未出现任何口令 |
+| 退出与清理 | 通过 | 选择「放弃修改」后 tmux 会话正常结束，`pgrep` 无本次二进制进程，临时配置与构建产物已删除，未新增 `xrayforge-check-*` |
+
+本轮只验证迁移输出与新版本原生配置校验，**不声称进行了真实 SOCKS 代理连接或认证握手**。对应自动化证据：`TestMigrateSOCKSStandardNestedUsers`、`TestMigrateSOCKSUnsafeUsersShapes`、`TestMigrateUnknownUsersNotSilentlyDropped`、`TestMigrateMultiplexField`、`TestMigratedOutputPassesNativeValidation`、`TestCtrlKShowsMigrationPreviewAndCancelKeepsOriginal`、`TestCtrlKAppliesMigrationAfterConfirm`、`TestMigrationUndoRestoresLegacyShapeFromOutboundsList`。
+
+```bash
+XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./internal/tui -run 'Migrat|CtrlK|Native' -count=1
+```
+
+### 7.10 走查记录模板
+
+后续每次里程碑或发布前视觉验收按本模板在 §7 追加记录（沿用 §7.3 / §7.6 的表格口径）：
+
+环境：`go build -o /tmp/xrayforge-walk/bin/xrayforge ./cmd/xrayforge`；`tmux` 120×40 伪终端；隔离 `HOME`；`XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray`。
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 配置库首屏 | 通过 / 不通过 / 自动化覆盖 | 空态提示、条目与底部提示的实测文字 |
+| 总览与面包屑 | 通过 / 不通过 / 自动化覆盖 | 分区、计数与面包屑的实测文字 |
+| 帮助面板滚动 | 通过 / 不通过 / 自动化覆盖 | 120×40 下裁剪与滚动到底后可见的按键 |
+| 真实字体渲染与彩色对比度 | 通过 / 不通过 | 逐帧描述或截图；自动化不覆盖，不得用快照结果代替 |
+
+结构快照只守护文本结构；真实终端验收仍须人工记录字体渲染与彩色对比度。
+
+### 7.11 2026-12-09 无损导出（空白行 + 缩进）终端验收
+
+对应 [ADR-0009](./adr/0009-lossless-blank-lines-and-indent.md) 与 DEBT-01。环境：`go build -o /tmp/xf-b4/xrayforge ./cmd/xrayforge`；tmux 120×40；隔离 `HOME`；以 4 空格缩进、含分组空行与行前注释的 `/tmp/xf-b4/sample.jsonc` 作为启动参数导入。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| 导入与首屏 | 通过 | 总览显示 `inbounds 1 项`、`outbounds 1 项`、`log 已配置` |
+| 内容修改 | 通过 | 进入 `inbounds[0] · socks` 表单，把 `tag` 由 `socks-in` 改为 `socks-in-2` 并 `Ctrl+S` |
+| 导出 diff | 通过 | `Ctrl+E` 覆盖导出后 `diff -u sample.jsonc.bak sample.jsonc` **只有一行**：`-"tag": "socks-in"` / `+"tag": "socks-in-2"`；4 空格缩进、分组空行、行前注释全部原位保留，无格式噪声 |
+| 退出与清理 | 通过 | `Ctrl+Q` 退出，tmux 会话销毁，`pgrep -fl /tmp/xf-b4/xrayforge` 无残留；旧文件按既有策略保留为 `.bak` |
+
+自动化对应：`TestRoundTripPreservesBlankLinesAndIndent`（4 空格 + 注释前后空行 + 数组元素空行逐字节往返）、`TestEmbeddedExamplesCodecRoundTrip`（98 个官方 `.jsonc` 样本）、`TestEqualDetectsBlankLineLoss` / `TestEqualDetectsArrayBlankLineLoss`（空行纳入 `Equal`，`IndentWidth` 不纳入）。六条不变式的逐条证据见 [domain-model.md](./design/domain-model.md) §10。
+
+操作注意：入站表单自身的 `e` 快捷键会打开 settings JSON，输入含该字母的文本时会被截获；本次改用 `F4` 并统一放行文本输入中的可打印字符，问题已修复并由 `TestProtocolFormTextInputAcceptsCharacterKeys` / `TestF4OpensSettingsJSONWhileInputFocused` 守护。
+
+### 7.12 2026-12-10 表单输入与 F4 真实终端复验
+
+对应发布候选 A1。环境：`go build -o /tmp/xf-a1/xrayforge ./cmd/xrayforge`；tmux 120×40；隔离 `HOME=/tmp/xf-a1-home`；合成 SOCKS 入站配置（无真实凭据）。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| 文本输入含 `e` | 通过 | 进入 `inbounds[0]` 的 tag 输入框，将内容改为 `edge-entry`，逐字输入后停留在原表单，未打开 JSON 屏 |
+| F4 打开 settings JSON | 通过 | 在 tag 输入框聚焦时按 `F4`，进入「JSON 编辑」并显示 `{"auth":"noauth"}`；Esc 返回后输入值仍保留 |
+| 退出与进程清理 | 通过 | `Ctrl+Q` 弹出三选一，选择「放弃修改」后 tmux 会话退出；`pgrep -fl /tmp/xf-a1/xrayforge` 无残留 |
+
+自动化对应：`TestProtocolFormTextInputAcceptsCharacterKeys`、`TestF4OpensSettingsJSONWhileInputFocused`、`TestItemListShortcutsStillWorkOutsideTextInputs`、`TestRoutingListEOpensJSONOutsideTextInputs`。
+
+### 7.13 2026-12-10 发布候选迁移与主流程验收
+
+对应发布候选 A3。二进制 `/tmp/xf-rc/xrayforge`（A2 后、版本冻结前构建，显示 `0.1.1`）；真实 Xray 26.11.9；所有配置均为合成 SOCKS/freedom 数据，无真实凭据。
+
+**旧目录迁移演练**
+
+分别构造旧 macOS（`~/Library/Application Support/XrayForge`）与 Linux（`~/.local/share/xrayforge`）目录，包含一份配置及元数据、一份回收站条目和指向 `/opt/homebrew/bin/xray` 的 `settings.json`，再把 `configs/`、`trash/`、`settings.json` 复制到隔离 `HOME` 的 `~/.xrayforge/`。
+
+| 系统 | 结果 |
+|---|---|
+| macOS 旧目录 | 配置库显示名称、修改时间、`↑1 ↓1 ⚠ 2`；回收站条目可见；设置页正确显示 Xray 路径，状态 `可用 (26.11.9)` |
+| Linux 旧目录 | 配置库显示同一合成配置与校验计数；启动、退出正常 |
+
+演练后两个临时 HOME 已删除。该演练验证的是“手动复制后可读”，不表示实现了自动迁移。
+
+**主流程走查（tmux 120×40，除单独注明外）**
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| 启动参数打开与保存 | 通过 | 带注释合成配置直接进入总览；此时配置库仍为空，`Ctrl+S` 后生成受管 ID，返回配置库可见。启动参数只建临时会话，不自动入库 |
+| 原生校验 | 通过 | `Ctrl+V` 显示 `✗ 0 ⚠ 0`，无 error/warning；真实 Xray 集成测试另由 `-race` 全量覆盖 |
+| JSON 预览与注释 | 通过 | 预览共 35 行，首行保留 `// 合成候选验收配置` |
+| 帮助面板 | 通过 | `?` 显示全局、协议表单、条目表单、policy 等分组 |
+| 导出 | 通过 | 导出到 `/tmp/xf-rc-export.jsonc`，权限 `0600`，注释仍在，Xray 可继续读取 |
+| 缩放 | 通过 | 80×24 下总览与 footer 可见，恢复 120×40 后布局正常 |
+| 删除与回收站恢复 | 通过 | 保存后的配置按 `d` 确认进入回收站，`t` 可见，Enter + `y` 恢复后配置库重新出现 |
+| 单色与中文显示 | 通过（伪终端范围） | `TERM=dumb`、80×24 下配置名、数量与状态完整；中文未观察到错位。真实字体渲染与色彩对比度不在伪终端断言范围内 |
+| 退出与进程清理 | 通过 | 无修改时 `Ctrl+Q` 直接退出，tmux 会话结束，`pgrep -fl /tmp/xf-rc/xrayforge` 无残留 |
+
+全量自动化：`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./... -count=1`，11 个包全部 `ok`（含 `cmd/xrayforge`）。临时配置、导出文件与隔离 HOME 在验收后清理。
+
+### 7.14 2026-12-10 高频编辑真实终端走查
+
+对应发布后高频编辑批次 B。环境：`go build -o /tmp/xf-b/xrayforge ./cmd/xrayforge`；tmux 120×40；隔离 `HOME=/tmp/xf-b-home`；合成 freedom / SOCKS / DNS 配置，无真实节点或凭据。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| outbound 复制 | 通过 | 在 outbound 列表对 `direct` 按 `c`，源条目之后插入 `direct-copy` 并打开表单；Esc 返回后顺序为 `direct`、`direct-copy`、`proxy-a` |
+| 路由目标选择 | 通过 | routing 列表按 `t` 打开目标选择器，选择 `proxy-a` 后进入规则表单，`outboundTag` 显示 `proxy-a`，原 `ruleTag=dns-flow` 保留 |
+| DNS 摘要与关联规则 | 通过 | DNS 列表显示 `tag=dns-a domains=1 关联规则=1`；按 `R` 显示 `rules[0] dns-flow → direct`，未把 `dns-a-extra` 等近似标签算入 |
+| 从 DNS 新建引用规则 | 通过 | 关联页按 `n` 追加 `routing.rules[1]` 并打开「规则目标」，可选手输 outbound/balancer、清除目标及现有 outbound；未臆造匹配条件 |
+| 退出 | 通过 | 有修改时 `Ctrl+Q` 三选一，选择放弃后会话退出 |
+
+自动化对应：`TestDuplicateOutboundFromListOpensCloneAndWarnsBalancer`、`TestDeleteOutboundConfirmationListsReferences`、`TestRoutingTargetPickerSetsOutboundAndClearsBalancer`、`TestDuplicateRoutingRuleInsertsAfterSource`、`TestDNSListShowsTagDomainsAndReferenceCount`、`TestDNSRelatedRulesListsExactInboundTagReferences`、`TestNewRuleFromDNSInfoPrefillsInboundTagAndAppends`。真实 Xray 链路 `TestDNSFlowConfigPassesNativeValidation` 以 26.11.9 验证两个 VLESS outbound + roundRobin balancer + DNS tag 路由配置可接受（测试节点使用私网地址，避免公网明文 VLESS 的独立限制）。
+
 ## 8. 文档一致性检查
 
-文档层面的漂移用以下命令抽查（建议接进 CI）：
+文档层面的漂移已由 `internal/arch/doc_test.go` 工具化，随 `go test ./internal/arch/...` 执行；这是 DEBT-06 的偿还证据，本地门禁即当前唯一门禁：
+
+| 测试 | 守护内容 |
+|---|---|
+| `TestNoFormalDocLinksIntoPlans` | 正式文档（排除 `docs/plans/`）不得链接到临时计划 |
+| `TestRelativeDocLinksResolve` | 相对链接剥离锚点后目标必须存在；越出仓库根同样判违规 |
+| `TestDocLinkGuardCatchesViolations` | 守护自检：内联样例验证两类违规会被判失败 |
+
+检查器跳过围栏代码块与行内代码，链接目标剥离标题、锚点与 URL 转义；相对链接按所在文件目录解析。`http(s)://`、`mailto:` 等外部链接与纯锚点不检查。
+
+手工复核附录（工具化前的原命令，保留作交叉验证）：
 
 ```bash
 # 1. 正式文档不得链接到 docs/plans/ 下的临时计划（只检查 Markdown 链接）
@@ -204,7 +401,7 @@ go test -coverpkg=./internal/... -coverprofile=/tmp/xf-cover.out ./internal/... 
 
 > 本节是覆盖率数字与门槛的唯一登记处，其他文档只引用不重述。
 
-提交前下限（单包视角 `go test -cover ./...`）：`app` / `tui` ≥ 50%、`domain` ≥ 55%，其余包 ≥ 70%（分档依据见 OQ-24）。2026-12-07 0.1.1 复核实测：`app` 77.6%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 58.5%、`validation` 80.6%、`xray` 83.0%，各包均达标。跨包 `jsonx/value.go` 的 `isValue` 为纯接口标记方法（无语句可测）；跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
+提交前下限（单包视角 `go test -cover ./...`）：`app` / `tui` ≥ 50%、`domain` ≥ 55%，其余包 ≥ 70%（分档依据见 OQ-24）。2026-12-07 0.1.1 复核实测：`app` 77.6%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 58.6%、`validation` 80.6%、`xray` 83.0%，各包均达标；2026-12-08 OQ-22 迁移复核实测：`app` 79.2%、`domain` 58.6%、`jsonx` 72.8%、`serialization` 77.9%、`storage` 74.9%、`tui` 59.7%、`validation` 80.6%、`xray` 83.0%，仍全部达标。2026-12-10 数据目录与日志批次实测：`app` 79.5%、`domain` 63.1%、`jsonx` 78.1%、`logging` 73.0%、`serialization` 78.2%、`storage` 77.3%、`tui` 60.9%、`validation` 87.0%、`xray` 83.0%，各包均达标；同一批次 `XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 全部通过。2026-12-10 发布候选 A1/A2 后实测：`cmd/xrayforge` 71.7%、`tui` 61.9%，其余包不因本次改动下降，仍全部达标。2026-12-10 高频编辑与 CLI 完成后实测：`cmd/xrayforge` 80.4%、`app` 78.5%、`domain` 63.1%、`jsonx` 78.1%、`logging` 73.0%、`serialization` 78.2%、`storage` 77.3%、`tui` 63.5%、`validation` 87.1%、`xray` 83.0%，全部达标。跨包 `jsonx/value.go` 的 `isValue` 为纯接口标记方法（无语句可测）；跨包覆盖率用于定位「单包测试看似够、实则被上层覆盖」的盲区。
 
 ### 9.3 官方样本库完整性
 

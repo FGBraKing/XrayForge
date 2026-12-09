@@ -13,8 +13,11 @@
 | 测试规范 | [test.md](../test.md) |
 | 开发规范（约束与禁令） | [development/](./README.md) |
 | 开放问题 | [oq.md](../oq.md) |
+| 技术债务与已知限制 | [debt.md](../debt.md) |
 | Xray-core 已核实事实与出处 | [reference.md](../reference.md) |
 | 版本兼容策略 | [version-compatibility.md](../version-compatibility.md) |
+| 构建、安装、运行、升级与卸载（用户视角） | [deployment.md](../deployment.md) |
+| 日常使用流程与界面操作（用户视角） | [usage.md](../usage.md) |
 | 字段级规范与待核实清单 | [design/config-spec.md](../design/config-spec.md) |
 | 各层详细设计 | [design/](../design/) |
 | 对具体版本的评审结论与缺陷证据 | [reviews/](../reviews/) |
@@ -26,7 +29,7 @@
 ## 2. 引用与标注
 
 - 文档之间用相对链接。
-- 引用 Xray-core 事实时写 `reference/Xray-core/` 下的相对路径加行号（如 `infra/conf/xray.go:463`），事实本身登记在 [reference.md](../reference.md)。
+- 引用 Xray-core 事实时写相对对应版本源码快照的路径加行号（如对齐版本 26.11.9 的 `infra/conf/xray.go:463`），目录名不作为契约；事实本身登记在 [reference.md](../reference.md)。
 - 开放问题不写「待定」「待核实」了事：先在 [oq.md](../oq.md) 登记并取 ID，文档中只引用 `OQ-n`。
 - 里程碑工作项的核实清单（如字段级规范）只在 [design/config-spec.md](../design/config-spec.md) §3 展开，oq.md 只登记一条指向它的条目。
 

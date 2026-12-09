@@ -1,11 +1,13 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
 	"XrayForge/internal/app"
+	"XrayForge/internal/domain"
 	"XrayForge/internal/validation"
 )
 
@@ -233,6 +235,130 @@ func TestProtocolSwitchKeepsRawSettings(t *testing.T) {
 	}
 }
 
+func legacyMigrationApp(t *testing.T) *App {
+	t.Helper()
+	svc := &app.ConfigService{}
+	session, err := svc.ParseSession([]byte(`{"inbounds":[],"outbounds":[{"protocol":"vmess","tag":"proxy",
+    "settings":{"vnext":[{"address":"example.com","port":443,"users":[{"id":"b831381d-6324-4d53-ad4f-8cda48b30811","alterId":0}]}]}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := NewApp(session)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	return a
+}
+
+func TestCtrlKShowsMigrationPreviewAndCancelKeepsOriginal(t *testing.T) {
+	a := legacyMigrationApp(t)
+	before, err := a.session.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirtyBefore := a.session.Dirty
+	a.openOutbound(0)
+	pressKey(a, "ctrl+k")
+	top := a.stack[len(a.stack)-1]
+	screen, ok := top.(*jsonEditScreen)
+	if !ok {
+		t.Fatalf("未进入迁移预览: %T", top)
+	}
+	if strings.Contains(screen.value, `"vnext"`) || !strings.Contains(screen.value, `"address"`) {
+		t.Errorf("预览不是扁平形态: %s", screen.value)
+	}
+	if !strings.Contains(screen.message, "alterId") {
+		t.Errorf("未映射字段未告警: %q", screen.message)
+	}
+	afterPreview, err := a.session.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(afterPreview) {
+		t.Error("预览阶段不应修改会话")
+	}
+	if a.session.Dirty != dirtyBefore {
+		t.Error("预览阶段不应改变脏标记")
+	}
+	pressKey(a, "esc")
+	afterCancel, err := a.session.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(afterCancel) {
+		t.Errorf("取消后原配置被改动:\n%s", afterCancel)
+	}
+	if a.session.Dirty != dirtyBefore {
+		t.Error("取消后不应改变脏标记")
+	}
+}
+
+func TestCtrlKAppliesMigrationAfterConfirm(t *testing.T) {
+	a := legacyMigrationApp(t)
+	a.openOutbound(0)
+	pressKey(a, "ctrl+k")
+	preview := a.stack[len(a.stack)-1].(*jsonEditScreen).value
+	pressKey(a, "ctrl+s")
+	if a.stack[len(a.stack)-1].Kind() != screenForm {
+		t.Fatalf("应用后未回到表单: %v", a.stack[len(a.stack)-1].Kind())
+	}
+	got := a.session.ProtocolSettingsJSON(domain.ProtocolOutbound, 0)
+	if got != preview {
+		t.Errorf("应用文本与预览不一致:\npreview=%s\napplied=%s", preview, got)
+	}
+	if strings.Contains(got, `"vnext"`) || !strings.Contains(got, `"address"`) {
+		t.Errorf("迁移未生效: %s", got)
+	}
+	if !a.session.Dirty {
+		t.Error("应用迁移后应落脏标记")
+	}
+	if !strings.Contains(a.message, "u") || !strings.Contains(a.message, "还原") {
+		t.Errorf("迁移成功提示缺少还原指引: %q", a.message)
+	}
+}
+
+func TestMigrationUndoRestoresLegacyShapeFromOutboundsList(t *testing.T) {
+	a := legacyMigrationApp(t)
+	a.stack[0].(*overviewScreen).cursor = 1 // outbounds
+	pressKey(a, "enter")
+	if a.stack[len(a.stack)-1].Kind() != screenOutbounds {
+		t.Fatalf("未进入出站列表: %v", a.stack[len(a.stack)-1].Kind())
+	}
+	pressKey(a, "enter") // 经 SnapshotOutbound 打开表单
+	if a.stack[len(a.stack)-1].Kind() != screenForm {
+		t.Fatalf("未进入表单: %v", a.stack[len(a.stack)-1].Kind())
+	}
+	pressKey(a, "ctrl+k")
+	pressKey(a, "ctrl+s")
+	if got := a.session.ProtocolSettingsJSON(domain.ProtocolOutbound, 0); strings.Contains(got, `"vnext"`) {
+		t.Fatalf("迁移未生效: %s", got)
+	}
+	pressKey(a, "esc")
+	if a.stack[len(a.stack)-1].Kind() != screenOutbounds {
+		t.Fatalf("Esc 未返回出站列表: %v", a.stack[len(a.stack)-1].Kind())
+	}
+	pressKey(a, "u")
+	if a.message != "已还原本条目" {
+		t.Errorf("还原提示 = %q", a.message)
+	}
+	if got := a.session.ProtocolSettingsJSON(domain.ProtocolOutbound, 0); !strings.Contains(got, `"vnext"`) {
+		t.Errorf("u 未恢复迁移前形态: %s", got)
+	}
+}
+
+func TestCtrlKRejectsInboundAndFlatOutbound(t *testing.T) {
+	a := testApp(t)
+	a.openInbound(0)
+	pressKey(a, "ctrl+k")
+	if !strings.Contains(a.message, "仅适用于出站") || len(a.stack) != 2 {
+		t.Errorf("入站不应提供迁移: msg=%q stack=%d", a.message, len(a.stack))
+	}
+	a2 := testApp(t)
+	a2.openOutbound(0)
+	pressKey(a2, "ctrl+k")
+	if !strings.Contains(a2.message, "不支持旧形态迁移") || len(a2.stack) != 2 {
+		t.Errorf("扁平出站不应提供迁移: msg=%q stack=%d", a2.message, len(a2.stack))
+	}
+}
+
 func TestIssueJumpToOutboundAndRouting(t *testing.T) {
 	a := testApp(t)
 	a.NavigateToIssue("$.outbounds[0].settings.address")
@@ -296,4 +422,70 @@ func containsText(s, sub string) bool {
 		}
 		return false
 	})()
+}
+
+// restoreAwareConfigView 在恢复时把回收站条目并回配置列表，用于验证下层列表刷新。
+type restoreAwareConfigView struct {
+	*fakeConfigView
+}
+
+func (f *restoreAwareConfigView) RestoreFromTrash(key string) (string, error) {
+	f.restored = key
+	for i, item := range f.trash {
+		if item.Key == key {
+			f.items = append(f.items, ConfigSummary{ID: item.ID, Name: item.Name})
+			f.trash = append(f.trash[:i], f.trash[i+1:]...)
+			break
+		}
+	}
+	return "", nil
+}
+
+// 注入配置服务后首屏应列出已有配置，而不是停留在「配置库未连接」。
+func TestConfigListRefreshesAfterServiceInjection(t *testing.T) {
+	a := NewEmptyApp()
+	if list := a.stack[0].(*configListScreen); len(list.items) != 0 {
+		t.Fatalf("注入前不应有配置: %#v", list.items)
+	}
+	fake := &fakeConfigView{items: []ConfigSummary{{ID: "aaaaaaaaaaaa", Name: "server"}}}
+	a.SetConfigService(fake)
+	list := a.stack[0].(*configListScreen)
+	if len(list.items) != 1 || list.items[0].Name != "server" {
+		t.Fatalf("注入后首屏未刷新: %#v", list.items)
+	}
+	if containsText(a.View().Content, "配置库未连接") {
+		t.Error("注入后仍显示未连接提示")
+	}
+}
+
+// 从回收站恢复后返回配置库，下层列表应能看到恢复的条目。
+func TestTrashRestoreRefreshesConfigList(t *testing.T) {
+	a := NewEmptyApp()
+	fake := &restoreAwareConfigView{fakeConfigView: &fakeConfigView{
+		trash: []app.TrashItem{{Key: "k1", ID: "aaaaaaaaaaaa", Name: "restored"}},
+	}}
+	a.SetConfigService(fake)
+	pressKey(a, "t")
+	if a.stack[len(a.stack)-1].Kind() != screenTrash {
+		t.Fatalf("未进入回收站: %v", a.stack[len(a.stack)-1].Kind())
+	}
+	pressKey(a, "enter")
+	pressKey(a, "y")
+	if a.stack[len(a.stack)-1].Kind() != screenTrash {
+		t.Fatalf("确认后未回到回收站: %v", a.stack[len(a.stack)-1].Kind())
+	}
+	pressKey(a, "esc")
+	list, ok := a.stack[len(a.stack)-1].(*configListScreen)
+	if !ok {
+		t.Fatalf("未返回配置库: %T", a.stack[len(a.stack)-1])
+	}
+	found := false
+	for _, item := range list.items {
+		if item.Name == "restored" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("恢复后配置列表未刷新: %#v", list.items)
+	}
 }

@@ -24,7 +24,7 @@ XrayForge
 
 Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯一出处）**，本节不重述事实本身，只写「该事实对需求意味着什么」。
 
-字段级的完整清单、类型、必填性、默认值与条件依赖尚未核实；逐项清单见 [design/config-spec.md](./design/config-spec.md) §3（OQ-12），核实前不实现对应约束。
+字段级规范按 [ADR-0010](./adr/0010-full-field-spec-verification.md) 全量核实、独立批次推进（OQ-12 原「按需展开」结论已被修订）：[design/config-spec.md](./design/config-spec.md) §3 的每个未展开子结构逐项对照源码核实；类型、必填性、默认值与条件依赖的剩余部分也登记在该清单，核实前不实现对应约束。
 
 ### 2.1 命令行接口
 
@@ -119,7 +119,7 @@ Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯�
 
 ### 4.2 配置构建器
 
-字段级约束统一见 [design/config-spec.md](./design/config-spec.md) §3（OQ-12）；下表的「字段见规范」即指该清单。
+字段级约束统一见 [design/config-spec.md](./design/config-spec.md) §3（按需展开，OQ-12 已关闭）；下表的「字段见规范」即指该清单。
 
 | 编号 | 需求 | 优先级 | 验收标准 |
 |---|---|---|---|
@@ -144,8 +144,11 @@ Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯�
 | CB-19 | 协议向导（按使用场景逐步引导生成入站或出站） | P1 | 向导结束后生成可继续编辑的条目；向导产物与手工编辑等价 |
 | CB-20 | 未支持协议 / 未支持段 / 未知字段 | P0 | 在界面上标为「未支持（原样保留）」，可查看但不可结构化编辑，保存导出后内容与顺序不变；**与「未知协议」（Xray 会拒绝，error）区分显示** |
 | CB-21 | 脚本类字段（`routing.script`、`dns.script`） | P1 | 只提供多行文本编辑，不做语法检查；提示「脚本语法由 Xray 原生校验检查」 |
+| CB-22 | 旧出站形态一键迁移（`settings.vnext` / `settings.servers` → 扁平 `settings`） | P1 | VMess/VLESS/Shadowsocks/Trojan/Socks 单服务器出站；先给迁移后 JSON 预览，确认后应用；原条目可用 `u` 还原；冲突或多服务器安全中止，未知子键保留并告警；依据 [ADR-0008](./adr/0008-legacy-outbound-migration.md) |
+| CB-23 | 出站复制与删除引用提示 | P1 | 出站列表可复制完整条目并插入源条目之后，tag 冲突自动生成 `-copy` / `-copy-N`；删除入站/出站前列出相关 routing 规则，出站另列出 fallbackTag / 前缀 selector 命中的 balancer；提示不阻止删除 |
+| CB-24 | DNS server tag 与 routing 规则联动 | P1 | DNS server 列表显示 tag、domains 数量与关联规则数；可查看引用该 DNS tag 的 routing 规则，并可预填 `inboundTag` 新建规则；不根据 `domains` 臆造流量路由 |
 
-> M7 核对后的实际完成范围与顺延项统一登记在 OQ-21（已关闭）；表中 P1 表示目标优先级，不代表所有条目均已完成。复杂结构的完整 JSON 编辑不等同于专用列表/向导控件；`vnext`/`servers` 旧形态转 OQ-22。
+> M7 核对后的实际完成范围与顺延项统一登记在 OQ-21（已关闭）；表中 P1 表示目标优先级，不代表所有条目均已完成。复杂结构的完整 JSON 编辑不等同于专用列表/向导控件；旧形态不做结构化编辑，改按 CB-22 提供迁移（OQ-22 已关闭）。
 
 ### 4.3 校验
 
@@ -158,7 +161,7 @@ Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯�
 | V-5 | 版本 | 二进制版本与对齐版本是否一致；字段是否超出 `since` / `until` | P1 |
 | V-6 | 原生 | 调用 `xray run -test -c <临时文件> -format json`，解析输出 | P0 |
 
-> V-5 当前只有二进制整体版本不一致提示，尚未按字段 `since/until` 生成版本规则；按业主裁决保持现状（`version-compatibility.md` §4），见 OQ-21 结论。
+> V-5 已按字段 `since`/`until` 边界生成 `version.unsupported_field` warning（仅检测到可解析版本、字段显式写出且非 `null` 时），与整体版本不一致提示并存；边界数据与取舍见 `version-compatibility.md` §4。
 
 统一校验结果模型：
 
@@ -224,15 +227,24 @@ Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯�
 | AS-3 | 资产目录 | P0 | 见 XI-7 |
 | AS-4 | 证书目录 | P1 | 见 XI-8 |
 
+### 4.7 非交互校验
+
+| 编号 | 需求 | 优先级 | 验收标准 |
+|---|---|---|---|
+| CLI-1 | `xrayforge validate <file>` | P1 | 默认执行本地结构/字段/语义/引用/版本校验；配置了可用 Xray 路径时只探测版本，不执行 `run -test`；不启动 TUI、不写入配置库、不修改源文件、不初始化日志或数据目录 |
+| CLI-2 | `--native` 与 Xray 路径参数 | P1 | 追加 Xray 原生校验；支持 `--xray`、`--asset-dir`、`--cert-dir`，优先级为 flag > 环境变量 > 只读设置文件 > PATH；设置损坏只警告、不改名 |
+| CLI-3 | 文本与 `--json` 输出 | P1 | 文本含 severity/code/path/message/suggestion 与计数；JSON 为单个对象，含 file/valid/summary/issues，stdout 无额外信息；语法错误使用 `structure.syntax` 并带行列 |
+| CLI-4 | 退出码 | P1 | 0 无 error；1 配置错误或 `--fail-on-warning` 命中 warning；2 用法/读取/内部执行错误；3 已请求 native 但 unavailable/timeout/unknown_result，未能完成判定；info 不触发 warning 失败 |
+
 ## 5. 非功能需求
 
 | 编号 | 类别 | 需求 | 验收方式 |
 |---|---|---|---|
-| N-1 | 无损往返 | 导入 → 不修改 → 导出，**值树深度相等**：键集合与键顺序、键的原始拼写、值、数字与字符串的原始字面量 | 对 `reference/Xray-examples` 全部 98 个 `.jsonc` 样本及构造样本做往返测试 |
+| N-1 | 无损往返 | 导入 → 不修改 → 导出，**值树深度相等**：键集合与键顺序、键的原始拼写、值、数字与字符串的原始字面量 | 对 `reference/Xray-examples` 的 96 个可解析 `.jsonc` 样本及构造样本做往返测试（另 2 个上游无效语法样本用于错误测试） |
 | N-2 | 缺失 / null / 空值区分 | 字段「未写」「写为 null」「写为空」不被归一化 | 专项测试 |
 | N-3 | 默认值不臆造 | 界面不把 Xray 的默认值写成显式字段，除非用户主动设置 | 用例测试 |
 | N-4 | 未知字段保留 | 未知键挂在对应节点上并随导出写回 | 用例测试 |
-| N-5 | 凭据保护 | 日志、错误报告、崩溃信息不输出 `id`、`password`、`privateKey` 等字段的值 | 用例测试；敏感字段清单见规范 M1-10（OQ-12） |
+| N-5 | 凭据保护 | 日志、错误报告、崩溃信息不输出 `id`、`password`、`privateKey` 等字段的值 | 用例测试；敏感字段清单见规范 M1-10（OQ-12 已关闭） |
 | N-6 | 文件安全 | 不静默覆盖；原子写；失败不留下半成品；受管配置与数据目录权限受限 | 文件操作测试 |
 | N-7 | 分层 | TUI / 流程 / 模型 / 序列化 / 校验 / 集成 / 存储单向依赖，无循环 | 架构测试（`go list` 断言）+ 代码评审 |
 | N-8 | 模型独立性 | 配置模型不依赖具体序列化格式 | 代码评审 + 架构测试 |

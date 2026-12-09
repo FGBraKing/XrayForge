@@ -124,6 +124,215 @@ func TestInvariantTypedUserArraysRoundTrip(t *testing.T) {
 	}
 }
 
+func TestVLESSRemainderSubstructuresRoundTrip(t *testing.T) {
+	src := `{
+  "inbounds": [
+    {"protocol":"vless","listen":"127.0.0.1","port":443,"settings":{
+      "decryption":"none",
+      "users":[
+        {"id":"aaaaaaaabbbbccccddddeeeeffff0000",
+         "reverse":{"tag":"bridge-1","sniffing":{"enabled":true}},
+         "testseed":[1,2,3,4]}
+      ],
+      "fallbacks":[
+        // 六个键与嵌套 dest 原样保留
+        {"name":"fallback-1","alpn":"h2","path":"/fallback","type":"unix","dest":{"address":"/tmp/x.sock"},"xver":1}
+      ],
+      "testseed":[5,6,7,8]
+    }}
+  ],
+  "outbounds": []
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("VLESS reverse/fallbacks/testseed 往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
+func TestVLESSOutboundAndFreedomSubstructuresRoundTrip(t *testing.T) {
+	src := `{
+  "outbounds": [
+    {"protocol":"vless","tag":"vless-out","settings":{
+      "address":"example.com","port":443,"id":"aaaaaaaabbbbccccddddeeeeffff0000","encryption":"none",
+      "multiplex":{"concurrency":4,"xudpConcurrency":2,"xudpProxyUDP443":"reject"},
+      "reverse":{"tag":"bridge-1","sniffing":{"enabled":true}},
+      "testseed":[1,2,3,4]
+    }},
+    {"protocol":"freedom","tag":"freedom-out","settings":{
+      "fragment":{"packets":"tlshello","length":"100-200","interval":"10-20","maxSplit":2},
+      "noises":[{"type":"str","packet":"hello","delay":"1-2","applyTo":"ip"}],
+      "ipsBlocked":["geoip:private"],
+      "firewall":[{"action":"block","network":"tcp","port":"80-90","ip":["geoip:cn"],"delay":"1-2","logLevel":"warning","reply":{"type":"http"}}],
+      "finalRules":[{"action":"allow"}]
+    }}
+  ],
+  "inbounds": []
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("VLESS 出站/freedom 子结构往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
+func TestStreamSettingsSecuritySubstructuresRoundTrip(t *testing.T) {
+	src := `{
+  "inbounds": [
+    {"protocol":"vless","listen":"127.0.0.1","port":443,"settings":{"decryption":"none"},
+     "streamSettings":{
+       "network":"raw","security":"tls",
+       "tlsSettings":{"serverName":"example.com","alpn":["h2","http/1.1"],
+         "certificates":[{"certificateFile":"/tmp/cert.pem","keyFile":"/tmp/key.pem","usage":"encipherment"}],
+         "fingerprint":"chrome"},
+       "realitySettings":{"target":"example.com:443","serverNames":["example.com"],
+         "shortIds":["", "a1b2c3d4"],"xver":1},
+       "sockopt":{"mark":1,"tcpFastOpen":true,"domainStrategy":"useip",
+         "happyEyeballs":{"interleave":2,"maxConcurrentTry":5}}
+     }}
+  ],
+  "outbounds": []
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("TLS/REALITY/sockopt 子结构往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
+func TestStreamSettingsTransportSubstructuresRoundTrip(t *testing.T) {
+	src := `{
+  "inbounds": [
+    {"protocol":"vless","listen":"127.0.0.1","port":443,"settings":{"decryption":"none"},
+     "streamSettings":{
+       "network":"raw",
+       "rawSettings":{"acceptProxyProtocol":true,"header":{"type":"none"}},
+       "tcpSettings":{"header":{"type":"http"}},
+       "xhttpSettings":{"host":"example.com","path":"/x","mode":"auto","xmux":{"maxConcurrency":"0-4"}},
+       "splithttpSettings":{"path":"/s","mode":"stream-up"},
+       "kcpSettings":{"mtu":1350,"tti":50,"header":{"type":"none"}},
+       "grpcSettings":{"serviceName":"svc","idle_timeout":10,"user_agent":"test"},
+       "wsSettings":{"host":"example.com","path":"/ws","headers":{"X-Test":"1"}},
+       "httpupgradeSettings":{"host":"example.com","path":"/hu"},
+       "hysteriaSettings":{"version":2,"auth":"secret","masquerade":{"type":"string","content":"ok"}},
+       "masqueSettings":{"host":"example.com","path":"/m","warp":{"privateKey":"k","publicKey":"p","address":["a"]}},
+       "xdriveSettings":{"service":"local","remoteFolder":"/tmp/x","xmux":{"maxConnections":"0-4"}}
+     }}
+  ],
+  "outbounds": []
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("传输类 *Settings 子结构往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
+func TestGeodataAndSegmentSubstructuresRoundTrip(t *testing.T) {
+	src := `{
+  "dns": {
+    "hosts": {
+      "example.com": ["1.2.3.4", "5.6.7.8"],
+      "geosite:private": "dns.google"
+    }
+  },
+  "routing": {
+    "rules": [
+      {"ruleTag":"r1","type":"field","outboundTag":"direct",
+       "domain":["geosite:private"],"domains":["domain:example.com"],
+       "ip":["geoip:private","!geoip:cn"],"port":"80-90","network":"tcp",
+       "sourceIP":["0.0.0.0/0"],"attrs":{"user":"test"}}
+    ]
+  },
+  "inbounds": [
+    {"protocol":"socks","listen":"127.0.0.1","port":1080,
+     "sniffing":{"enabled":true,"destOverride":["http","tls"],
+       "domainsExcluded":["geosite:private","!example.com"],
+       "ipsExcluded":["geoip:private"]}}
+  ],
+  "outbounds": []
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("geodata/DNS hosts/routing 子结构往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
+func TestRemainingRawSubstructuresRoundTrip(t *testing.T) {
+	src := `{
+  "policy": {
+    "levels": {
+      "0": {"handshake":4,"connIdle":300,"bufferSize":-1,"statsUserUplink":true}
+    }
+  },
+  "routing": {
+    "balancers": [
+      {"tag":"balancer1","selector":["a","b"],"strategy":{"type":"leastPing","settings":{"interval":"5s","timeout":"2s"}},"fallbackTag":"direct"}
+    ]
+  },
+  "inbounds": [
+    {"protocol":"trojan","listen":"127.0.0.1","port":443,"settings":{
+      "users":[{"password":"","level":1,"email":"a@example.com"}],
+      "fallbacks":[{"dest":80,"xver":1}]
+    }},
+    {"protocol":"vmess","listen":"127.0.0.1","port":443,"settings":{
+      "default":{"level":1}
+    }}
+  ],
+  "outbounds": [
+    {"protocol":"freedom","tag":"direct","proxySettings":{"tag":"legacy-proxy"}}
+  ]
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("剩余 Raw 子结构往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
 func TestInvariantInvalidUserArraySurvives(t *testing.T) {
 	src := `{"inbounds":[{"protocol":"vless","settings":{"users":[1,2]}}],"outbounds":[]}`
 	v := parseSrc(t, src)

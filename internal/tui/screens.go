@@ -198,17 +198,58 @@ func (s *previewScreen) View(width int) string {
 	return b.String()
 }
 
-type helpScreen struct{ app *App }
+type helpScreen struct {
+	app    *App
+	offset int
+}
 
 func (s *helpScreen) Kind() screenKind { return screenHelp }
-func (s *helpScreen) Footer() string   { return "Esc 返回" }
+func (s *helpScreen) Footer() string   { return "j/k 滚动  PgUp/PgDn 翻页  Esc 返回" }
+
+func (s *helpScreen) lines() []string { return strings.Split(helpText(), "\n") }
+
+func (s *helpScreen) pageSize() int { return max(s.app.listLimit()-1, 1) }
+
+// clampOffset 保证滚动偏移在可用高度内，缩放后调用可避免越界空屏。
+func (s *helpScreen) clampOffset() {
+	total := len(s.lines())
+	s.offset = min(max(s.offset, 0), max(total-s.app.listLimit(), 0))
+}
+
+func (s *helpScreen) scrollBy(delta int) {
+	s.offset += delta
+	s.clampOffset()
+}
+
 func (s *helpScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
-		s.app.pop()
+	switch m := msg.(type) {
+	case tea.WindowSizeMsg:
+		s.clampOffset()
+	case tea.KeyPressMsg:
+		switch m.String() {
+		case keyBack:
+			s.app.pop()
+		case keyUp, "k":
+			s.scrollBy(-1)
+		case keyDown, "j":
+			s.scrollBy(1)
+		case keyPageUp:
+			s.scrollBy(-s.pageSize())
+		case keyPageDown:
+			s.scrollBy(s.pageSize())
+		}
 	}
 	return s, nil
 }
-func (s *helpScreen) View(width int) string { return helpText() }
+
+// View 按可用高度裁剪帮助正文，避免长内容把底部提示推出屏幕。
+func (s *helpScreen) View(width int) string {
+	lines := s.lines()
+	limit := max(s.app.listLimit(), 1)
+	s.clampOffset()
+	end := min(s.offset+limit, len(lines))
+	return strings.Join(lines[s.offset:end], "\n")
+}
 
 // unknownFieldsScreen 只读列出当前 settings 的未知键，不提供任何写回入口。
 type unknownFieldsScreen struct {

@@ -118,6 +118,10 @@ func (a *App) breadcrumb() string {
 			label = protocolFormLabel(t)
 		case *entryListScreen:
 			label = "条目列表"
+		case *tagPickerScreen:
+			label = "规则目标"
+		case *dnsReferencesScreen:
+			label = "DNS 关联规则"
 		}
 		parts = append(parts, label)
 	}
@@ -162,7 +166,23 @@ func NewEmptyApp() *App {
 }
 
 // SetConfigService 注入配置用例；TUI 只依赖这里的窄接口。
-func (a *App) SetConfigService(svc app.ConfigServiceView) { a.configs = svc }
+// 注入后刷新栈内已存在的配置列表，避免首屏停留在「配置库未连接」。
+func (a *App) SetConfigService(svc app.ConfigServiceView) {
+	a.configs = svc
+	a.reloadListScreens()
+}
+
+// reloadListScreens 刷新栈内所有可重载的列表屏幕；用于注入服务与确认动作后。
+func (a *App) reloadListScreens() {
+	for _, s := range a.stack {
+		switch screen := s.(type) {
+		case *configListScreen:
+			screen.reload()
+		case *trashScreen:
+			screen.reload()
+		}
+	}
+}
 
 func (a *App) SetSettingsService(svc app.SettingsServiceView) { a.settings = svc }
 
@@ -471,6 +491,9 @@ func (a *App) runValidation() tea.Cmd {
 func (a *App) topCapturesText() bool {
 	if len(a.stack) == 0 {
 		return false
+	}
+	if picker, ok := a.stack[len(a.stack)-1].(*tagPickerScreen); ok {
+		return picker.manual
 	}
 	switch a.stack[len(a.stack)-1].(type) {
 	case *inboundForm, *protocolForm, *scalarForm, *segmentForm, *routingRuleForm,

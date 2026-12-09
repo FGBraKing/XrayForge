@@ -84,13 +84,13 @@ func TestFieldPositiveExamples(t *testing.T) {
 	    {"protocol":"vless","settings":{"address":"example.com","port":443,"id":"abc","encryption":"none","flow":"xtls-rprx-vision"}},
 	    {"protocol":"trojan","settings":{"address":"example.com","port":443,"password":"secret"}},
 	    {"protocol":"shadowsocks","settings":{"address":"example.com","port":443,"method":"2022-blake3-aes-256-gcm","password":"secret"}},
-	    {"protocol":"freedom","settings":{"targetStrategy":"UseIP"}}
+	    {"protocol":"freedom","tag":"direct","settings":{"targetStrategy":"UseIP"}}
 	  ],
 	  "routing":{"domainStrategy":"AsIs","rules":[{"outboundTag":"direct"}]}
 	}`)
 	issues := NewEngine().ValidateLocal(cfg)
 	for _, is := range issues {
-		if is.Severity == SeverityError && is.Code != "reference.unknown_outbound_tag" {
+		if is.Severity == SeverityError {
 			t.Errorf("合法样本出现 error: %#v", is)
 		}
 	}
@@ -223,20 +223,28 @@ func TestDNSAndAddressRules(t *testing.T) {
 	}
 }
 
-func TestAuxiliaryHandlerTagsAreNotUnknown(t *testing.T) {
+// 已声明的 api.tag 仍是合法引用；已移除 reverse 段的标签不再被隐式登记。
+func TestDeclaredAPITagResolvedAndRemovedReverseTagUnknown(t *testing.T) {
 	cfg := decodeCfg(t, `{
 	  "api":{"tag":"api"},
-	  "reverse":{"portals":[{"tag":"portal"}]},
 	  "outbounds":[],
 	  "routing":{"rules":[
-	    {"inboundTag":["api"],"outboundTag":"api"},
-	    {"inboundTag":["portal"],"outboundTag":"portal"}
+	    {"inboundTag":["api"],"outboundTag":"api"}
 	  ]}
 	}`)
 	for _, is := range NewEngine().ValidateLocal(cfg) {
 		if strings.HasPrefix(is.Code, "reference.unknown_") {
-			t.Fatalf("内部 handler 不应报未知引用: %#v", is)
+			t.Fatalf("已声明的 api.tag 不应报未知引用: %#v", is)
 		}
+	}
+	cfg2 := decodeCfg(t, `{
+	  "reverse":{"portals":[{"tag":"portal"}]},
+	  "outbounds":[],
+	  "routing":{"rules":[{"inboundTag":["portal"],"outboundTag":"portal"}]}
+	}`)
+	issues := NewEngine().ValidateLocal(cfg2)
+	if !hasCode(issues, "reference.unknown_inbound_tag") || !hasCode(issues, "reference.unknown_outbound_tag") {
+		t.Fatalf("reverse 段的 tag 不应再被隐式登记: %#v", issues)
 	}
 }
 

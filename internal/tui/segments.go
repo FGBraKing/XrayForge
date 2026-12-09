@@ -16,7 +16,7 @@ type routingScreen struct {
 func newRoutingScreen(a *App) Screen      { return &routingScreen{app: a} }
 func (s *routingScreen) Kind() screenKind { return screenRouting }
 func (s *routingScreen) Footer() string {
-	return "Enter 编辑规则  e 完整 JSON  n 新增  d 删除  J/K 排序  b balancers  f 段设置  Esc 返回"
+	return "Enter 编辑规则  t 目标  c 复制  e 完整 JSON  n 新增  d 删除  J/K 排序  b balancers  f 段设置  Esc 返回"
 }
 func (s *routingScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	key, ok := msg.(tea.KeyPressMsg)
@@ -46,6 +46,21 @@ func (s *routingScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	case keyEnter:
 		if s.cursor < len(rules) {
 			s.app.push(newRoutingRuleForm(s.app, rules[s.cursor].Index))
+		}
+	case "t":
+		if s.cursor < len(rules) {
+			s.app.push(newTagPickerScreen(s.app, rules[s.cursor].Index))
+		}
+	case "c":
+		if s.cursor < len(rules) {
+			index := rules[s.cursor].Index
+			newIndex, err := s.app.session.DuplicateRoutingRule(index)
+			if err != nil {
+				s.app.message = err.Error()
+				return s, nil
+			}
+			s.cursor = newIndex
+			s.app.message = "已复制规则；顺序即匹配顺序，可用 J/K 调整"
 		}
 	case "e":
 		if s.cursor < len(rules) {
@@ -105,6 +120,13 @@ func (s *routingScreen) View(width int) string {
 	return b.String()
 }
 
+func displayTag(tag string) string {
+	if tag == "" {
+		return "未设置"
+	}
+	return tag
+}
+
 type dnsScreen struct {
 	app    *App
 	cursor int
@@ -113,7 +135,7 @@ type dnsScreen struct {
 func newDNSScreen(a *App) Screen      { return &dnsScreen{app: a} }
 func (s *dnsScreen) Kind() screenKind { return screenDNS }
 func (s *dnsScreen) Footer() string {
-	return "Enter 编辑 server  e 完整 JSON  n 新增  d 删除  f 顶层字段  Esc 返回"
+	return "Enter 编辑 server  R 关联规则  e 完整 JSON  n 新增  d 删除  f 顶层字段  Esc 返回"
 }
 func (s *dnsScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	key, ok := msg.(tea.KeyPressMsg)
@@ -135,6 +157,10 @@ func (s *dnsScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	case keyEnter:
 		if s.cursor < count {
 			s.app.push(newDNSServerForm(s.app, s.cursor))
+		}
+	case "R":
+		if s.cursor < count {
+			s.app.push(newDNSReferencesScreen(s.app, s.cursor))
 		}
 	case "e":
 		if s.cursor < count {
@@ -179,8 +205,8 @@ func (s *dnsScreen) View(width int) string {
 		if i == s.cursor {
 			marker = "› "
 		}
-		fmt.Fprintf(&b, "%s%2d  %s  %s\n", marker, server.Index, server.Address,
-			hintStyle.Render(server.Tag))
+		fmt.Fprintf(&b, "%s%2d  %s  tag=%s  domains=%d  关联规则=%d\n",
+			marker, server.Index, server.Address, displayTag(server.Tag), server.Domains, server.References)
 	}
 	if len(servers) == 0 {
 		b.WriteString("（无 server；按 n 新增，按 f 编辑顶层字段）\n")

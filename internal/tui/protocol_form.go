@@ -28,7 +28,7 @@ type protocolForm struct {
 
 func (f *protocolForm) Kind() screenKind { return screenForm }
 func (f *protocolForm) Footer() string {
-	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  e settings JSON  Ctrl+S 应用"
+	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  F4 settings JSON  Ctrl+K 迁移  Ctrl+S 应用"
 }
 
 func (f *protocolForm) item() (protocol, tag string) {
@@ -86,9 +86,13 @@ func (f *protocolForm) rebuild() {
 						Title(fmt.Sprintf("%s · %d 项", fieldTitle(field), fieldValue.Len())).
 						Description(fmt.Sprintf("Ctrl+G 打开条目列表（当前 %d 个可编辑列表）", len(f.lists))))
 				} else {
+					desc := "当前版本无专用编辑控件；按 F4 编辑完整 settings JSON"
+					if !field.Verified {
+						desc = "子结构未核实；按 F4 编辑完整 settings JSON"
+					}
 					fields = append(fields, huh.NewNote().
 						Title(fieldTitle(field)+"（未展开，原样保留）").
-						Description("子结构未核实；按 e 编辑完整 settings JSON"))
+						Description(desc))
 				}
 				continue
 			}
@@ -100,9 +104,20 @@ func (f *protocolForm) rebuild() {
 			add("settings."+field.Name, fieldTitle(field), fieldDescription(field), text, field.Secret)
 		}
 	}
+	if f.kind == domain.ProtocolOutbound && strings.EqualFold(protocol, "vless") {
+		fields = append(fields, huh.NewNote().
+			Title("VLESS 出站为单用户").
+			Description("address / port / id / encryption 直接位于 settings；多客户端请在入站的 users / clients 中管理。"))
+	}
+	if f.kind == domain.ProtocolInbound && strings.EqualFold(protocol, "vless") &&
+		f.app.session.VLESSClientsOverrideActive(f.index) {
+		fields = append(fields, huh.NewNote().
+			Title("clients 当前覆盖 users").
+			Description("clients 非 null（空数组也生效）时，users 不会被读取；两个数组都会原样保留。"))
+	}
 	fields = append(fields, huh.NewNote().
-		Title("streamSettings · Ctrl+T · settings JSON · e").
-		Description("Ctrl+T 编辑传输；e 查看/整体替换完整 settings；Ctrl+G 管理已展开的条目列表。"))
+		Title("streamSettings · Ctrl+T · settings JSON · F4").
+		Description("Ctrl+T 编辑传输；F4 查看/整体替换完整 settings；Ctrl+G 管理已展开的条目列表。"))
 	f.unknownNote = nil
 	if len(f.unknown) > 0 {
 		f.unknownNote = huh.NewNote().
@@ -319,6 +334,14 @@ func setScalarFromString(v reflect.Value, text string) error {
 
 func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
+		// 文本输入中的可打印字符必须交给 huh，不能被 e/w/n 等屏幕快捷键截获。
+		if key.Text != "" && formFocusesTextInput(f.form) {
+			model, cmd := f.form.Update(msg)
+			if updated, ok := model.(*huh.Form); ok {
+				f.form = updated
+			}
+			return f, cmd
+		}
 		switch key.String() {
 		case keyEnter:
 			if f.unknownNote != nil && f.form.GetFocusedField() == f.unknownNote {
@@ -360,7 +383,7 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			}
 			f.app.push(newStreamScreen(f.app, f.kind, f.index))
 			return f, nil
-		case "e":
+		case keyJSON:
 			if err := f.commit(); err != nil {
 				f.app.message = err.Error()
 				return f, nil
@@ -369,6 +392,34 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			f.app.push(newJSONEditScreen(f.app, "settings", initial, func(raw string) error {
 				return f.app.session.SetProtocolSettingsJSON(f.kind, f.index, raw)
 			}))
+			return f, nil
+		case keyMigrate:
+			if f.kind != domain.ProtocolOutbound {
+				f.app.message = "旧形态迁移仅适用于出站"
+				return f, nil
+			}
+			if err := f.commit(); err != nil {
+				f.app.message = err.Error()
+				return f, nil
+			}
+			preview, err := f.app.session.PreviewOutboundMigration(f.index)
+			if err != nil {
+				f.app.message = err.Error()
+				return f, nil
+			}
+			screen := newJSONEditScreen(f.app, "旧 → 扁平迁移 · settings", preview.JSON, func(raw string) error {
+				if err := f.app.session.SetProtocolSettingsJSON(domain.ProtocolOutbound, f.index, raw); err != nil {
+					return err
+				}
+				f.protocolFormRebuild()
+				return nil
+			})
+			screen.successMessage = "已迁移为扁平 settings；返回列表后按 u 可还原"
+			if len(preview.Unmapped) > 0 {
+				screen.message = "未映射字段已原样保留（当前版本不识别）：" + strings.Join(preview.Unmapped, ", ")
+			}
+			f.app.message = "迁移预览：Ctrl+S 应用，Esc 取消；应用后 u 可还原"
+			f.app.push(screen)
 			return f, nil
 		}
 	}
@@ -381,6 +432,20 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 
 func (f *protocolForm) View(width int) string {
 	return f.form.View()
+}
+
+// formFocusesTextInput 判断焦点是否在单行或多行文本控件上。
+// 只用于放行可打印字符；Ctrl 组合键、Esc、Tab、F4 等仍由屏幕统一处理。
+func formFocusesTextInput(form *huh.Form) bool {
+	if form == nil || form.GetFocusedField() == nil {
+		return false
+	}
+	switch form.GetFocusedField().(type) {
+	case *huh.Input, *huh.Text:
+		return true
+	default:
+		return false
+	}
 }
 
 func (a *App) openOutbound(index int) {

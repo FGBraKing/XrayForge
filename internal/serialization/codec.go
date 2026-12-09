@@ -1,6 +1,7 @@
 package serialization
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"strconv"
@@ -9,6 +10,26 @@ import (
 	"XrayForge/internal/domain"
 	"XrayForge/internal/jsonx"
 )
+
+// typeError 携带解码时的期望与实际形状，供校验层区分「不是对象」与一般类型不符。
+type typeError struct {
+	Want domain.Shape
+	Got  domain.Shape
+}
+
+func (e *typeError) Error() string { return fmt.Sprintf("期望 %s，实际 %s", e.Want, e.Got) }
+
+// shapeOf 把值树节点映射为声明表的 Shape 口径。
+func shapeOf(v jsonx.Value) domain.Shape {
+	switch v.(type) {
+	case *jsonx.Object:
+		return domain.ShapeObject
+	case *jsonx.Array:
+		return domain.ShapeArray
+	default:
+		return domain.ShapeScalar
+	}
+}
 
 // Decode 将值树转为领域对象。结构不符的已知字段进入 Extra 并标记 Invalid，不返回错误。
 func Decode(v jsonx.Value) (*domain.Config, error) {
@@ -20,6 +41,7 @@ func Decode(v jsonx.Value) (*domain.Config, error) {
 	if err := decodeObject(obj, reflect.ValueOf(cfg).Elem(), domain.ConfigSpec, ""); err != nil {
 		return nil, err
 	}
+	baseOf(reflect.ValueOf(cfg).Elem()).IndentWidth = obj.IndentWidth
 	return cfg, nil
 }
 
@@ -71,6 +93,7 @@ func Encode(cfg *domain.Config) (jsonx.Value, error) {
 	if err := encodeStruct(reflect.ValueOf(cfg).Elem(), domain.ConfigSpec, obj); err != nil {
 		return nil, err
 	}
+	obj.IndentWidth = baseOf(reflect.ValueOf(cfg).Elem()).IndentWidth
 	return obj, nil
 }
 
@@ -98,6 +121,8 @@ func decodeObject(obj *jsonx.Object, target reflect.Value, spec *domain.TypeSpec
 				meta.ValueBefore = append(meta.ValueBefore, k.ValueBefore...)
 				meta.After = append(meta.After, k.After...)
 				meta.OriginalValue = k.Value
+				meta.BlankBefore = k.BlankBefore
+				meta.BlankAfter = k.BlankAfter
 				if arr, ok := k.Value.(*jsonx.Array); ok {
 					meta.ArrayTrailing = append(jsonx.Comments(nil), arr.BeforeClose...)
 				}
@@ -139,6 +164,11 @@ func decodeObject(obj *jsonx.Object, target reflect.Value, spec *domain.TypeSpec
 		if err != nil {
 			raw := rawFromKey(k, idx, false)
 			raw.Invalid = true
+			var shapeErr *typeError
+			if errors.As(err, &shapeErr) {
+				raw.WantShape = shapeErr.Want
+				raw.GotShape = shapeErr.Got
+			}
 			base.Extra = append(base.Extra, raw)
 			base.RawOrder = append(base.RawOrder, domain.RawRef{Kind: domain.RawExtra, Pos: len(base.Extra) - 1})
 			fv.SetZero()
@@ -162,21 +192,21 @@ func decodeField(v jsonx.Value, fv reflect.Value, field domain.FieldSpec) error 
 	case reflect.String:
 		s, ok := v.(*jsonx.String)
 		if !ok {
-			return typeMismatch(v, "string")
+			return &typeError{Want: domain.ShapeScalar, Got: shapeOf(v)}
 		}
 		fv.SetString(s.Decoded)
 		return nil
 	case reflect.Bool:
 		b, ok := v.(*jsonx.Bool)
 		if !ok {
-			return typeMismatch(v, "bool")
+			return &typeError{Want: domain.ShapeScalar, Got: shapeOf(v)}
 		}
 		fv.SetBool(b.V)
 		return nil
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		n, ok := v.(*jsonx.Number)
 		if !ok {
-			return typeMismatch(v, "integer")
+			return &typeError{Want: domain.ShapeScalar, Got: shapeOf(v)}
 		}
 		value, err := strconv.ParseInt(n.Raw, 10, 64)
 		if err != nil {
@@ -187,7 +217,7 @@ func decodeField(v jsonx.Value, fv reflect.Value, field domain.FieldSpec) error 
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		n, ok := v.(*jsonx.Number)
 		if !ok {
-			return typeMismatch(v, "integer")
+			return &typeError{Want: domain.ShapeScalar, Got: shapeOf(v)}
 		}
 		value, err := strconv.ParseUint(n.Raw, 10, 64)
 		if err != nil {
@@ -198,7 +228,7 @@ func decodeField(v jsonx.Value, fv reflect.Value, field domain.FieldSpec) error 
 	case reflect.Slice:
 		arr, ok := v.(*jsonx.Array)
 		if !ok {
-			return typeMismatch(v, "array")
+			return &typeError{Want: domain.ShapeArray, Got: shapeOf(v)}
 		}
 		if fv.Type().Elem().Kind() != reflect.Pointer || fv.Type().Elem().Elem().Kind() != reflect.Struct {
 			return typeMismatch(v, fv.Type().String())
@@ -218,7 +248,7 @@ func decodeField(v jsonx.Value, fv reflect.Value, field domain.FieldSpec) error 
 		}
 		obj, ok := v.(*jsonx.Object)
 		if !ok {
-			return typeMismatch(v, "object")
+			return &typeError{Want: domain.ShapeObject, Got: shapeOf(v)}
 		}
 		return decodeObject(obj, fv.Elem(), spec, "")
 	default:
@@ -250,7 +280,7 @@ func decodeStructSlice(arr *jsonx.Array, fv reflect.Value) error {
 	for i, item := range arr.Items {
 		obj, ok := item.(*jsonx.Object)
 		if !ok {
-			return typeMismatch(item, "object")
+			return &typeError{Want: domain.ShapeObject, Got: shapeOf(item)}
 		}
 		elem := reflect.New(elemType.Elem())
 		protocol := protocolName(obj)
@@ -263,6 +293,12 @@ func decodeStructSlice(arr *jsonx.Array, fv reflect.Value) error {
 		}
 		if i < len(arr.After) {
 			base.ItemAfter = append(jsonx.Comments(nil), arr.After[i]...)
+		}
+		if i < len(arr.BlankBefore) {
+			base.ItemBlankBefore = arr.BlankBefore[i]
+		}
+		if i < len(arr.BlankAfter) {
+			base.ItemBlankAfter = arr.BlankAfter[i]
 		}
 		out = reflect.Append(out, elem)
 	}
@@ -290,7 +326,7 @@ func DecodeOutboundSettings(v jsonx.Value, protocol string) (*domain.OutboundSet
 func decodeSettings(v jsonx.Value, fv reflect.Value, protocol string) error {
 	obj, ok := v.(*jsonx.Object)
 	if !ok {
-		return typeMismatch(v, "object")
+		return &typeError{Want: domain.ShapeObject, Got: shapeOf(v)}
 	}
 	wrapper := reflect.New(fv.Type().Elem())
 	isInbound := fv.Type().Elem().Name() == "InboundSettings"
@@ -410,10 +446,12 @@ func encodeStruct(target reflect.Value, spec *domain.TypeSpec, obj *jsonx.Object
 				}
 				raw := base.Extra[ref.Pos]
 				obj.Keys = append(obj.Keys, jsonx.Key{
-					Name:   raw.Key,
-					Value:  raw.Value,
-					Before: append(jsonx.Comments(nil), raw.Before...),
-					After:  append(jsonx.Comments(nil), raw.After...),
+					Name:        raw.Key,
+					Value:       raw.Value,
+					Before:      append(jsonx.Comments(nil), raw.Before...),
+					After:       append(jsonx.Comments(nil), raw.After...),
+					BlankBefore: raw.BlankBefore,
+					BlankAfter:  raw.BlankAfter,
 				})
 			}
 		}
@@ -426,8 +464,10 @@ func encodeStruct(target reflect.Value, spec *domain.TypeSpec, obj *jsonx.Object
 		for _, raw := range base.Extra {
 			obj.Keys = append(obj.Keys, jsonx.Key{
 				Name: raw.Key, Value: raw.Value,
-				Before: append(jsonx.Comments(nil), raw.Before...),
-				After:  append(jsonx.Comments(nil), raw.After...),
+				Before:      append(jsonx.Comments(nil), raw.Before...),
+				After:       append(jsonx.Comments(nil), raw.After...),
+				BlankBefore: raw.BlankBefore,
+				BlankAfter:  raw.BlankAfter,
 			})
 		}
 	}
@@ -457,6 +497,8 @@ func encodeKnownField(name string, fv reflect.Value, field domain.FieldSpec, met
 		Before:      append(jsonx.Comments(nil), meta.Before...),
 		ValueBefore: append(jsonx.Comments(nil), meta.ValueBefore...),
 		After:       append(jsonx.Comments(nil), meta.After...),
+		BlankBefore: meta.BlankBefore,
+		BlankAfter:  meta.BlankAfter,
 	}
 	if fv.Kind() == reflect.Interface && fv.Type() == reflect.TypeOf((*jsonx.Value)(nil)).Elem() {
 		if fv.IsNil() {
@@ -532,6 +574,8 @@ func encodeKnownField(name string, fv reflect.Value, field domain.FieldSpec, met
 			itemBase := baseOf(item.Elem())
 			arr.Before = append(arr.Before, itemBase.ItemBefore)
 			arr.After = append(arr.After, itemBase.ItemAfter)
+			arr.BlankBefore = append(arr.BlankBefore, itemBase.ItemBlankBefore)
+			arr.BlankAfter = append(arr.BlankAfter, itemBase.ItemBlankAfter)
 			arr.Trailing = append(arr.Trailing, obj.Trailing...)
 			obj.Trailing = nil
 			arr.Items = append(arr.Items, obj)
@@ -612,6 +656,7 @@ func rawFromKey(k jsonx.Key, pos int, duplicate bool) domain.RawField {
 	return domain.RawField{
 		Key: k.Name, Value: k.Value, Before: k.Before, After: k.After,
 		Pos: pos + 1, Duplicate: duplicate,
+		BlankBefore: k.BlankBefore, BlankAfter: k.BlankAfter,
 	}
 }
 

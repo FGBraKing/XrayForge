@@ -20,11 +20,13 @@ func (e *SyntaxError) Error() string {
 }
 
 type parser struct {
-	src     string
-	pos     int
-	line    int
-	col     int
-	pending Comments
+	src         string
+	pos         int
+	line        int
+	col         int
+	pending     Comments
+	blankBefore int
+	blankAfter  int
 }
 
 // Parse 解析 JSONC。支持 //、/* */、# 注释，不支持尾逗号与单引号。
@@ -39,6 +41,9 @@ func Parse(src []byte) (Value, error) {
 		return nil, p.errorAt("根值之后存在多余内容")
 	}
 	attachRootTrailing(v, p.takePending())
+	if obj, ok := v.(*Object); ok {
+		obj.IndentWidth = detectIndentWidth(p.src)
+	}
 	return v, nil
 }
 
@@ -78,7 +83,8 @@ func (p *parser) parseObject() (Value, error) {
 		if p.peek() != '"' {
 			return nil, p.errorAt("对象键必须是双引号字符串（且不支持尾逗号）")
 		}
-		key := Key{Before: p.takePending()}
+		blankBefore, blankAfter := p.takeBlanks()
+		key := Key{Before: p.takePending(), BlankBefore: blankBefore, BlankAfter: blankAfter}
 		keyVal, err := p.parseString()
 		if err != nil {
 			return nil, err
@@ -141,7 +147,10 @@ func (p *parser) parseArray() (Value, error) {
 	}
 	for {
 		p.skipLayout()
+		blankBefore, blankAfter := p.takeBlanks()
 		arr.Before = append(arr.Before, p.takePending())
+		arr.BlankBefore = append(arr.BlankBefore, blankBefore)
+		arr.BlankAfter = append(arr.BlankAfter, blankAfter)
 		val, err := p.parseValue()
 		if err != nil {
 			return nil, err
@@ -320,10 +329,26 @@ func (p *parser) skipHorizontal() {
 	}
 }
 
+// skipLayout 逐行消费布局：首个换行只是跳过前一段内容的行终止，
+// 之后在行首只遇到水平空白又换行才算一个空行。注释打断序列，
+// 空行按注释前/后分别累计（见 ADR-0009 的归属规则）。
 func (p *parser) skipLayout() {
+	p.blankBefore, p.blankAfter = 0, 0
+	atLineStart := false
 	for {
-		for p.peek() == ' ' || p.peek() == '\t' || p.peek() == '\r' || p.peek() == '\n' {
+		p.skipHorizontal()
+		if p.peek() == '\n' {
 			p.advance()
+			if atLineStart {
+				if len(p.pending) == 0 {
+					p.blankBefore++
+				} else {
+					p.blankAfter++
+				}
+			} else {
+				atLineStart = true
+			}
+			continue
 		}
 		if !p.startsComment() {
 			return
@@ -333,7 +358,30 @@ func (p *parser) skipLayout() {
 			return
 		}
 		p.pending = append(p.pending, comments...)
+		atLineStart = false
 	}
+}
+
+func (p *parser) takeBlanks() (int, int) {
+	before, after := p.blankBefore, p.blankAfter
+	p.blankBefore, p.blankAfter = 0, 0
+	return before, after
+}
+
+// detectIndentWidth 从源文件首个有缩进的内容行推断宽度；0 表示未检测。
+func detectIndentWidth(src string) int {
+	for _, line := range strings.Split(src, "\n") {
+		trimmed := strings.TrimLeft(line, " \t")
+		if trimmed == "" || trimmed == "{" || trimmed == "[" ||
+			strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "#") ||
+			strings.HasPrefix(trimmed, "/*") {
+			continue
+		}
+		if width := len(line) - len(trimmed); width > 0 {
+			return width
+		}
+	}
+	return 0
 }
 
 func (p *parser) startsComment() bool {

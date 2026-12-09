@@ -8,9 +8,41 @@
 
 ## [未发布]
 
+## [0.2.0] - 2026-12-10
+
+> 2026-12-10 发布前基线：已在 `dev` 完成候选验收；发布后的合并、tag 与推送结果见 [roadmap.md](./docs/roadmap.md) §2 的日期化记录。
+
+### 新增
+
+- 新增 `xrayforge validate <file>` 非交互校验：支持 `--native`、`--json`、`--fail-on-warning` 与 Xray 路径参数；退出码区分配置错误、用法/读取错误和原生校验未完成，不写入配置库、不修改源文件。
+- routing 规则支持 `t` 快速选择 outbound / balancer 目标、`c` 整规则复制；DNS 列表展示 tag、domains 数量与关联规则数，`R` 可查看/跳转关联规则，并可预填 `inboundTag` 新建分流规则。
+- 出站列表支持 `c` 复制完整节点并自动避开 tag 冲突；删除入站/出站前展示相关 routing 规则与 balancer 引用，删除后仍由既有引用校验报告悬空目标。
+- VLESS 表单明确区分出站单用户与入站多客户端；`clients` 非 null（含空数组）覆盖 `users` 时显示提示。
+- 入口新增 panic 恢复：崩溃堆栈脱敏后写入诊断日志，终端只提示日志位置，避免直接退出且无排查证据。
+- 新增诊断日志与轮转：日志写入 `~/.xrayforge/logs/xrayforge.log`，按「当前文件 + 2 个归档」保留共 3 个文件，单文件上限 1 MB，总占用上限约 3 MB；级别由 `XRAYFORGE_LOG_LEVEL` 控制，默认 `info`。规则见 [architecture.md](./docs/architecture.md) §7.4。
+- 新增 `version.unsupported_field` warning：检测到可解析的 Xray 版本且配置显式写出超出字段 `since`/`until` 边界的字段时给出字段级提示（当前仅三处可确证边界：VLESS/VMess 出站 `multiplex`、freedom `firewall` 自 26.11.9 起支持）。版本未知、字段缺省或显式 `null` 不触发；warning 不阻止导出，既有降级规则不变。见 [version-compatibility.md](./docs/version-compatibility.md) §4。
+- 标签引用改为本地引用图：入站/出站/API/DNS/DNS 客户端/reverse 的标签声明统一索引并带精确路径，路由引用检查不再依赖临时收集逻辑；新增 `reference.dangling_dns_tag` info 提示（DNS 客户端标签未被路由引用时不影响解析，仅走默认出站）。源码核实发现「内置 `api`」与 legacy `reverse.bridges/portals` 在本版本无依据；2026-12-09 严格对齐后已移除两者，见下方行为变化。
+- 校验错误码补反例：9 个原本只有「会触发」断言的错误码（`field.enum_fallback`、`semantic.duplicate_tag` / `target_conflict`、`reference.unknown_*`、`version.binary_mismatch`、`structure.duplicate_key(_ci)` 等）现有「不应触发」的对照断言，合法配置不再对 `reference.unknown_outbound_tag` 开例外；新增目录守护测试确保每个已实现错误码都有正反例。对校验行为本身无变化。
+- 字段声明表的源码出处改为构建期守护：`Source` 必须指向含 `json` tag 的键定义行（缺行号、行号漂移、指向非键定义都会让测试失败），约束逻辑另填 `ConstraintSource`，协议分派槽位显式标 `FieldKindDispatch`。本次修正 9 条粗引用、7 处行号偏移与 14 处语义混用；对配置行为无影响，但每条字段出处现在可直接复核。
+- 出站协议表单新增 `Ctrl+K`「旧 → 扁平迁移」：对 VMess/VLESS/Shadowsocks/Trojan/Socks 的单服务器 `settings.vnext` / `settings.servers` 先预览迁移后的扁平 JSON，确认后应用，可用 `u` 还原到迁移前条目；数组非单元素、目标键已存在时安全中止，已遍历的未知子键原样保留并告警，VLESS 缺 `encryption` 时按源码要求补 `"none"`。旧形态在源码快照的出站结构中无对应 JSON 键，本机 26.11.9 二进制仍兼容数字端口旧形态，详见 [ADR-0008](./docs/adr/0008-legacy-outbound-migration.md) 与 [reference.md](./docs/reference.md) §2。真实终端走查见 [test.md](./docs/test.md) §7.9。SOCKS 嵌套认证展开、`multiplex` 纳入与迁移提示修复见下方补丁修复。
+- 结构错误诊断细分：期望对象的字段收到标量或数组时新增 `structure.not_object`（此前统一报 `structure.type_mismatch`）；解码期把期望/实际形状记入 `RawField`，校验层据此分流。期望数组等其它形状不符仍报 `structure.type_mismatch`，错误文案与原值保留行为不变。见 [design/validation.md](./docs/design/validation.md) §3。
+- 导出格式改为无损保留空白行与源文件缩进宽度：4 空格缩进、分组空行与注释前后空行现在原样写回，无源文件时默认 2 空格；只改内容时导出的 `diff` 不再出现格式噪声。空白行纳入值树相等判定，缩进宽度仅作输出格式属性。见 [ADR-0009](./docs/adr/0009-lossless-blank-lines-and-indent.md) 与 [test.md](./docs/test.md) §7.11。
+- 文档体系新增用户文档：[部署与运行](./docs/deployment.md) 与 [使用指南](./docs/usage.md)，覆盖构建安装、Xray 配置、数据目录、升级卸载，以及配置库、编辑、校验、预览导出与快捷键；文档导航与单一登记表同步登记。
+
+### 变更
+
+- 默认数据目录统一为 `~/.xrayforge`（原 macOS 为 `~/Library/Application Support/XrayForge`，Linux 为 `$XDG_DATA_HOME/xrayforge` 或 `~/.local/share/xrayforge`）。旧位置的数据不会自动迁移，需要手动移动到 `~/.xrayforge`。
+- VLESS `reverse` / `fallbacks` / `testseed` 的子结构事实已核实并纳入声明表（[ADR-0010](./docs/adr/0010-full-field-spec-verification.md)，DEBT-04 B1），配置值与无损行为不变。总览因此不再显示这些字段的「未核实」计数；表单中已核实但无专用控件的数组字段，提示改为说明缺少编辑控件而非「子结构未核实」。
+
 ### 补丁修复
 
-- 条目表单凭据显隐（`Ctrl+B`）改为原地切换掩码，不再重置焦点；明文切换后仍停留在原字段。字段切换（Tab / Shift+Tab）补回归测试守护。此修复位于 `dev`，未随 0.1.1 发布（R3-03）。
+- 修复协议表单输入含 `e` 等字符时被屏幕快捷键截获的问题：文本框聚焦时可打印字符统一交给表单，完整 settings JSON 改用 `F4` 打开；routing / DNS 等段列表的 `e` 保持不变。
+- 修复旧形态迁移的认证丢失与提示（OQ-32～34）：SOCKS 标准 `settings.servers[0].users[0]` 的 `user/pass/level` 现按官方样本展开为扁平字段；多用户、空数组、非对象、服务器与用户同名冲突或顶层已有同名键时安全中止，错误只列路径与键名、不输出值；未识别的 `users` 不再静默跳过，而是保留并告警。VMess/VLESS 的 `multiplex` 纳入展开集合，旧节点携带时值与注释保留。迁移应用后的提示恢复为「已迁移为扁平 settings；返回列表后按 u 可还原」，不再被通用 JSON 保存提示覆盖。五种协议的迁移输出均直接由真实 Xray 26.11.9 校验接受，回归与终端记录见 [test.md](./docs/test.md) §7.9。
+
+- 校验行为变化（OQ-29，严格对齐源码）：不再把未声明的 `"api"` 当作内置标签，也不再解析 `reverse.bridges/portals` 的标签。引用这两类标签的配置会新增 `reference.unknown_inbound_tag` / `reference.unknown_outbound_tag`；官方样本守护因此更新为 88/96 零 error + 8 个显式例外（`VLESS-gRPC-REALITY__config_client.jsonc` 的 `"api"`、6 个 ReverseProxy 模板引用已移除 `reverse` 段的标签、既有 `proxy` 模板缺陷）。错误码语义不变，详见 [reference.md](./docs/reference.md) §3.6 与 [design/validation.md](./docs/design/validation.md) §4.4。
+- 修复配置库列表刷新（OQ-30）：注入配置服务后立即重载列表，启动首屏不再停留在「配置库未连接」；删除或从回收站恢复后统一刷新栈内所有列表屏幕，恢复的条目会出现在配置库中。
+- 修复帮助面板在窄终端被截断（OQ-31）：120×40 下正文按可用高度裁剪，支持 `j`/`k`/`PgUp`/`PgDn` 滚动，缩放后自动夹紧偏移；靠后的 `t`/`T`/`w` 等按键现在可以滚到。复验见 [test.md](./docs/test.md) §7.7。
+- 条目表单凭据显隐（`Ctrl+B`）改为原地切换掩码，不再重置焦点；明文切换后仍停留在原字段。字段切换（Tab / Shift+Tab）补回归测试守护。此修复（`e562e5a`）已合入 `main`（`cce1128`）并推送，但发布点 tag `v0.1.1`（`61d2f67`）早于它，未包含在 0.1.1 中，将随下一版本发布（2026-12-07 复核）。详见 [docs/reviews/2026-12-07-0.1.1-closure-review.md](./docs/reviews/2026-12-07-0.1.1-closure-review.md)。
 
 ## [0.1.1] - 2026-12-07
 
@@ -24,7 +56,7 @@
 - 提交前门禁补上 `gofmt -l internal cmd` 与 `golangci-lint fmt --diff`；清理未使用字段与格式漂移（D-06）。
 - 版本号同步为 `0.1.1`，新增 `TestVersionMatchesChangelog` 防止 `--version` 与 CHANGELOG 漂移（R2-01）。
 - 正式文档清除临时批次编号，统一改用里程碑或功能名表述（R2-03）。
-- 发布动作：已打 tag `v0.1.1`（指向 `61d2f67`）并推送；已合回 `main`（`--no-ff`，合并提交 `cce1128`）并推送。`git ls-remote --heads --tags origin` 复核：`origin/main` = `cce1128`，远端 tag 含 `v0.1.1` = `61d2f67`。评审记录见 `docs/reviews/2026-12-07-0.1.1-closure-review.md`。
+- 发布动作（2026-12-07 复核快照）：已打 tag `v0.1.1`（指向 `61d2f67`）并推送；已合回 `main`（`--no-ff`，合并提交 `cce1128`）并推送。当时记录的复核结果为 `origin/main` = `cce1128`、远端 tag 含 `v0.1.1` = `61d2f67`，与 `--version` 输出 `xrayforge 0.1.1` 一致；发布后主线继续前进，2026-12-07 再次复核 `origin/main` = `b8a6a7f`，`61d2f67` 与 `cce1128` 均为其祖先。tag 固定在发布点，不随主线移动；详见 [docs/reviews/2026-12-07-post-0.1.1-review.md](./docs/reviews/2026-12-07-post-0.1.1-review.md)。
 - 验证：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff`、`golangci-lint run` 0 issues、`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./...` 全绿；界面新建用户后导出的配置经真实 Xray 26.11.9 `run -test` 通过。评审记录见 `docs/reviews/2026-12-07-0.1.0-review.md`。
 
 ## [0.1.0] - 2026-12-07

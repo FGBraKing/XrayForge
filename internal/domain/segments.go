@@ -90,7 +90,7 @@ func registerSegments() {
 		{Name: "services", GoName: "Services", Shape: ShapeRaw, Source: "infra/conf/api.go:19,28-42", Verified: true},
 	})
 	PolicySpec = MustRegister[PolicyConfig]("PolicyConfig", []FieldSpec{
-		{Name: "levels", GoName: "Levels", Shape: ShapeRaw, Source: "infra/conf/policy.go:74；键为数字字符串，值结构见 Policy:7-16", Verified: true},
+		{Name: "levels", GoName: "Levels", Shape: ShapeRaw, Source: "infra/conf/policy.go:74", ConstraintSource: "infra/conf/policy.go:7-16,73-88；levels 为数字字符串键的 Policy 对象，值 8 键 handshake/connIdle/uplinkOnly/downlinkOnly/statsUserUplink/statsUserDownlink/statsUserOnline/bufferSize，null 值跳过", Verified: true},
 		{Name: "system", GoName: "System", Shape: ShapeObject, Source: "infra/conf/policy.go:75", Verified: true},
 	})
 	SystemSpec = MustRegister[SystemPolicy]("SystemPolicy", []FieldSpec{
@@ -102,7 +102,7 @@ func registerSegments() {
 	DNSSpec = MustRegister[DNSConfig]("DNSConfig", []FieldSpec{
 		{Name: "servers", GoName: "Servers", Shape: ShapeRaw, Source: "infra/conf/dns.go:165；server 字段见 :19-36", Verified: true},
 		{Name: "script", GoName: "Script", Shape: ShapeScalar, Source: "infra/conf/dns.go:166", Verified: true},
-		{Name: "hosts", GoName: "Hosts", Shape: ShapeRaw, Source: "infra/conf/dns.go:167", Verified: true},
+		{Name: "hosts", GoName: "Hosts", Shape: ShapeRaw, Source: "infra/conf/dns.go:167", ConstraintSource: "infra/conf/dns.go:180-214,248-270；hosts 为对象，键按 ParseDomainRule(Domain_Full) 解析，值为单个地址或地址数组（Address 可为域名/IP/env:），非对象报 invalid DNS hosts", Verified: true},
 		{Name: "clientIp", GoName: "ClientIP", Shape: ShapeRaw, Source: "infra/conf/dns.go:168", Verified: true},
 		{Name: "tag", GoName: "Tag", Shape: ShapeScalar, Source: "infra/conf/dns.go:169", Verified: true},
 		{Name: "queryStrategy", GoName: "QueryStrategy", Shape: ShapeScalar, Enum: DNSQueryStrategies(), EnumFold: true, EnumFallback: true, Source: "infra/conf/dns.go:170,398-410；未知值回退 UseIP", Verified: true},
@@ -115,9 +115,9 @@ func registerSegments() {
 		{Name: "useSystemHosts", GoName: "UseSystemHosts", Shape: ShapeScalar, Source: "infra/conf/dns.go:177", Verified: true},
 	})
 	RoutingSpec = MustRegister[RoutingConfig]("RoutingConfig", []FieldSpec{
-		{Name: "rules", GoName: "Rules", Shape: ShapeRaw, Source: "infra/conf/router.go:72；rule 键见 :140-160", Verified: true},
+		{Name: "rules", GoName: "Rules", Shape: ShapeRaw, Source: "infra/conf/router.go:72", ConstraintSource: "infra/conf/router.go:127-160,167-221；元素 RawFieldRule 22 键，outboundTag 优先于 balancerTag（都空报错），domains 覆盖 domain，sourceIP 为空时回退 source；domain/ip/sourceIP 走 geodata 规则，port/network 走通用列表", Verified: true},
 		{Name: "domainStrategy", GoName: "DomainStrategy", Shape: ShapeScalar, Enum: []string{"", "AsIs", "IPIfNonMatch", "IPOnDemand"}, EnumFold: true, EnumFallback: true, Source: "infra/conf/router.go:73,78-92；未知值回退 AsIs", Verified: true},
-		{Name: "balancers", GoName: "Balancers", Shape: ShapeRaw, Source: "infra/conf/router.go:74；字段见 :21-25", Verified: true},
+		{Name: "balancers", GoName: "Balancers", Shape: ShapeRaw, Source: "infra/conf/router.go:74", ConstraintSource: "infra/conf/router.go:16-25；元素 4 键 tag/selector/strategy/fallbackTag，strategy 为 type+settings；infra/conf/router_strategy.go:37,41,50,52 的 baselines/maxRTT/interval/timeout 使用 Duration（Go duration 字符串），此处按 Raw 原样保留", Verified: true},
 		{Name: "script", GoName: "Script", Shape: ShapeScalar, Source: "infra/conf/router.go:75,97-99", Verified: true},
 	})
 }
