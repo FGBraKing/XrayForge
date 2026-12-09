@@ -30,6 +30,7 @@ func (e *Engine) Validate(ctx context.Context, cfg *domain.Config, opts Options)
 			Message: "本工具的字段规则按 " + AlignedVersion + " 整理，当前二进制为 " + opts.DetectedVersion,
 		})
 	}
+	issues = append(issues, unsupportedFieldRules(cfg, opts.DetectedVersion)...)
 	if opts.Native != nil && !opts.SkipNative && len(opts.NativeText) > 0 && !hasStructuralError(issues) {
 		result := opts.Native.Check(ctx, opts.NativeText)
 		issues = append(issues, nativeIssue(cfg, result)...)

@@ -147,11 +147,48 @@ func checkConstraintSource(src string, read sourceReader) error {
 	return nil
 }
 
-func TestSourceProvenance(t *testing.T) {
-	root := filepath.Join("..", "..", "reference", "Xray-core")
-	if _, err := os.Stat(root); err != nil {
-		t.Skipf("reference/Xray-core 不存在: %v", err)
+// referenceSnapshotRoot 从 reference/ 子目录的 core/core.go 读取 Version_x/y/z，
+// 按版本而非目录名定位源码快照；同版本多个快照按目录序取第一个并记录日志。
+func referenceSnapshotRoot(t *testing.T, want string) string {
+	t.Helper()
+	base := filepath.Join("..", "..", "reference")
+	entries, err := os.ReadDir(base)
+	if err != nil {
+		t.Skipf("reference 目录不存在: %v", err)
 	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		root := filepath.Join(base, entry.Name())
+		data, err := os.ReadFile(filepath.Join(root, "core", "core.go"))
+		if err != nil {
+			continue
+		}
+		var parts [3]string
+		for i, name := range []string{"Version_x", "Version_y", "Version_z"} {
+			re := regexp.MustCompile(`(?m)^\s*` + name + `\s+byte\s*=\s*(\d+)\s*$`)
+			match := re.FindSubmatch(data)
+			if len(match) < 2 {
+				break
+			}
+			parts[i] = string(match[1])
+		}
+		if parts[0] == "" || parts[1] == "" || parts[2] == "" {
+			continue
+		}
+		if strings.Join(parts[:], ".") == want {
+			t.Logf("版本 %s 使用源码快照 %s", want, root)
+			return root
+		}
+	}
+	t.Skipf("reference/ 下未找到版本 %s 的源码快照", want)
+	return ""
+}
+
+func TestSourceProvenance(t *testing.T) {
+	// 声明表 Source 以 26.11.9（对齐版本）的源码为准。
+	root := referenceSnapshotRoot(t, "26.11.9")
 	read := referenceSourceReader(root)
 
 	specs := make([]*TypeSpec, 0, len(registry.m))

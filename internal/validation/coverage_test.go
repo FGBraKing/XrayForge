@@ -42,6 +42,7 @@ var codeExamples = map[string]examplePair{
 	"reference.empty_selector":        {"TestRoutingTargetBalancerAndSelectorRules", "TestBalancerSelectorUsesPrefixMatch"},
 	"reference.dangling_dns_tag":      {"TestDanglingDNSTagBothExamples", "TestDanglingDNSTagBothExamples"},
 	"version.binary_mismatch":         {"TestDowngradeOnlyFieldAndSemantic", "TestBinaryMismatchHasBothExamples"},
+	"version.unsupported_field":       {"TestVersionBoundIssueHasBothExamples", "TestVersionUnsupportedFieldHasBothExamples"},
 }
 
 // xray.* 由 xray.Runner 产生，validation 只做 NativeResult → Issue 映射：
@@ -180,7 +181,7 @@ func TestErrorCodeExamplesCovered(t *testing.T) {
 			}
 		}
 	}
-	if len(codes) < 26 {
+	if len(codes) < 27 {
 		t.Errorf("实现错误码只有 %d 个，守护覆盖面可能退化: %v", len(codes), codes)
 	}
 }

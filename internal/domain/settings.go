@@ -276,7 +276,7 @@ func registerCoreSettings() {
 		{Name: "flow", GoName: "Flow", Shape: ShapeScalar, Enum: []string{"", "xtls-rprx-vision", "xtls-rprx-vision-udp443"}, Source: "infra/conf/vless.go:224,290-295", Verified: true},
 		{Name: "seed", GoName: "Seed", Shape: ShapeScalar, Secret: true, Source: "infra/conf/vless.go:225；Build 中未使用", Verified: true},
 		{Name: "encryption", GoName: "Encryption", Shape: ShapeScalar, Required: true, Source: "infra/conf/vless.go:226,321-363；空值会报错，通常填 none", Verified: true},
-		{Name: "multiplex", GoName: "Multiplex", Shape: ShapeRaw, Source: "infra/conf/vless.go:227", ConstraintSource: "infra/conf/vless.go:240-244,246-257；proxy/vless/multiplex/client.go:21-33；concurrency/xudpConcurrency 为 int16 且非负，xudpProxyUDP443 取 reject/allow/skip（空默认 reject），双 0 时不启用", Verified: true},
+		{Name: "multiplex", GoName: "Multiplex", Shape: ShapeRaw, Source: "infra/conf/vless.go:227", ConstraintSource: "infra/conf/vless.go:240-244,246-257；proxy/vless/multiplex/client.go:21-33；concurrency/xudpConcurrency 为 int16 且非负，xudpProxyUDP443 取 reject/allow/skip（空默认 reject），双 0 时不启用", Since: "26.11.9", Verified: true},
 		{Name: "reverse", GoName: "Reverse", Shape: ShapeRaw, Source: "infra/conf/vless.go:228", ConstraintSource: "infra/conf/vless.go:218-221,223-237；tag 必填，sniffing 为可选 SniffingConfig", Verified: true},
 		{Name: "testpre", GoName: "Testpre", Shape: ShapeScalar, Source: "infra/conf/vless.go:229", Verified: true},
 		{Name: "testseed", GoName: "Testseed", Shape: ShapeRaw, Source: "infra/conf/vless.go:230", ConstraintSource: "infra/conf/vless.go:271；元素为 uint32 数组", Verified: true},
@@ -301,7 +301,7 @@ func registerCoreSettings() {
 		{Name: "id", GoName: "ID", Shape: ShapeScalar, Required: true, Pattern: "xray-uuid", Secret: true, Source: "infra/conf/vmess.go:110,129-132；common/uuid/uuid.go:67-104", Verified: true},
 		{Name: "security", GoName: "Security", Shape: ShapeScalar, Enum: []string{"auto", "aes-128-gcm", "chacha20-poly1305"}, EnumFold: true, EnumFallback: true, Source: "infra/conf/vmess.go:111,25-36；未知值回退 auto", Verified: true},
 		{Name: "experiments", GoName: "Experiments", Shape: ShapeScalar, Source: "infra/conf/vmess.go:112", Verified: true},
-		{Name: "multiplex", GoName: "Multiplex", Shape: ShapeRaw, Source: "infra/conf/vmess.go:113", Verified: true},
+		{Name: "multiplex", GoName: "Multiplex", Shape: ShapeRaw, Source: "infra/conf/vmess.go:113", Since: "26.11.9", Verified: true},
 	})
 	ShadowsocksUserSpec = MustRegister[ShadowsocksUser]("ShadowsocksUser", []FieldSpec{
 		{Name: "method", GoName: "Cipher", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:32；枚举由 cipherFromString 与 2022 方法表决定", Verified: true},
@@ -338,7 +338,7 @@ func registerCoreSettings() {
 		{Name: "noises", GoName: "Noises", Shape: ShapeRaw, Source: "infra/conf/freedom.go:27", ConstraintSource: "infra/conf/freedom.go:41-46,178-187,233-286；元素为 Noise，type 取 rand/str/hex/base64，applyTo 取 ip/ipv4/ipv6（大小写不敏感）", Verified: true},
 		{Name: "proxyProtocol", GoName: "ProxyProtocol", Shape: ShapeScalar, Source: "infra/conf/freedom.go:28", Verified: true},
 		{Name: "ipsBlocked", GoName: "IPsBlocked", Shape: ShapeRaw, Source: "infra/conf/freedom.go:29", ConstraintSource: "infra/conf/freedom.go:29,84-87；StringList 形态，已移除并迁移到 firewall，Build 仅告警", Verified: true},
-		{Name: "firewall", GoName: "Firewall", Shape: ShapeRaw, Source: "infra/conf/freedom.go:30", ConstraintSource: "infra/conf/freedom.go:48-57,215-228,289-359；元素键 action/network/port/ip/delay/logLevel/reply/blockDelay，action 取 allow/block", Verified: true},
+		{Name: "firewall", GoName: "Firewall", Shape: ShapeRaw, Source: "infra/conf/freedom.go:30", ConstraintSource: "infra/conf/freedom.go:48-57,215-228,289-359；元素键 action/network/port/ip/delay/logLevel/reply/blockDelay，action 取 allow/block", Since: "26.11.9", Verified: true},
 		{Name: "finalRules", GoName: "FinalRules", Shape: ShapeRaw, Source: "infra/conf/freedom.go:31", ConstraintSource: "infra/conf/freedom.go:31,216-221；firewall 的废弃别名，firewall 为空时接管，元素结构同 firewall", Verified: true},
 	})
 	BlackholeSpec = MustRegister[BlackholeSettings]("BlackholeSettings", []FieldSpec{
