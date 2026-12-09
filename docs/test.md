@@ -97,11 +97,12 @@ go test -race ./...
 1. 改 `internal/app/version.txt`（`Version` 由 `go:embed` 读入，是程序的单一来源；CHANGELOG 顶部版本只作人读记录）；`TestVersionMatchesChangelog` 在仓库内守护两者一致。
 2. 同步 CHANGELOG 与 [roadmap.md](./roadmap.md) §2 的版本与发布状态：把**随本次发布**的用户可见变化写入版本节；**未随发布点 tag 发布**的内容保留在「未发布」小节，并注明「已合入 main、未包含在 tag 中」，待下一版本发布；写明已合回 / 已打 tag / 推送状态（未获授权前写「待授权，未推送」，不得写「已发布」），并把发布状态写成带复核日期的快照，不写成无日期的现在时断言。
 3. 门禁全绿：`go build ./...`、`go vet ./...`、`gofmt -l internal cmd` 无输出、`golangci-lint fmt --diff` 无差异、`golangci-lint run`、真实 Xray 下 `go test -race ./...`。
-4. `git merge --no-ff dev` 合回 `main`（主线上留合并提交）。
-5. 打 tag 并核对 tag 指向**发布提交**（发布时与 `main` HEAD 相同，`git tag --points-at main` 含该版本）。
-6. 推送 `main` 与 tag：**需业主明确授权**，未授权则停在此步，文档保持「待授权」。
-7. 推送后复核：`xrayforge --version` 输出对应版本；tag 仍指向发布提交；`git ls-remote --heads --tags origin` 中 `origin/main` **包含**该发布提交（`git merge-base --is-ancestor <发布提交> origin/main` 成立）、远端 tag 指向该提交。不要求三者指向同一提交——发布后 main 继续前进属正常。
-8. 完成后删除本轮 `docs/plans/` 下的临时计划文件。
+4. 发布前视觉验收：用 `tmux` 120×40 伪终端启动构建产物，按 [§7](#7-手工验证清单) 的走查记录模板逐项记录结果。关键屏的文本结构由 `TestConfigListScreenSnapshot` / `TestOverviewScreenSnapshot` / `TestHelpPanelSnapshot` 在门禁中守护；人工验收仍覆盖自动化不覆盖的真实字体渲染与彩色对比度，不得用快照结果冒充人工走查。
+5. `git merge --no-ff dev` 合回 `main`（主线上留合并提交）。
+6. 打 tag 并核对 tag 指向**发布提交**（发布时与 `main` HEAD 相同，`git tag --points-at main` 含该版本）。
+7. 推送 `main` 与 tag：**需业主明确授权**，未授权则停在此步，文档保持「待授权」。
+8. 推送后复核：`xrayforge --version` 输出对应版本；tag 仍指向发布提交；`git ls-remote --heads --tags origin` 中 `origin/main` **包含**该发布提交（`git merge-base --is-ancestor <发布提交> origin/main` 成立）、远端 tag 指向该提交。不要求三者指向同一提交——发布后 main 继续前进属正常。
+9. 完成后删除本轮 `docs/plans/` 下的临时计划文件。
 
 > 检查单自身也要被检验：下一次发版按本检查单从第 1 步完整实跑一遍，并把每步实际输出贴进发布记录。第一次自检暴露的口径问题（把快照写成断言、清空「未发布」小节）见 [reviews/2026-12-07-post-0.1.1-review.md](./reviews/2026-12-07-post-0.1.1-review.md) §4。
 
@@ -262,9 +263,34 @@ go test -race ./...
 XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./internal/tui -run 'Migrat|CtrlK|Native' -count=1
 ```
 
+### 7.10 走查记录模板
+
+后续每次里程碑或发布前视觉验收按本模板在 §7 追加记录（沿用 §7.3 / §7.6 的表格口径）：
+
+环境：`go build -o /tmp/xrayforge-walk/bin/xrayforge ./cmd/xrayforge`；`tmux` 120×40 伪终端；隔离 `HOME`；`XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray`。
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 配置库首屏 | 通过 / 不通过 / 自动化覆盖 | 空态提示、条目与底部提示的实测文字 |
+| 总览与面包屑 | 通过 / 不通过 / 自动化覆盖 | 分区、计数与面包屑的实测文字 |
+| 帮助面板滚动 | 通过 / 不通过 / 自动化覆盖 | 120×40 下裁剪与滚动到底后可见的按键 |
+| 真实字体渲染与彩色对比度 | 通过 / 不通过 | 逐帧描述或截图；自动化不覆盖，不得用快照结果代替 |
+
+结构快照只守护文本结构；真实终端验收仍须人工记录字体渲染与彩色对比度。
+
 ## 8. 文档一致性检查
 
-文档层面的漂移用以下命令抽查（建议接进 CI）：
+文档层面的漂移已由 `internal/arch/doc_test.go` 工具化，随 `go test ./internal/arch/...` 执行（DEBT-06 第一步）：
+
+| 测试 | 守护内容 |
+|---|---|
+| `TestNoFormalDocLinksIntoPlans` | 正式文档（排除 `docs/plans/`）不得链接到临时计划 |
+| `TestRelativeDocLinksResolve` | 相对链接剥离锚点后目标必须存在；越出仓库根同样判违规 |
+| `TestDocLinkGuardCatchesViolations` | 守护自检：内联样例验证两类违规会被判失败 |
+
+检查器跳过围栏代码块与行内代码，链接目标剥离标题、锚点与 URL 转义；相对链接按所在文件目录解析。`http(s)://`、`mailto:` 等外部链接与纯锚点不检查。
+
+手工复核附录（工具化前的原命令，保留作交叉验证）：
 
 ```bash
 # 1. 正式文档不得链接到 docs/plans/ 下的临时计划（只检查 Markdown 链接）

@@ -37,8 +37,7 @@
 | DEBT-02 | 字段级 `since` / `until` 版本规则未实现，`version.unsupported_field` 首版不触发 | 功能缺失 | 不提示某字段与对齐版本不匹配 | 引入多版本对齐，或出现字段级兼容需求 | 持有 | [version-compatibility.md](./version-compatibility.md) §4、[oq.md](./oq.md) OQ-21 |
 | DEBT-03 | `structure.not_object` 错误码未实现，由 `structure.type_mismatch` 覆盖 | 诊断精度 | 无法区分「不是对象」与「类型不符」，定位略粗 | 需要更精确的结构错误定位，或错误码目录调整 | 持有 | [design/validation.md](./design/validation.md) §3 |
 | DEBT-04 | 字段规范只完成机器化比对与抽样，剩余子结构未逐条人工核实 | 规范缺口 | 未核实子结构的表单与校验可能不完整 | 表单或校验需要该子结构时按需展开（OQ-12 口径） | 持有 | [design/config-spec.md](./design/config-spec.md) §3、[oq.md](./oq.md) OQ-12 |
-| DEBT-05 | 界面测试无 golden / 渲染快照；伪终端走查不覆盖真实字体渲染与彩色对比度 | 测试缺口 | 视觉回归只能人工走查，样式退化不会在门禁暴露 | 引入截图 / golden 测试，或把发布前视觉验收制度化 | 持有 | [test.md](./test.md) §7.6、[oq.md](./oq.md) OQ-17 |
-| DEBT-06 | 文档一致性检查只有命令，未接入 CI | 工程缺口 | 相对链接失效、引用 `docs/plans/` 等漂移可能漏检 | 建立 CI 流水线时纳入 | 持有 | [test.md](./test.md) §8 |
+| DEBT-06 | 文档一致性检查只有命令，未接入 CI | 工程缺口 | 相对链接失效、引用 `docs/plans/` 等漂移可能漏检 | 建立 CI 流水线时纳入 | 偿还中 | [test.md](./test.md) §8 |
 
 ## 4. 已偿还
 
@@ -46,6 +45,7 @@
 |---|---|---|---|
 | DEBT-08 | 旧形态迁移缺真实旧样本到 Xray 的链路测试及三项 TUI 精确断言 | 2026-12-09 | `TestMigrateSOCKSStandardNestedUsers` / `TestMigrateSOCKSUnsafeUsersShapes` / `TestMigrateUnknownUsersNotSilentlyDropped` 覆盖官方 SOCKS 嵌套认证；`TestMigratedOutputPassesNativeValidation` 直接消费迁移输出提交真实 Xray 26.11.9；`TestCtrlKShowsMigrationPreviewAndCancelKeepsOriginal` 断言预览/取消的完整 JSON 与脏标记，`TestCtrlKAppliesMigrationAfterConfirm` 断言应用文本与预览完全相等及成功消息，`TestMigrationUndoRestoresLegacyShapeFromOutboundsList` 覆盖列表进入→迁移→`u` 还原。真实终端见 [test.md](./test.md) §7.9 |
 | DEBT-07 | 旧形态出站迁移（CB-22）的独立验收 | 2026-12-09 | [reviews/2026-12-09-legacy-migration-acceptance.md](./reviews/2026-12-09-legacy-migration-acceptance.md)；验收已完成，复审新发现 OQ-32～34 与 DEBT-08，不把“验收完成”等同于“实现无缺陷” |
+| DEBT-05 | 界面测试无 golden / 渲染快照；伪终端走查不覆盖真实字体渲染与彩色对比度 | 2026-12-09 | `TestConfigListScreenSnapshot` / `TestOverviewScreenSnapshot` / `TestHelpPanelSnapshot` 对配置库、总览、帮助面板做结构快照（剥离 ANSI、逐行裁尾部空白，只断言行数上限、关键标记、标题与 footer）；`TestStripANSIRemovesEscapeSequences` 守护剥离助手。发布前视觉验收已写入 [test.md](./test.md) §6.1 第 4 步与 §7.10 走查记录模板。真实字体渲染与彩色对比度仍依赖人工走查，自动化不覆盖 |
 
 ## 5. 维护规则
 
