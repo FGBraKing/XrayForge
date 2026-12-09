@@ -242,6 +242,26 @@ go test -race ./...
 
 同一轮 `XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./internal/xray -run 'Migrat|Legacy' -count=1` 全部 PASS。另以一次性探针直接消费迁移预览并调用真实 Xray：五种基础协议及 VMess/VLESS `multiplex` 构造均通过；SOCKS `users` 构造虽然 `run -test` 为 OK，但预览已删除认证块，不能视为迁移正确。探针执行后已删除，永久回归缺口登记 DEBT-08。
 
+### 7.9 2026-12-09 旧形态迁移缺陷修复终端走查
+
+对应 OQ-32～34 与 DEBT-08。环境：当前 HEAD 构建产物（`go build -o /tmp/xrayforge-walk/bin/xrayforge ./cmd/xrayforge`），tmux 120×40，隔离 `HOME`，`XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray`（Xray 26.11.9），以含 `servers[0].users[0]` 的 SOCKS 旧形态配置为启动参数。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| SOCKS 嵌套认证预览 | 通过 | `Ctrl+K` 进入「旧 → 扁平迁移 · settings」，预览含 `"user": "alice"`、`"pass": "s3cret"`、`"level": 2`，不再是只有 `address/port` |
+| 应用迁移与提示 | 通过 | `Ctrl+S` 回到表单，`address`/`port`/`level`/`user` 已填充、`pass` 掩码显示；底部显示「已迁移为扁平 settings；返回列表后按 u 可还原」，不再被「已应用 JSON 修改」覆盖 |
+| 应用后原生校验 | 通过 | `Ctrl+V` 显示「校验结果：✗ 0 ⚠ 0」「未发现问题」 |
+| `u` 还原 | 通过 | 返回 outbounds 列表按 `u` 显示「已还原本条目」；再次按 `e` 打开 settings 可见 `servers`/`users` 已恢复 |
+| 同名冲突不泄密 | 通过 | 服务器级与用户级 `level` 同时存在时中止，底部只显示「旧形态中 level 与 level 都映射到 level，迁移中止」，未出现配置中的口令 |
+| 多用户不泄密 | 通过 | 两个用户时显示「servers[0].users 必须是恰好一个元素的数组」，未出现任何口令 |
+| 退出与清理 | 通过 | 选择「放弃修改」后 tmux 会话正常结束，`pgrep` 无本次二进制进程，临时配置与构建产物已删除，未新增 `xrayforge-check-*` |
+
+本轮只验证迁移输出与新版本原生配置校验，**不声称进行了真实 SOCKS 代理连接或认证握手**。对应自动化证据：`TestMigrateSOCKSStandardNestedUsers`、`TestMigrateSOCKSUnsafeUsersShapes`、`TestMigrateUnknownUsersNotSilentlyDropped`、`TestMigrateMultiplexField`、`TestMigratedOutputPassesNativeValidation`、`TestCtrlKShowsMigrationPreviewAndCancelKeepsOriginal`、`TestCtrlKAppliesMigrationAfterConfirm`、`TestMigrationUndoRestoresLegacyShapeFromOutboundsList`。
+
+```bash
+XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./internal/tui -run 'Migrat|CtrlK|Native' -count=1
+```
+
 ## 8. 文档一致性检查
 
 文档层面的漂移用以下命令抽查（建议接进 CI）：

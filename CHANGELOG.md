@@ -13,9 +13,11 @@
 - 标签引用改为本地引用图：入站/出站/API/DNS/DNS 客户端/reverse 的标签声明统一索引并带精确路径，路由引用检查不再依赖临时收集逻辑；新增 `reference.dangling_dns_tag` info 提示（DNS 客户端标签未被路由引用时不影响解析，仅走默认出站）。源码核实发现「内置 `api`」与 legacy `reverse.bridges/portals` 在本版本无依据；2026-12-09 严格对齐后已移除两者，见下方行为变化。
 - 校验错误码补反例：9 个原本只有「会触发」断言的错误码（`field.enum_fallback`、`semantic.duplicate_tag` / `target_conflict`、`reference.unknown_*`、`version.binary_mismatch`、`structure.duplicate_key(_ci)` 等）现有「不应触发」的对照断言，合法配置不再对 `reference.unknown_outbound_tag` 开例外；新增目录守护测试确保每个已实现错误码都有正反例。对校验行为本身无变化。
 - 字段声明表的源码出处改为构建期守护：`Source` 必须指向含 `json` tag 的键定义行（缺行号、行号漂移、指向非键定义都会让测试失败），约束逻辑另填 `ConstraintSource`，协议分派槽位显式标 `FieldKindDispatch`。本次修正 9 条粗引用、7 处行号偏移与 14 处语义混用；对配置行为无影响，但每条字段出处现在可直接复核。
-- 出站协议表单新增 `Ctrl+K`「旧 → 扁平迁移」：对 VMess/VLESS/Shadowsocks/Trojan/Socks 的单服务器 `settings.vnext` / `settings.servers` 先预览迁移后的扁平 JSON，确认后应用，可用 `u` 还原到迁移前条目；数组非单元素、目标键已存在时安全中止，已遍历的未知子键原样保留并告警，VLESS 缺 `encryption` 时按源码要求补 `"none"`。旧形态在源码快照的出站结构中无对应 JSON 键，本机 26.11.9 二进制仍兼容数字端口旧形态，详见 [ADR-0008](./docs/adr/0008-legacy-outbound-migration.md) 与 [reference.md](./docs/reference.md) §2。真实终端走查见 [test.md](./docs/test.md) §7.5。**已知风险：含 `servers[].users[]` 的 SOCKS 出站会丢失认证块（OQ-32），修复前请勿对该形态使用迁移；`multiplex` 映射口径与应用后还原提示分别见 OQ-33、OQ-34。**
+- 出站协议表单新增 `Ctrl+K`「旧 → 扁平迁移」：对 VMess/VLESS/Shadowsocks/Trojan/Socks 的单服务器 `settings.vnext` / `settings.servers` 先预览迁移后的扁平 JSON，确认后应用，可用 `u` 还原到迁移前条目；数组非单元素、目标键已存在时安全中止，已遍历的未知子键原样保留并告警，VLESS 缺 `encryption` 时按源码要求补 `"none"`。旧形态在源码快照的出站结构中无对应 JSON 键，本机 26.11.9 二进制仍兼容数字端口旧形态，详见 [ADR-0008](./docs/adr/0008-legacy-outbound-migration.md) 与 [reference.md](./docs/reference.md) §2。真实终端走查见 [test.md](./docs/test.md) §7.9。SOCKS 嵌套认证展开、`multiplex` 纳入与迁移提示修复见下方补丁修复。
 
 ### 补丁修复
+
+- 修复旧形态迁移的认证丢失与提示（OQ-32～34）：SOCKS 标准 `settings.servers[0].users[0]` 的 `user/pass/level` 现按官方样本展开为扁平字段；多用户、空数组、非对象、服务器与用户同名冲突或顶层已有同名键时安全中止，错误只列路径与键名、不输出值；未识别的 `users` 不再静默跳过，而是保留并告警。VMess/VLESS 的 `multiplex` 纳入展开集合，旧节点携带时值与注释保留。迁移应用后的提示恢复为「已迁移为扁平 settings；返回列表后按 u 可还原」，不再被通用 JSON 保存提示覆盖。五种协议的迁移输出均直接由真实 Xray 26.11.9 校验接受，回归与终端记录见 [test.md](./docs/test.md) §7.9。
 
 - 校验行为变化（OQ-29，严格对齐源码）：不再把未声明的 `"api"` 当作内置标签，也不再解析 `reverse.bridges/portals` 的标签。引用这两类标签的配置会新增 `reference.unknown_inbound_tag` / `reference.unknown_outbound_tag`；官方样本守护因此更新为 88/96 零 error + 8 个显式例外（`VLESS-gRPC-REALITY__config_client.jsonc` 的 `"api"`、6 个 ReverseProxy 模板引用已移除 `reverse` 段的标签、既有 `proxy` 模板缺陷）。错误码语义不变，详见 [reference.md](./docs/reference.md) §3.6 与 [design/validation.md](./docs/design/validation.md) §4.4。
 - 修复配置库列表刷新（OQ-30）：注入配置服务后立即重载列表，启动首屏不再停留在「配置库未连接」；删除或从回收站恢复后统一刷新栈内所有列表屏幕，恢复的条目会出现在配置库中。
