@@ -27,6 +27,7 @@
 
 ### 补丁修复
 
+- 修复协议表单输入含 `e` 等字符时被屏幕快捷键截获的问题：文本框聚焦时可打印字符统一交给表单，完整 settings JSON 改用 `F4` 打开；routing / DNS 等段列表的 `e` 保持不变。
 - 修复旧形态迁移的认证丢失与提示（OQ-32～34）：SOCKS 标准 `settings.servers[0].users[0]` 的 `user/pass/level` 现按官方样本展开为扁平字段；多用户、空数组、非对象、服务器与用户同名冲突或顶层已有同名键时安全中止，错误只列路径与键名、不输出值；未识别的 `users` 不再静默跳过，而是保留并告警。VMess/VLESS 的 `multiplex` 纳入展开集合，旧节点携带时值与注释保留。迁移应用后的提示恢复为「已迁移为扁平 settings；返回列表后按 u 可还原」，不再被通用 JSON 保存提示覆盖。五种协议的迁移输出均直接由真实 Xray 26.11.9 校验接受，回归与终端记录见 [test.md](./docs/test.md) §7.9。
 
 - 校验行为变化（OQ-29，严格对齐源码）：不再把未声明的 `"api"` 当作内置标签，也不再解析 `reverse.bridges/portals` 的标签。引用这两类标签的配置会新增 `reference.unknown_inbound_tag` / `reference.unknown_outbound_tag`；官方样本守护因此更新为 88/96 零 error + 8 个显式例外（`VLESS-gRPC-REALITY__config_client.jsonc` 的 `"api"`、6 个 ReverseProxy 模板引用已移除 `reverse` 段的标签、既有 `proxy` 模板缺陷）。错误码语义不变，详见 [reference.md](./docs/reference.md) §3.6 与 [design/validation.md](./docs/design/validation.md) §4.4。

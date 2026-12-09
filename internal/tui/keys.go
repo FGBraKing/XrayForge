@@ -16,6 +16,7 @@ const (
 	keyEntryList  = "ctrl+g"
 	keyMigrate    = "ctrl+k"
 	keyReveal     = "ctrl+b"
+	keyJSON       = "f4"
 	keyLevels     = "ctrl+l"
 	keySettings   = ","
 	keyHelp       = "?"
@@ -69,7 +70,8 @@ func keyHints() []keyHint {
 		{"t", "t", "打开回收站并恢复单份配置", "回收站", "配置库"},
 		{"T", "T", "清空回收站（需确认）", "清空回收站", "配置库"},
 		{"w", "w", "按使用场景引导生成条目", "向导", "列表"},
-		{"e", "e", "编辑完整 JSON", "完整 JSON", "协议表单"},
+		{"e", "e", "编辑完整 JSON（列表）", "完整 JSON", "列表"},
+		{keyJSON, "F4", "编辑完整 settings JSON（协议表单）", "完整 JSON", "协议表单"},
 		{"b", "b", "管理 balancer", "balancer", "routing"},
 		{"f", "f", "段设置", "段设置", "段表单"},
 		{keyRevalidate, "r", "重新校验", "重新校验", "校验面板"},

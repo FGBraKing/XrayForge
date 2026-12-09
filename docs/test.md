@@ -291,7 +291,19 @@ XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./intern
 
 自动化对应：`TestRoundTripPreservesBlankLinesAndIndent`（4 空格 + 注释前后空行 + 数组元素空行逐字节往返）、`TestEmbeddedExamplesCodecRoundTrip`（98 个官方 `.jsonc` 样本）、`TestEqualDetectsBlankLineLoss` / `TestEqualDetectsArrayBlankLineLoss`（空行纳入 `Equal`，`IndentWidth` 不纳入）。六条不变式的逐条证据见 [domain-model.md](./design/domain-model.md) §10。
 
-操作注意：入站表单自身的 `e` 快捷键会打开 settings JSON，输入含该字母的文本时会被截获；本次改用纯数字后缀完成修改。这属于表单键位与输入焦点边界，不是本次无损改造引入的问题。
+操作注意：入站表单自身的 `e` 快捷键会打开 settings JSON，输入含该字母的文本时会被截获；本次改用 `F4` 并统一放行文本输入中的可打印字符，问题已修复并由 `TestProtocolFormTextInputAcceptsCharacterKeys` / `TestF4OpensSettingsJSONWhileInputFocused` 守护。
+
+### 7.12 2026-12-10 表单输入与 F4 真实终端复验
+
+对应发布候选 A1。环境：`go build -o /tmp/xf-a1/xrayforge ./cmd/xrayforge`；tmux 120×40；隔离 `HOME=/tmp/xf-a1-home`；合成 SOCKS 入站配置（无真实凭据）。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| 文本输入含 `e` | 通过 | 进入 `inbounds[0]` 的 tag 输入框，将内容改为 `edge-entry`，逐字输入后停留在原表单，未打开 JSON 屏 |
+| F4 打开 settings JSON | 通过 | 在 tag 输入框聚焦时按 `F4`，进入「JSON 编辑」并显示 `{"auth":"noauth"}`；Esc 返回后输入值仍保留 |
+| 退出与进程清理 | 通过 | `Ctrl+Q` 弹出三选一，选择「放弃修改」后 tmux 会话退出；`pgrep -fl /tmp/xf-a1/xrayforge` 无残留 |
+
+自动化对应：`TestProtocolFormTextInputAcceptsCharacterKeys`、`TestF4OpensSettingsJSONWhileInputFocused`、`TestItemListShortcutsStillWorkOutsideTextInputs`、`TestRoutingListEOpensJSONOutsideTextInputs`。
 
 ## 8. 文档一致性检查
 

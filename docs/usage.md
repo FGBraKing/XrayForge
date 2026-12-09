@@ -131,7 +131,8 @@ xrayforge --version       # 显示版本
 | `Ctrl+T` | 编辑 `streamSettings` |
 | `Ctrl+K` | 旧形态出站迁移（仅出站） |
 | `Ctrl+B` | 显示 / 隐藏凭据 |
-| `e` | 编辑完整 settings JSON |
+| `F4` | 编辑完整 settings JSON（协议表单） |
+| `e` | 编辑当前条目的完整 JSON（routing / DNS / balancer 等段列表） |
 | `Esc` | 返回列表（修改保留） |
 
 条目列表内支持 `n` 新增、`d` 删除、`J` / `K` 排序、`Tab` 切换列表、`p` 显隐凭据、`Enter` 编辑。
@@ -150,7 +151,7 @@ xrayforge --version       # 显示版本
 
 - 未支持协议、未支持段、未知字段都会原样保留；
 - 未知字段不出现在表单中，在表单底部以计数和只读查看器呈现；
-- 已展开的列表字段由 `Ctrl+G` 编辑；未展开的列表字段提示「未展开，原样保留」，可按 `e` 编辑完整 settings JSON。
+- 已展开的列表字段由 `Ctrl+G` 编辑；未展开的列表字段提示「未展开，原样保留」，可按 `F4` 编辑完整 settings JSON。
 
 ## 5. 路由、DNS、Policy 与 Sniffing
 
