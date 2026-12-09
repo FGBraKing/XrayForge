@@ -20,6 +20,7 @@ type examplePair struct{ trigger, negative string }
 
 var codeExamples = map[string]examplePair{
 	"structure.type_mismatch":         {"TestStructuralTypeMismatchHasBothExamples", "TestStructuralTypeMismatchHasBothExamples"},
+	"structure.not_object":            {"TestStructuralNotObjectHasBothExamples", "TestStructuralNotObjectHasBothExamples"},
 	"structure.unknown_protocol":      {"TestUnknownVersusUnsupportedProtocol", "TestUnknownVersusUnsupportedProtocol"},
 	"structure.removed_section":       {"TestRemovedSectionTriggers", "TestRemovedSectionTriggers"},
 	"structure.duplicate_key":         {"TestDuplicateKeyWarnings", "TestErrorCodesHaveNegativeExamples"},

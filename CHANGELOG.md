@@ -14,6 +14,7 @@
 - 校验错误码补反例：9 个原本只有「会触发」断言的错误码（`field.enum_fallback`、`semantic.duplicate_tag` / `target_conflict`、`reference.unknown_*`、`version.binary_mismatch`、`structure.duplicate_key(_ci)` 等）现有「不应触发」的对照断言，合法配置不再对 `reference.unknown_outbound_tag` 开例外；新增目录守护测试确保每个已实现错误码都有正反例。对校验行为本身无变化。
 - 字段声明表的源码出处改为构建期守护：`Source` 必须指向含 `json` tag 的键定义行（缺行号、行号漂移、指向非键定义都会让测试失败），约束逻辑另填 `ConstraintSource`，协议分派槽位显式标 `FieldKindDispatch`。本次修正 9 条粗引用、7 处行号偏移与 14 处语义混用；对配置行为无影响，但每条字段出处现在可直接复核。
 - 出站协议表单新增 `Ctrl+K`「旧 → 扁平迁移」：对 VMess/VLESS/Shadowsocks/Trojan/Socks 的单服务器 `settings.vnext` / `settings.servers` 先预览迁移后的扁平 JSON，确认后应用，可用 `u` 还原到迁移前条目；数组非单元素、目标键已存在时安全中止，已遍历的未知子键原样保留并告警，VLESS 缺 `encryption` 时按源码要求补 `"none"`。旧形态在源码快照的出站结构中无对应 JSON 键，本机 26.11.9 二进制仍兼容数字端口旧形态，详见 [ADR-0008](./docs/adr/0008-legacy-outbound-migration.md) 与 [reference.md](./docs/reference.md) §2。真实终端走查见 [test.md](./docs/test.md) §7.9。SOCKS 嵌套认证展开、`multiplex` 纳入与迁移提示修复见下方补丁修复。
+- 结构错误诊断细分：期望对象的字段收到标量或数组时新增 `structure.not_object`（此前统一报 `structure.type_mismatch`）；解码期把期望/实际形状记入 `RawField`，校验层据此分流。期望数组等其它形状不符仍报 `structure.type_mismatch`，错误文案与原值保留行为不变。见 [design/validation.md](./docs/design/validation.md) §3。
 
 ### 补丁修复
 

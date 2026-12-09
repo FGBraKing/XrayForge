@@ -10,6 +10,8 @@ type RawField struct {
 	After       jsonx.Comments
 	Pos         int
 	Invalid     bool
+	WantShape   Shape
+	GotShape    Shape
 	Duplicate   bool
 	DuplicateCI bool
 }

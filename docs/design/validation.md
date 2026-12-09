@@ -71,7 +71,7 @@ type NativeResult struct {
 | 级别 | 错误码 | 含义 | 严重级别 |
 |---|---|---|---|
 | structural | `structure.type_mismatch` | 字段类型不符（如 `inbounds` 不是数组） | error |
-| structural | `structure.not_object` | 期望对象，实际是标量或数组（**未实现**：首版由 `structure.type_mismatch` 覆盖） | error |
+| structural | `structure.not_object` | 期望对象，实际是标量或数组 | error |
 | structural | `structure.unknown_protocol` | `protocol` 不在 26.11.9 的 loader 清单中 | error |
 | structural | `structure.removed_section` | 顶层 `transport` 或 `reverse` 存在（触发条件见 §4.1） | error |
 | structural | `structure.duplicate_key` | 同一对象内出现重复键 | warning |
@@ -104,11 +104,10 @@ type NativeResult struct {
 
 `xray.unavailable` 与 `xray.timeout` 是 error 而不是 info：原生校验没有完成，就不能把配置标为「校验通过」。`xray.env_missing` 是 warning：配置本身可能完全正确，缺的是本机文件（见 §5）。
 
-**目录与实现的一致性**（2026-12-08 复核）：上表除标注「未实现 / 首版不会触发」的两项外，每个错误码均有实现与正反例测试（`internal/validation/engine_test.go`、`rules_test.go`、`native_test.go`、`negative_test.go`、`coverage_test.go`）。两项例外保留在目录中作为设计意图，当前均不产生 Issue：
+**目录与实现的一致性**（2026-12-09 复核）：上表除标注「首版不会触发」的一项外，每个错误码均有实现与正反例测试（`internal/validation/engine_test.go`、`rules_test.go`、`native_test.go`、`negative_test.go`、`coverage_test.go`）。该项例外保留在目录中作为设计意图，当前不产生 Issue：
 
 | 错误码 | 不触发的原因 | 后续 |
 |---|---|---|
-| `structure.not_object` | 首版由 `structure.type_mismatch` 覆盖（见 §4.1） | 需要更细分的诊断时再实现 |
 | `version.unsupported_field` | `since` / `until` 字段级规则未实现（V-5），按业主裁决保持现状 | 见 OQ-21 结论、`version-compatibility.md` §4 |
 
 新增或移除错误码时，须同步更新本表与对应测试，避免目录漂移。
@@ -119,7 +118,8 @@ type NativeResult struct {
 
 遍历 `Config` 树，对照声明表的形状：
 
-- 期望数组、实际不是 → `structure.type_mismatch`，该子树不再深入。
+- 期望对象、实际不是对象 → `structure.not_object`，该子树不再深入。解码期把期望/实际形状记入 `RawField.WantShape` / `GotShape`，校验层据此分流。
+- 其余形状不符（如期望数组、实际是对象）→ `structure.type_mismatch`，该子树不再深入。
 - 入站/出站的 `protocol` 不在 26.11.9 清单中 → `structure.unknown_protocol`，建议「改为受支持的协议名，或删除该条目」。
   - **区分**：协议名存在于 26.11.9 但首版不支持（如 `wireguard`）→ 不报错，走透传结构，TUI 标「未支持」；协议名根本不存在 → error。
 - 已移除段 **[已核实]**：

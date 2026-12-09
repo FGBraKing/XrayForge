@@ -178,6 +178,38 @@ func TestStructuralTypeMismatchHasBothExamples(t *testing.T) {
 	}
 }
 
+func TestStructuralNotObjectHasBothExamples(t *testing.T) {
+	clean := decodeCfg(t, `{"inbounds":[{"protocol":"socks","port":1080,"settings":{}}],"outbounds":[]}`)
+	issues := NewEngine().ValidateLocal(clean)
+	if hasCode(issues, "structure.not_object") {
+		t.Fatalf("合法配置不应报 structure.not_object: %#v", issues)
+	}
+
+	// 期望对象的 settings 收到标量 → not_object。
+	cfg := decodeCfg(t, `{"inbounds":[{"protocol":"socks","settings":42}],"outbounds":[]}`)
+	issues = NewEngine().ValidateLocal(cfg)
+	is, ok := issueAt(issues, "structure.not_object", "$.inbounds[0].settings")
+	if !ok {
+		t.Fatalf("对象位置收到标量未报 structure.not_object: %#v", issues)
+	}
+	if is.Severity != SeverityError || is.Source != SourceStructural {
+		t.Errorf("severity/source = %v/%v", is.Severity, is.Source)
+	}
+	if hasCode(issues, "structure.type_mismatch") {
+		t.Errorf("not_object 不应同时报 structure.type_mismatch: %#v", issues)
+	}
+
+	// 反例：期望数组的 inbounds 收到对象 → type_mismatch，且不是 not_object。
+	cfg = decodeCfg(t, `{"inbounds":{"protocol":"socks"},"outbounds":[]}`)
+	issues = NewEngine().ValidateLocal(cfg)
+	if !hasCode(issues, "structure.type_mismatch") {
+		t.Fatalf("期望数组收到对象未报 structure.type_mismatch: %#v", issues)
+	}
+	if hasCode(issues, "structure.not_object") {
+		t.Errorf("期望数组收到对象不应报 structure.not_object: %#v", issues)
+	}
+}
+
 func TestFieldTypeMismatchHasBothExamples(t *testing.T) {
 	clean := decodeCfg(t, `{"inbounds":[{"protocol":"dokodemo-door","port":1080,"settings":{"address":"example.com"}}],"outbounds":[]}`)
 	if issues := NewEngine().ValidateLocal(clean); hasCode(issues, "field.type_mismatch") {

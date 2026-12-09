@@ -70,9 +70,10 @@ func structural(cfg *domain.Config) []Issue {
 			}
 		}
 		if raw.Invalid {
+			code, message := invalidShapeCode(raw)
 			issues = append(issues, Issue{
-				Severity: SeverityError, Code: "structure.type_mismatch", Path: "$." + raw.Key,
-				Source: SourceStructural, Message: "字段类型与声明不符，原值已保留",
+				Severity: SeverityError, Code: code, Path: "$." + raw.Key,
+				Source: SourceStructural, Message: message,
 				Suggestion: "检查该字段的 JSON 结构",
 			})
 		}
@@ -93,9 +94,10 @@ func structural(cfg *domain.Config) []Issue {
 				issues = append(issues, is)
 			}
 			if raw.Invalid {
+				code, message := invalidShapeCode(raw)
 				issues = append(issues, Issue{
-					Severity: SeverityError, Code: "structure.type_mismatch", Path: cur.Field(raw.Key).String(),
-					Source: SourceStructural, Message: "字段类型与声明不符，原值已保留",
+					Severity: SeverityError, Code: code, Path: cur.Field(raw.Key).String(),
+					Source: SourceStructural, Message: message,
 				})
 			}
 		}
@@ -118,10 +120,11 @@ func structural(cfg *domain.Config) []Issue {
 					issues = append(issues, is)
 				}
 				if raw.Invalid {
+					code, message := invalidShapeCode(raw)
 					issues = append(issues, Issue{
-						Severity: SeverityError, Code: "structure.type_mismatch",
+						Severity: SeverityError, Code: code,
 						Path: cur.Field("settings").Field(raw.Key).String(), Source: SourceStructural,
-						Message: "字段类型与声明不符，原值已保留",
+						Message: message,
 					})
 				}
 			}
@@ -140,6 +143,14 @@ func structural(cfg *domain.Config) []Issue {
 		}
 	}
 	return issues
+}
+
+// invalidShapeCode 按解码期记录的期望/实际形状区分「不是对象」与一般类型不符。
+func invalidShapeCode(raw domain.RawField) (string, string) {
+	if raw.WantShape == domain.ShapeObject && raw.GotShape != domain.ShapeObject {
+		return "structure.not_object", "字段应为对象，实际不是对象，原值已保留"
+	}
+	return "structure.type_mismatch", "字段类型与声明不符，原值已保留"
 }
 
 func duplicateIssue(raw domain.RawField, path string) (Issue, bool) {
