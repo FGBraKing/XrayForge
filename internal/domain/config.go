@@ -213,8 +213,8 @@ func init() {
 		{Name: "network", GoName: "Network", Shape: ShapeScalar, Enum: TransportNetworks(), EnumFold: true, RemovedEnum: []string{"h2", "h3", "http", "quic"}, Source: "infra/conf/transport_internet.go:54,18-47", Verified: true},
 		{Name: "security", GoName: "Security", Shape: ShapeScalar, Enum: []string{"", "none", "tls", "reality", "xtls"}, EnumFold: true, RemovedEnum: []string{"xtls"}, Condition: &Condition{When: "security", Is: []string{"reality"}, Require: []string{"realitySettings"}, Source: "infra/conf/transport_internet.go:117-124"}, Source: "infra/conf/transport_internet.go:55", ConstraintSource: "infra/conf/transport_internet.go:94-134；xtls 已移除并报错", Verified: true},
 		{Name: "finalmask", GoName: "FinalMask", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:56", Verified: true},
-		{Name: "tlsSettings", GoName: "TLSSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:57", Verified: true},
-		{Name: "realitySettings", GoName: "REALITYSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:58", Verified: true},
+		{Name: "tlsSettings", GoName: "TLSSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:57", ConstraintSource: "infra/conf/transport_security.go:300-320,323-408；19 键，含 certificates 与 echSockopt；allowInsecure 已移除，fingerprint 须为已知值或 unsafe，pinnedPeerCertSha256 为逗号分隔的 32 字节 hex", Verified: true},
+		{Name: "realitySettings", GoName: "REALITYSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:58", ConstraintSource: "infra/conf/transport_security.go:27-52,54-149；22 键，target 优先于 dest，xver 仅 0/1/2，serverNames 与 shortIds 非空，shortIds 每项≤16 个 hex 字符", Verified: true},
 		{Name: "rawSettings", GoName: "RAWSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:59", Verified: true},
 		{Name: "tcpSettings", GoName: "TCPSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:60", Verified: true},
 		{Name: "xhttpSettings", GoName: "XHTTPSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:61", Verified: true},
@@ -226,7 +226,7 @@ func init() {
 		{Name: "hysteriaSettings", GoName: "HysteriaSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:67", Verified: true},
 		{Name: "masqueSettings", GoName: "MASQUESettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:68", Verified: true},
 		{Name: "xdriveSettings", GoName: "XDRIVESettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:69", Verified: true},
-		{Name: "sockopt", GoName: "SocketSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:70", Verified: true},
+		{Name: "sockopt", GoName: "SocketSettings", Shape: ShapeRaw, Source: "infra/conf/transport_internet.go:70", ConstraintSource: "infra/conf/transport_sockopt.go:45-66,69-186；20 键，tcpFastOpen 接受布尔或整数，domainStrategy 与 addressPortStrategy 有枚举约束，happyEyeballs 默认 interleave=1/maxConcurrentTry=4", Verified: true},
 	})
 	SniffingSpec = MustRegister[Sniffing]("Sniffing", []FieldSpec{
 		{Name: "enabled", GoName: "Enabled", Shape: ShapeScalar, Source: "infra/conf/xray.go:64", Verified: true},

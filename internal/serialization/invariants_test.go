@@ -190,6 +190,37 @@ func TestVLESSOutboundAndFreedomSubstructuresRoundTrip(t *testing.T) {
 	}
 }
 
+func TestStreamSettingsSecuritySubstructuresRoundTrip(t *testing.T) {
+	src := `{
+  "inbounds": [
+    {"protocol":"vless","listen":"127.0.0.1","port":443,"settings":{"decryption":"none"},
+     "streamSettings":{
+       "network":"raw","security":"tls",
+       "tlsSettings":{"serverName":"example.com","alpn":["h2","http/1.1"],
+         "certificates":[{"certificateFile":"/tmp/cert.pem","keyFile":"/tmp/key.pem","usage":"encipherment"}],
+         "fingerprint":"chrome"},
+       "realitySettings":{"target":"example.com:443","serverNames":["example.com"],
+         "shortIds":["", "a1b2c3d4"],"xver":1},
+       "sockopt":{"mark":1,"tcpFastOpen":true,"domainStrategy":"useip",
+         "happyEyeballs":{"interleave":2,"maxConcurrentTry":5}}
+     }}
+  ],
+  "outbounds": []
+}`
+	v := parseSrc(t, src)
+	cfg, err := Decode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Encode(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonx.Equal(v, out) {
+		t.Fatalf("TLS/REALITY/sockopt 子结构往返丢失信息:\n%s", jsonx.Stringify(out))
+	}
+}
+
 func TestInvariantInvalidUserArraySurvives(t *testing.T) {
 	src := `{"inbounds":[{"protocol":"vless","settings":{"users":[1,2]}}],"outbounds":[]}`
 	v := parseSrc(t, src)

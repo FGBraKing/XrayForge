@@ -100,6 +100,24 @@ func TestVLESSOutboundAndFreedomSubstructureFacts(t *testing.T) {
 	}
 }
 
+func TestStreamSettingsSecuritySubstructureFacts(t *testing.T) {
+	tokens := map[string]string{
+		"tlsSettings":     "allowInsecure",
+		"realitySettings": "target",
+		"sockopt":         "tcpFastOpen",
+	}
+	for name, token := range tokens {
+		field, ok := StreamSettingsSpec.Field(name)
+		if !ok || !field.Verified {
+			t.Errorf("streamSettings.%s 未核实（found=%v）", name, ok)
+			continue
+		}
+		if !strings.Contains(field.ConstraintSource, token) {
+			t.Errorf("streamSettings.%s 的 ConstraintSource 缺少 %q: %s", name, token, field.ConstraintSource)
+		}
+	}
+}
+
 func TestFieldSpecReturnsDeepCopy(t *testing.T) {
 	min := 1.0
 	spec := &TypeSpec{fields: []FieldSpec{{
