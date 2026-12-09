@@ -60,6 +60,9 @@ func TestValidateSyntaxErrorExitOneWithLineCol(t *testing.T) {
 	if issue.Code != "structure.syntax" || issue.Source != "structural" {
 		t.Fatalf("语法错误字段异常: %#v", issue)
 	}
+	if report.File != path {
+		t.Fatalf("file = %q，期望原始路径 %q", report.File, path)
+	}
 	if !strings.Contains(issue.Path, path+":") || !strings.Contains(issue.Message, "第") {
 		t.Fatalf("缺少行列信息: %#v", issue)
 	}
@@ -166,6 +169,9 @@ func TestValidateUsageErrorsExitTwo(t *testing.T) {
 		if !strings.Contains(stderr, "用法") && !strings.Contains(stderr, "flag provided but not defined") {
 			t.Errorf("args=%v 缺少用法/错误提示: %q", args, stderr)
 		}
+	}
+	if code, _, _ := runValidateForTest(t, "--help"); code != 0 {
+		t.Fatalf("validate --help 退出码 = %d，期望 0", code)
 	}
 }
 
@@ -340,10 +346,20 @@ func TestValidateRealXraySuccessAndRejection(t *testing.T) {
 		t.Fatalf("合法配置退出码 = %d，输出=%s", code, stdout)
 	}
 
-	bad := writeValidateFixture(t, `{"routing":{"rules":[{"outboundTag":"missing"}]}}`)
-	code, stdout, _ = runValidateForTest(t, "--native", "--xray", bin, bad)
+	bad := writeValidateFixture(t, `{"routing":{"rules":[{}]},"outbounds":[]}`)
+	code, stdout, _ = runValidateForTest(t, "--native", "--xray", bin, "--json", bad)
 	if code != 1 {
 		t.Fatalf("拒绝配置退出码 = %d，输出=%s", code, stdout)
+	}
+	report := decodeValidateReport(t, stdout)
+	foundRejected := false
+	for _, issue := range report.Issues {
+		if issue.Code == "xray.config_rejected" {
+			foundRejected = true
+		}
+	}
+	if !foundRejected {
+		t.Fatalf("未执行到 Xray 拒绝分支: %#v", report.Issues)
 	}
 }
 

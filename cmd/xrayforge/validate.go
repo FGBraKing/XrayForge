@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"XrayForge/internal/app"
-	"XrayForge/internal/jsonx"
 	"XrayForge/internal/storage"
 	"XrayForge/internal/validation"
 	"XrayForge/internal/xray"
@@ -86,6 +85,9 @@ func runValidateWithTimeout(args []string, getenv func(string) string, stdout, s
 	fs.BoolVar(&opts.jsonOutput, "json", false, "输出 JSON 结果")
 	fs.BoolVar(&opts.failOnWarning, "fail-on-warning", false, "存在 warning 时返回 1（info 不触发）")
 	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return exitValidateOK
+		}
 		return exitValidateUsage
 	}
 	if fs.NArg() != 1 {
@@ -130,16 +132,7 @@ func runValidateWithTimeout(args []string, getenv func(string) string, stdout, s
 	session, parseErr := service.ParseSession(text)
 	var issues []validation.Issue
 	if parseErr != nil {
-		message := parseErr.Error()
-		var syntax *jsonx.SyntaxError
-		if errors.As(parseErr, &syntax) {
-			path = fmt.Sprintf("%s:%d:%d", path, syntax.Line, syntax.Col)
-		}
-		issues = []validation.Issue{{
-			Severity: validation.SeverityError, Code: "structure.syntax", Path: path,
-			Message: message, Suggestion: "修正 JSON/JSONC 语法；支持 //、/* */、# 注释，不支持尾逗号与单引号",
-			Source: validation.SourceStructural,
-		}}
+		issues = []validation.Issue{validation.SyntaxIssue(path, parseErr)}
 	} else if opts.native {
 		runner := xray.NewRunner(binary)
 		runner.Timeout = nativeTimeout

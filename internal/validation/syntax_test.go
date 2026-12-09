@@ -1,17 +1,33 @@
 package validation
 
 import (
-	"strings"
+	"errors"
+	"strconv"
 	"testing"
+
+	"XrayForge/internal/jsonx"
 )
 
 func TestStructureSyntaxBothExamples(t *testing.T) {
-	// 语法错误在 CLI 入口转换为 Issue；这里固定错误码与严重级别，避免目录守护出现无实现码。
-	issue := Issue{Severity: SeverityError, Code: "structure.syntax", Source: SourceStructural}
-	if issue.Code != "structure.syntax" || issue.Severity != SeverityError {
-		t.Fatalf("syntax issue 定义异常: %#v", issue)
+	_, err := jsonx.Parse([]byte("{\n  \"inbounds\": [\n"))
+	if err == nil {
+		t.Fatal("无效 JSON 应返回语法错误")
 	}
-	if !strings.Contains(issue.Code, ".") {
-		t.Fatal("错误码必须包含命名空间")
+	issue := SyntaxIssue("/tmp/bad.jsonc", err)
+	if issue.Code != "structure.syntax" || issue.Severity != SeverityError || issue.Source != SourceStructural {
+		t.Fatalf("语法 Issue 字段异常: %#v", issue)
+	}
+	var syntax *jsonx.SyntaxError
+	if !errors.As(err, &syntax) {
+		t.Fatalf("测试错误不是 SyntaxError: %T", err)
+	}
+	wantPath := "/tmp/bad.jsonc:" + strconv.Itoa(syntax.Line) + ":" + strconv.Itoa(syntax.Col)
+	if issue.Path != wantPath {
+		t.Fatalf("path = %q，期望 %q", issue.Path, wantPath)
+	}
+
+	valid, err := jsonx.Parse([]byte(`{"inbounds":[]}`))
+	if err != nil || valid == nil {
+		t.Fatalf("合法 JSONC 应可解析: %v", err)
 	}
 }
