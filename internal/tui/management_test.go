@@ -250,6 +250,11 @@ func legacyMigrationApp(t *testing.T) *App {
 
 func TestCtrlKShowsMigrationPreviewAndCancelKeepsOriginal(t *testing.T) {
 	a := legacyMigrationApp(t)
+	before, err := a.session.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirtyBefore := a.session.Dirty
 	a.openOutbound(0)
 	pressKey(a, "ctrl+k")
 	top := a.stack[len(a.stack)-1]
@@ -263,9 +268,26 @@ func TestCtrlKShowsMigrationPreviewAndCancelKeepsOriginal(t *testing.T) {
 	if !strings.Contains(screen.message, "alterId") {
 		t.Errorf("未映射字段未告警: %q", screen.message)
 	}
+	afterPreview, err := a.session.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(afterPreview) {
+		t.Error("预览阶段不应修改会话")
+	}
+	if a.session.Dirty != dirtyBefore {
+		t.Error("预览阶段不应改变脏标记")
+	}
 	pressKey(a, "esc")
-	if got := a.session.ProtocolSettingsJSON(domain.ProtocolOutbound, 0); !strings.Contains(got, `"vnext"`) {
-		t.Errorf("取消后原配置被改动: %s", got)
+	afterCancel, err := a.session.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(afterCancel) {
+		t.Errorf("取消后原配置被改动:\n%s", afterCancel)
+	}
+	if a.session.Dirty != dirtyBefore {
+		t.Error("取消后不应改变脏标记")
 	}
 }
 
@@ -273,16 +295,52 @@ func TestCtrlKAppliesMigrationAfterConfirm(t *testing.T) {
 	a := legacyMigrationApp(t)
 	a.openOutbound(0)
 	pressKey(a, "ctrl+k")
+	preview := a.stack[len(a.stack)-1].(*jsonEditScreen).value
 	pressKey(a, "ctrl+s")
 	if a.stack[len(a.stack)-1].Kind() != screenForm {
 		t.Fatalf("应用后未回到表单: %v", a.stack[len(a.stack)-1].Kind())
 	}
 	got := a.session.ProtocolSettingsJSON(domain.ProtocolOutbound, 0)
+	if got != preview {
+		t.Errorf("应用文本与预览不一致:\npreview=%s\napplied=%s", preview, got)
+	}
 	if strings.Contains(got, `"vnext"`) || !strings.Contains(got, `"address"`) {
 		t.Errorf("迁移未生效: %s", got)
 	}
 	if !a.session.Dirty {
 		t.Error("应用迁移后应落脏标记")
+	}
+	if !strings.Contains(a.message, "u") || !strings.Contains(a.message, "还原") {
+		t.Errorf("迁移成功提示缺少还原指引: %q", a.message)
+	}
+}
+
+func TestMigrationUndoRestoresLegacyShapeFromOutboundsList(t *testing.T) {
+	a := legacyMigrationApp(t)
+	a.stack[0].(*overviewScreen).cursor = 1 // outbounds
+	pressKey(a, "enter")
+	if a.stack[len(a.stack)-1].Kind() != screenOutbounds {
+		t.Fatalf("未进入出站列表: %v", a.stack[len(a.stack)-1].Kind())
+	}
+	pressKey(a, "enter") // 经 SnapshotOutbound 打开表单
+	if a.stack[len(a.stack)-1].Kind() != screenForm {
+		t.Fatalf("未进入表单: %v", a.stack[len(a.stack)-1].Kind())
+	}
+	pressKey(a, "ctrl+k")
+	pressKey(a, "ctrl+s")
+	if got := a.session.ProtocolSettingsJSON(domain.ProtocolOutbound, 0); strings.Contains(got, `"vnext"`) {
+		t.Fatalf("迁移未生效: %s", got)
+	}
+	pressKey(a, "esc")
+	if a.stack[len(a.stack)-1].Kind() != screenOutbounds {
+		t.Fatalf("Esc 未返回出站列表: %v", a.stack[len(a.stack)-1].Kind())
+	}
+	pressKey(a, "u")
+	if a.message != "已还原本条目" {
+		t.Errorf("还原提示 = %q", a.message)
+	}
+	if got := a.session.ProtocolSettingsJSON(domain.ProtocolOutbound, 0); !strings.Contains(got, `"vnext"`) {
+		t.Errorf("u 未恢复迁移前形态: %s", got)
 	}
 }
 

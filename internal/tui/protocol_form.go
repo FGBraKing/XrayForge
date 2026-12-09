@@ -388,10 +388,10 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 				if err := f.app.session.SetProtocolSettingsJSON(domain.ProtocolOutbound, f.index, raw); err != nil {
 					return err
 				}
-				f.app.message = "已迁移为扁平 settings；返回列表后按 u 可还原"
 				f.protocolFormRebuild()
 				return nil
 			})
+			screen.successMessage = "已迁移为扁平 settings；返回列表后按 u 可还原"
 			if len(preview.Unmapped) > 0 {
 				screen.message = "未映射字段已原样保留（当前版本不识别）：" + strings.Join(preview.Unmapped, ", ")
 			}

@@ -13,6 +13,8 @@ type jsonEditScreen struct {
 	onSave  func(string) error
 	form    *huh.Form
 	message string
+	// successMessage 为保存成功后的提示；为空时使用通用文案。
+	successMessage string
 }
 
 func newJSONEditScreen(a *App, title, initial string, onSave func(string) error) *jsonEditScreen {
@@ -41,7 +43,10 @@ func (s *jsonEditScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 					s.message = err.Error()
 					return s, nil
 				}
-				s.app.message = "已应用 JSON 修改"
+				s.app.message = s.successMessage
+				if s.app.message == "" {
+					s.app.message = "已应用 JSON 修改"
+				}
 				s.app.pop()
 				return s, nil
 			}

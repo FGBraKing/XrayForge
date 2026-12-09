@@ -23,9 +23,9 @@ type MigrationPreview struct {
 func legacyFields(protocol string) (legacyKey string, fields map[string]bool, ok bool) {
 	switch strings.ToLower(protocol) {
 	case "vmess": // infra/conf/vmess.go:105-114
-		return "vnext", fieldSet("address", "port", "level", "email", "id", "security", "experiments"), true
+		return "vnext", fieldSet("address", "port", "level", "email", "id", "security", "experiments", "multiplex"), true
 	case "vless": // infra/conf/vless.go:259-272
-		return "vnext", fieldSet("address", "port", "level", "email", "id", "flow", "seed", "encryption", "reverse", "testpre", "testseed"), true
+		return "vnext", fieldSet("address", "port", "level", "email", "id", "flow", "seed", "encryption", "reverse", "testpre", "testseed", "multiplex"), true
 	case "shadowsocks": // infra/conf/shadowsocks.go:180-187
 		return "servers", fieldSet("address", "port", "level", "email", "method", "password"), true
 	case "trojan": // infra/conf/trojan.go:21-27
@@ -34,6 +34,20 @@ func legacyFields(protocol string) (legacyKey string, fields map[string]bool, ok
 		return "servers", fieldSet("address", "port", "level", "email", "user", "pass"), true
 	}
 	return "", nil, false
+}
+
+// nestedUserKey 返回旧形态中认证用户容器的键名与是否必需。
+// vmess/vless 的 vnext[0].users 为必需（infra/conf/vmess.go:105-114、vless.go:259-272）；
+// socks 的 servers[0].users 见官方样本 Socks5-TLS/config_client.jsonc:37-47，
+// 缺失时保留 servers[0] 顶层 user/pass 的兼容输入。
+func nestedUserKey(protocol string) (key string, required bool) {
+	switch strings.ToLower(protocol) {
+	case "vmess", "vless":
+		return "users", true
+	case "socks":
+		return "users", false
+	}
+	return "", false
 }
 
 func fieldSet(names ...string) map[string]bool {
@@ -88,20 +102,28 @@ func migrateLegacySettings(protocol string, raw jsonx.Value) (*MigrationPreview,
 		return nil, fmt.Errorf("%s[0] 必须是对象", legacyKey)
 	}
 	sources := []*jsonx.Object{entry}
-	if strings.EqualFold(legacyKey, "vnext") {
-		usersIndex, found := keyCI(entry, "users")
+	userKey, requireUsers := nestedUserKey(protocol)
+	if userKey != "" {
+		usersIndex, found := keyCI(entry, userKey)
 		if !found {
-			return nil, errors.New("vnext[0] 缺少 users")
+			if requireUsers {
+				return nil, fmt.Errorf("%s[0] 缺少 %s", legacyKey, userKey)
+			}
+		} else {
+			users, ok := entry.Keys[usersIndex].Value.(*jsonx.Array)
+			if !ok || len(users.Items) != 1 {
+				return nil, fmt.Errorf("%s[0].%s 必须是恰好一个元素的数组", legacyKey, userKey)
+			}
+			user, ok := users.Items[0].(*jsonx.Object)
+			if !ok {
+				return nil, fmt.Errorf("%s[0].%s[0] 必须是对象", legacyKey, userKey)
+			}
+			// 展开会移除嵌套容器；顶层同名键若已存在则中止，避免覆盖或删除既有数据。
+			if _, exists := keyCI(obj, userKey); exists {
+				return nil, fmt.Errorf("settings 顶层已存在 %s，迁移中止", userKey)
+			}
+			sources = append(sources, user)
 		}
-		users, ok := entry.Keys[usersIndex].Value.(*jsonx.Array)
-		if !ok || len(users.Items) != 1 {
-			return nil, errors.New("vnext[0].users 必须是恰好一个元素的数组")
-		}
-		user, ok := users.Items[0].(*jsonx.Object)
-		if !ok {
-			return nil, errors.New("vnext[0].users[0] 必须是对象")
-		}
-		sources = append(sources, user)
 	}
 
 	type candidate struct {
@@ -113,7 +135,8 @@ func migrateLegacySettings(protocol string, raw jsonx.Value) (*MigrationPreview,
 	var unmappedKeys []jsonx.Key
 	for _, source := range sources {
 		for _, k := range source.Keys {
-			if strings.EqualFold(k.Name, "users") {
+			// 仅跳过已确认并展开的嵌套用户容器；其他 users 键走未知键保留路径。
+			if source == entry && userKey != "" && strings.EqualFold(k.Name, userKey) {
 				continue
 			}
 			canonical := canonicalField(k.Name, fields)
