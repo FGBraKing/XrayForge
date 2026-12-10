@@ -174,6 +174,7 @@ func semanticRules(cfg *domain.Config) []Issue {
 	var issues []Issue
 	root := &domain.Cursor{}
 	issues = append(issues, portConflicts(cfg)...)
+	issues = append(issues, streamRules(cfg)...)
 	seen := map[string]int{}
 	for i, in := range cfg.Inbounds {
 		tag, _ := in.Tag.Value()

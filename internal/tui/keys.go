@@ -34,6 +34,7 @@ const (
 	keyGenerate   = "ctrl+n"
 	keyFieldNav   = "f3"
 	keySearch     = "/"
+	keyShowAll    = "a"
 	keyPageUp     = "pgup"
 	keyPageDown   = "pgdown"
 )
@@ -66,7 +67,7 @@ func keyHints() []keyHint {
 		{keySettings, ",", "Xray 设置", "设置", "配置库"},
 		{keyHelp, "?", "帮助", "帮助", "全局"},
 		{keyBack, "Esc", "返回（表单修改保留）", "返回", "全局"},
-		{keyEnter, "Enter", "进入 / 编辑 / 前往问题字段", "前往", "全局"},
+		{keyEnter, "Enter", "进入 / 下一项；表单末项应用并返回", "前往", "全局"},
 		{keyUp, "↑ / k", "上移光标", "上移", "列表"},
 		{keyDown, "↓ / j", "下移光标", "下移", "列表"},
 		{keyTab, "Tab/Shift+Tab", "切换字段或列表", "切换字段", "表单 / 列表"},
@@ -85,6 +86,7 @@ func keyHints() []keyHint {
 		{"b", "b", "管理 balancer", "balancer", "routing"},
 		{"f", "f", "段设置", "段设置", "段表单"},
 		{keyRevalidate, "r", "重新校验", "重新校验", "校验面板"},
+		{keyShowAll, "a", "显示全部传输字段 / 仅显示兼容字段", "全部/兼容", "streamSettings"},
 		{"R", "R", "查看 DNS tag 关联的路由规则", "DNS 关联", "dns"},
 		{keySearch, "/", "搜索预览内容", "搜索", "JSON 预览"},
 		{keyPageUp, "PgUp", "向上滚动预览", "上翻", "JSON 预览"},

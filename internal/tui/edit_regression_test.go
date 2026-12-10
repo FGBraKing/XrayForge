@@ -54,6 +54,46 @@ func TestEntryFormEnterOnLastFieldAppliesAndReturns(t *testing.T) {
 	}
 }
 
+// 传输设置默认只展示与当前 network / security 兼容的字段，Tab / Shift+Tab 切换，
+// 按 a 可展开全部字段并标注不生效原因。
+func TestStreamScreenShowsGroupedFieldsAndTabSwitches(t *testing.T) {
+	a := testApp(t)
+	a.push(newStreamScreen(a, domain.ProtocolInbound, 0))
+	stream := a.stack[len(a.stack)-1].(*streamScreen)
+	view := stripANSI(stream.View(120))
+	for _, want := range []string{"基础", "传输", "高级", "network", "rawSettings", "sockopt"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("传输设置未显示 %q：\n%s", want, view)
+		}
+	}
+	if strings.Contains(view, "tlsSettings") {
+		t.Errorf("security 未设置时不应显示 tlsSettings：\n%s", view)
+	}
+	fields := stream.visibleFields()
+	start := stream.cursor
+	pressKey(a, "tab")
+	if want := (start + 1) % len(fields); stream.cursor != want {
+		t.Fatalf("Tab 后 cursor = %d，期望 %d", stream.cursor, want)
+	}
+	a.Update(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
+	if stream.cursor != start {
+		t.Fatalf("Shift+Tab 后 cursor = %d，期望 %d", stream.cursor, start)
+	}
+	updateAppWithCmds(a, tea.KeyPressMsg{Code: tea.KeyF1})
+	selectPickerValue(t, a, "tcp")
+	if got := stream.scalarValue("network"); got != "tcp" {
+		t.Fatalf("network = %q，期望 tcp", got)
+	}
+	if view := stripANSI(stream.View(120)); !strings.Contains(view, "tcp") {
+		t.Fatalf("F1 选值后传输设置未刷新：\n%s", view)
+	}
+	pressKey(a, "a")
+	all := stripANSI(stream.View(120))
+	if !strings.Contains(all, "tlsSettings") || !strings.Contains(all, "仅 security=tls 时生效") {
+		t.Fatalf("a 未展开全部字段或缺少不生效原因：\n%s", all)
+	}
+}
+
 // 字段标题要同时给出必填与可选提示，未核实字段保留原徽标。
 func TestFieldTitleMarksRequiredAndOptional(t *testing.T) {
 	if got := fieldTitle(domain.FieldSpec{Name: "decryption", Verified: true, Required: true}); !strings.Contains(got, "必填") {
