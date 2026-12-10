@@ -35,6 +35,7 @@ const (
 	screenConfirm
 	screenExport
 	screenJSONEdit
+	screenRawObject
 	screenSniffing
 	screenTrash
 	screenProtocols
@@ -109,6 +110,8 @@ func screenLabel(kind screenKind) string {
 		return "导出"
 	case screenJSONEdit:
 		return "JSON 编辑"
+	case screenRawObject:
+		return "子对象"
 	case screenTrash:
 		return "回收站"
 	case screenSegment:
@@ -516,7 +519,8 @@ func (a *App) topCapturesText() bool {
 	switch a.stack[len(a.stack)-1].(type) {
 	case *inboundForm, *protocolForm, *scalarForm, *segmentForm, *routingRuleForm,
 		*dnsServerForm, *balancerForm, *policyLevelForm, *streamScalarForm, *entryFormScreen,
-		*fieldScalarForm, *jsonEditScreen, *pathInputScreen, *exportScreen, *settingsScreen:
+		*fieldScalarForm, *jsonEditScreen, *pathInputScreen, *exportScreen, *settingsScreen,
+		*rawValueForm, *rawObjectAddScreen:
 		return true
 	default:
 		return false
@@ -548,6 +552,14 @@ func (a *App) commitTopForm() bool {
 		err = form.commit()
 	case *entryFormScreen:
 		err = form.commit()
+	case *rawValueForm:
+		if !form.commit() {
+			return false
+		}
+	case *rawObjectAddScreen:
+		if !form.commit() {
+			return false
+		}
 	}
 	if err != nil {
 		a.message = err.Error()

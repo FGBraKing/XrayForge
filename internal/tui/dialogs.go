@@ -141,6 +141,7 @@ const (
 	confirmDeleteItem
 	confirmEmptyTrash
 	confirmRestoreTrash
+	confirmDeleteRawKey
 )
 
 type confirmScreen struct {
@@ -196,6 +197,9 @@ func (s *confirmScreen) View(width int) string {
 	}
 	if s.kind == confirmRestoreTrash {
 		return warnStyle.Render("确认恢复「"+s.name+"」？") + "\n\n恢复后将使用原配置 ID；若该 ID 已被占用则不会覆盖。"
+	}
+	if s.kind == confirmDeleteRawKey {
+		return warnStyle.Render("确认删除「"+s.name+"」？") + "\n\n只删除该键，其余键、顺序与未知键保持不变。"
 	}
 	return warnStyle.Render("确认："+s.name+"？") + "\n\n该操作会移入回收站，可在存储目录中恢复。"
 }
