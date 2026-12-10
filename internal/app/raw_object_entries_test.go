@@ -98,13 +98,17 @@ func TestRawObjectEntryValidation(t *testing.T) {
 	}
 }
 
-func TestRawObjectEntriesRejectNonObject(t *testing.T) {
+func TestRawObjectEntriesSupportRootArray(t *testing.T) {
 	session := rawObjectSession(t)
-	if err := session.SetStreamRaw(domain.ProtocolInbound, 0, "tlsSettings", `["not-object"]`); err != nil {
+	if err := session.SetStreamRaw(domain.ProtocolInbound, 0, "tlsSettings", `["one","two"]`); err != nil {
 		t.Fatal(err)
 	}
 	stream := session.ExistingStreamSettings(domain.ProtocolInbound, 0)
-	if _, err := session.RawObjectEntries(stream, "TLSSettings"); err == nil {
-		t.Fatal("数组不应按对象字段编辑")
+	entries, err := session.RawObjectEntries(stream, "TLSSettings")
+	if err != nil {
+		t.Fatalf("数组根节点应可展开：%v", err)
+	}
+	if len(entries) != 2 || entries[0].Index != 0 || entries[1].Value != "two" {
+		t.Fatalf("entries=%#v", entries)
 	}
 }

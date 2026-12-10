@@ -8,34 +8,48 @@ import (
 	"charm.land/huh/v2"
 
 	"XrayForge/internal/app"
+	"XrayForge/internal/domain"
 )
 
-// rawObjectScreen 把 Raw 子对象按顶层键展开为结构化字段；
-// 只修改用户选中的键，其余键、顺序、注释原样保留。
+// rawObjectScreen 把 Raw 子对象按路径展开为结构化字段。
+// path 为空时是 streamSettings 的子对象根；进入对象/数组后追加路径段。
 type rawObjectScreen struct {
 	app         *App
 	title       string
+	goName      string
+	path        []app.RawPathStep
+	pathLabels  []string
 	readTarget  func() any
 	writeTarget func() any
-	goName      string
 	cursor      int
 	entries     []app.RawObjectEntry
 	message     string
 }
 
 func newRawObjectScreen(a *App, title string, readTarget, writeTarget func() any, goName string) *rawObjectScreen {
-	s := &rawObjectScreen{app: a, title: title, readTarget: readTarget, writeTarget: writeTarget, goName: goName}
+	s := &rawObjectScreen{app: a, title: title, goName: goName, readTarget: readTarget, writeTarget: writeTarget}
 	s.reload()
 	return s
 }
 
 func (s *rawObjectScreen) Kind() screenKind { return screenRawObject }
 func (s *rawObjectScreen) Footer() string {
-	return "↑/↓ 移动  Enter 编辑  n 新增  d 删除  e 完整 JSON  Esc 返回"
+	base := "↑/↓ 移动  Enter 进入/编辑  n 新增  d 删除  e 当前节点 JSON  Esc 返回"
+	if len(s.path) > 0 {
+		base += "  h 上级"
+	}
+	return base
+}
+
+func (s *rawObjectScreen) nodeTitle() string {
+	if len(s.pathLabels) == 0 {
+		return s.title
+	}
+	return s.title + "." + strings.Join(s.pathLabels, ".")
 }
 
 func (s *rawObjectScreen) reload() {
-	entries, err := s.app.session.RawObjectEntries(s.readTarget(), s.goName)
+	entries, err := s.app.session.RawNodeEntries(s.readTarget(), s.goName, s.path)
 	if err != nil {
 		s.message = err.Error()
 		s.entries = nil
@@ -47,9 +61,7 @@ func (s *rawObjectScreen) reload() {
 		s.cursor = 0
 		return
 	}
-	if s.cursor >= len(s.entries) {
-		s.cursor = len(s.entries) - 1
-	}
+	s.cursor = max(0, min(s.cursor, len(s.entries)-1))
 }
 
 func (s *rawObjectScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
@@ -58,7 +70,15 @@ func (s *rawObjectScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		return s, nil
 	}
 	switch key.String() {
-	case keyBack:
+	case keyBack, "h":
+		if len(s.path) > 0 && key.String() != keyBack {
+			s.leaveNode()
+			return s, nil
+		}
+		if len(s.path) > 0 && key.String() == keyBack {
+			s.leaveNode()
+			return s, nil
+		}
 		s.app.pop()
 	case keyUp, "k":
 		if s.cursor > 0 {
@@ -77,9 +97,11 @@ func (s *rawObjectScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			s.cursor = (s.cursor - 1 + len(s.entries)) % len(s.entries)
 		}
 	case keyEnter:
-		s.editCurrent()
+		s.activateCurrent()
 	case "n":
-		s.app.push(newRawObjectAddScreen(s.app, s.title, s.writeTarget, s.goName, s.reload))
+		kind, _ := s.app.session.RawNodeKind(s.readTarget(), s.goName, s.path)
+		s.app.push(newRawObjectAddScreen(s.app, s.nodeTitle(), s.writeTarget, s.goName,
+			appendPath(nil, s.path...), kind == "array", s.reload))
 	case "d":
 		s.deleteCurrent()
 	case "e", keyJSON:
@@ -88,47 +110,134 @@ func (s *rawObjectScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	return s, nil
 }
 
-func (s *rawObjectScreen) editCurrent() {
-	if len(s.entries) == 0 {
-		s.app.message = "当前子对象为空；按 n 新增键，或按 e 编辑完整 JSON"
-		return
-	}
-	entry := s.entries[s.cursor]
-	switch entry.Kind {
-	case "object", "array", "null":
-		s.app.push(newJSONEditScreen(s.app, s.title+"."+entry.Key, entry.Value, func(raw string) error {
-			if err := s.app.session.SetRawObjectEntryJSON(s.writeTarget(), s.goName, entry.Key, raw); err != nil {
-				return err
-			}
-			s.reload()
-			return nil
-		}))
-	default:
-		s.app.push(newRawValueForm(s.app, s.title+"."+entry.Key, entry, func(value string) error {
-			if err := s.app.session.SetRawObjectEntry(s.writeTarget(), s.goName, entry.Key, entry.Kind, value); err != nil {
-				return err
-			}
-			s.reload()
-			return nil
-		}))
-	}
+func appendPath(base []app.RawPathStep, steps ...app.RawPathStep) []app.RawPathStep {
+	out := make([]app.RawPathStep, 0, len(base)+len(steps))
+	out = append(out, base...)
+	return append(out, steps...)
 }
 
-func (s *rawObjectScreen) deleteCurrent() {
+func (s *rawObjectScreen) leaveNode() {
+	s.path = s.path[:len(s.path)-1]
+	s.pathLabels = s.pathLabels[:len(s.pathLabels)-1]
+	s.cursor = 0
+	s.reload()
+}
+
+// currentSpec 返回当前节点所属对象的字段声明；数组元素继承父键声明。
+func (s *rawObjectScreen) currentSpec() (domain.RawObjectSpec, bool) {
+	labels := make([]string, 0, len(s.pathLabels))
+	for _, label := range s.pathLabels {
+		if strings.HasPrefix(label, "[") {
+			continue // 数组下标不是字段名，声明继承最近的对象字段
+		}
+		labels = append(labels, stripArrayLabel(label))
+	}
+	if len(labels) == 0 {
+		return domain.RawObjectSpecForGoName(s.goName)
+	}
+	return domain.RawNestedObjectSpec(s.goName, labels)
+}
+
+func stripArrayLabel(label string) string {
+	if i := strings.IndexByte(label, '['); i > 0 {
+		return label[:i]
+	}
+	return label
+}
+
+func (s *rawObjectScreen) fieldSpec(entry app.RawObjectEntry) (domain.RawFieldSpec, bool) {
+	spec, ok := s.currentSpec()
+	if !ok {
+		return domain.RawFieldSpec{}, false
+	}
+	key := entry.Key
+	if key == "" {
+		// 数组元素沿用最近的父字段声明；字符串数组的元素仍是 string。
+		parentKey := ""
+		for i := len(s.pathLabels) - 1; i >= 0; i-- {
+			if !strings.HasPrefix(s.pathLabels[i], "[") {
+				parentKey = stripArrayLabel(s.pathLabels[i])
+				break
+			}
+		}
+		parent, ok := domain.RawFieldSpecForKey(s.goName, parentKey)
+		if ok && parent.Kind == domain.RawFieldArray {
+			return domain.RawFieldSpec{Name: "item", Kind: domain.RawFieldText, Secret: parent.Secret}, true
+		}
+		return domain.RawFieldSpec{}, false
+	}
+	for _, field := range spec.Fields {
+		if field.Name == key {
+			return field, true
+		}
+	}
+	return domain.RawFieldSpec{}, false
+}
+
+func (s *rawObjectScreen) activateCurrent() {
 	if len(s.entries) == 0 {
+		s.app.message = "当前节点为空；按 n 新增，或按 e 编辑完整 JSON"
 		return
 	}
 	entry := s.entries[s.cursor]
-	s.app.pushConfirmWith(confirmDeleteRawKey, "", s.title+"."+entry.Key, func() error {
-		err := s.app.session.DeleteRawObjectEntry(s.writeTarget(), s.goName, entry.Key)
+	path := appendPath(nil, s.path...)
+	label := entry.Key
+	step := app.RawKey(entry.Key)
+	if entry.Key == "" {
+		label = fmt.Sprintf("[%d]", entry.Index)
+		step = app.RawIndex(entry.Index)
+	}
+	entryPath := appendPath(path, step)
+
+	if entry.Kind == "object" || entry.Kind == "array" {
+		s.path = entryPath
+		s.pathLabels = append(s.pathLabels, label)
+		s.cursor = 0
 		s.reload()
-		return err
-	})
+		return
+	}
+
+	spec, known := s.fieldSpec(entry)
+	title := s.nodeTitle() + "." + label
+	if entry.Kind == "null" {
+		s.openEntryJSON(entry, entryPath, title)
+		return
+	}
+	if known && len(spec.Enum) > 0 {
+		choices := make([]valueChoice, 0, len(spec.Enum))
+		for _, value := range spec.Enum {
+			choices = append(choices, valueChoice{value: value, enabled: true})
+		}
+		s.app.push(newValuePicker(s.app, title, choices, entry.Value, func(value string) {
+			if err := s.app.session.SetRawNodeEntry(s.writeTarget(), s.goName, path, entry, value); err != nil {
+				s.app.message = err.Error()
+				return
+			}
+			s.reload()
+		}))
+		return
+	}
+	if entry.Kind == "string" || entry.Kind == "number" || entry.Kind == "bool" {
+		secret := known && spec.Secret
+		description := ""
+		if known {
+			description = spec.Description
+		}
+		s.app.push(newRawValueForm(s.app, title, entry, secret, description, func(value string) error {
+			if err := s.app.session.SetRawNodeEntry(s.writeTarget(), s.goName, path, entry, value); err != nil {
+				return err
+			}
+			s.reload()
+			return nil
+		}))
+		return
+	}
+	s.openEntryJSON(entry, entryPath, title)
 }
 
-func (s *rawObjectScreen) openJSON() {
-	s.app.push(newJSONEditScreen(s.app, s.title, s.fullJSON(), func(raw string) error {
-		if err := s.app.session.SetRawField(s.writeTarget(), s.goName, raw); err != nil {
+func (s *rawObjectScreen) openEntryJSON(entry app.RawObjectEntry, path []app.RawPathStep, title string) {
+	s.app.push(newJSONEditScreen(s.app, title, entry.Value, func(raw string) error {
+		if err := s.app.session.SetRawNodeEntryJSON(s.writeTarget(), s.goName, s.path, entry, raw); err != nil {
 			return err
 		}
 		s.reload()
@@ -136,21 +245,50 @@ func (s *rawObjectScreen) openJSON() {
 	}))
 }
 
-// fullJSON 返回整个 Raw 子对象的完整 JSON；空字段显示 {}。
-func (s *rawObjectScreen) fullJSON() string {
-	raw := s.app.session.RawFieldJSON(s.readTarget(), s.goName)
-	if strings.TrimSpace(raw) == "" {
-		return "{}"
+func (s *rawObjectScreen) deleteCurrent() {
+	if len(s.entries) == 0 {
+		return
 	}
-	return raw
+	entry := s.entries[s.cursor]
+	label := entry.Key
+	if label == "" {
+		label = fmt.Sprintf("[%d]", entry.Index)
+	}
+	s.app.pushConfirmWith(confirmDeleteRawKey, "", s.nodeTitle()+"."+label, func() error {
+		err := s.app.session.DeleteRawNodeEntry(s.writeTarget(), s.goName, s.path, entry)
+		s.reload()
+		return err
+	})
+}
+
+func (s *rawObjectScreen) openJSON() {
+	raw, err := s.app.session.RawNodeJSON(s.readTarget(), s.goName, s.path)
+	if err != nil {
+		s.message = err.Error()
+		return
+	}
+	if strings.TrimSpace(raw) == "" {
+		raw = "{}"
+	}
+	s.app.push(newJSONEditScreen(s.app, s.nodeTitle(), raw, func(text string) error {
+		if err := s.app.session.SetRawNodeJSON(s.writeTarget(), s.goName, s.path, text); err != nil {
+			return err
+		}
+		s.reload()
+		return nil
+	}))
 }
 
 func (s *rawObjectScreen) View(width int) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s  %s\n\n", titleStyle.Render(s.title),
-		hintStyle.Render(fmt.Sprintf("%d 个键", len(s.entries))))
+	spec, specOK := s.currentSpec()
+	summary := fmt.Sprintf("%d 项", len(s.entries))
+	if specOK && len(s.pathLabels) == 0 && spec.Source != "" {
+		summary += " · 字段已核实"
+	}
+	fmt.Fprintf(&b, "%s  %s\n\n", titleStyle.Render(s.nodeTitle()), hintStyle.Render(summary))
 	if len(s.entries) == 0 {
-		b.WriteString(hintStyle.Render("（空对象）按 n 新增键，或按 e 编辑完整 JSON") + "\n")
+		b.WriteString(hintStyle.Render("（空节点）按 n 新增，或按 e 编辑完整 JSON") + "\n")
 		return b.String()
 	}
 	start, end := listWindow(s.cursor, len(s.entries), s.app.listLimit())
@@ -160,13 +298,30 @@ func (s *rawObjectScreen) View(width int) string {
 			marker = "› "
 		}
 		entry := s.entries[i]
+		name := entry.Key
+		if name == "" {
+			name = fmt.Sprintf("[%d]", entry.Index)
+		}
+		kind := entry.Kind
 		value := entry.Value
-		if entry.Kind == "object" || entry.Kind == "array" {
+		field, known := s.fieldSpec(entry)
+		if known && len(field.Enum) > 0 {
+			kind = "choice"
+		}
+		if known && field.Secret && value != "" {
+			value = "********"
+		} else if entry.Kind == "object" || entry.Kind == "array" {
 			value = compactJSON(value)
 		} else {
 			value = compactText(value)
 		}
-		b.WriteString(marker + sectionColumn(entry.Key, 28) + sectionColumn(entry.Kind, 8) + value + "\n")
+		line := marker + sectionColumn(name, 28) + sectionColumn(kind, 8) + value
+		b.WriteString(line + "\n")
+		if i == s.cursor && known && field.Description != "" {
+			b.WriteString("    " + hintStyle.Render(field.Description) + "\n")
+		} else if i == s.cursor && !known && entry.Key != "" && len(s.pathLabels) == 0 {
+			b.WriteString("    " + hintStyle.Render("未登记的键：原样保留，不提供语义校验") + "\n")
+		}
 	}
 	if s.message != "" {
 		b.WriteString("\n" + errStyle.Render(s.message) + "\n")
@@ -184,23 +339,29 @@ func compactText(text string) string {
 	return compact
 }
 
-// rawValueForm 编辑 Raw 子对象里的 string / number / bool 标量值。
+// rawValueForm 编辑 Raw 节点里的 string / number / bool 标量值。
 type rawValueForm struct {
-	app     *App
-	title   string
-	kind    string
-	value   string
-	initial string
-	save    func(string) error
-	form    *huh.Form
-	fields  []huh.Field
-	message string
+	app         *App
+	title       string
+	kind        string
+	value       string
+	initial     string
+	secret      bool
+	description string
+	save        func(string) error
+	form        *huh.Form
+	fields      []huh.Field
+	message     string
 }
 
-func newRawValueForm(a *App, title string, entry app.RawObjectEntry, save func(string) error) *rawValueForm {
-	s := &rawValueForm{app: a, title: title, kind: entry.Kind, value: entry.Value, initial: entry.Value, save: save}
+func newRawValueForm(a *App, title string, entry app.RawObjectEntry, secret bool, description string, save func(string) error) *rawValueForm {
+	s := &rawValueForm{app: a, title: title, kind: entry.Kind, value: entry.Value, initial: entry.Value,
+		secret: secret, description: description, save: save}
 	input := huh.NewInput().Key("value").Title(title + "（" + rawKindLabel(entry.Kind) + "）").
-		Description("Enter 应用；Esc 也应用并返回").Value(&s.value)
+		Description(description + "  Enter 应用；Esc 也应用并返回").Value(&s.value)
+	if secret {
+		input = input.EchoMode(huh.EchoModePassword)
+	}
 	s.fields = []huh.Field{input}
 	s.form = huh.NewForm(huh.NewGroup(input)).WithShowHelp(false).WithShowErrors(true)
 	_ = s.form.Init()
@@ -277,12 +438,14 @@ func (s *rawValueForm) View(width int) string {
 	return view
 }
 
-// rawObjectAddScreen 新增一个顶层键；值按 JSON 字面量解析，支持任意类型。
+// rawObjectAddScreen 新增一个对象键或数组元素；值按 JSON 字面量解析。
 type rawObjectAddScreen struct {
 	app         *App
 	title       string
 	writeTarget func() any
 	goName      string
+	path        []app.RawPathStep
+	array       bool
 	key         string
 	value       string
 	form        *huh.Form
@@ -291,12 +454,20 @@ type rawObjectAddScreen struct {
 	message     string
 }
 
-func newRawObjectAddScreen(a *App, title string, writeTarget func() any, goName string, onDone func()) *rawObjectAddScreen {
-	s := &rawObjectAddScreen{app: a, title: title, writeTarget: writeTarget, goName: goName, onDone: onDone}
-	keyInput := huh.NewInput().Key("key").Title("键名").Value(&s.key)
-	valueInput := huh.NewInput().Key("value").Title(`JSON 值（如 "example.com"、443、true、{}、[]）`).Value(&s.value)
-	s.fields = []huh.Field{keyInput, valueInput}
-	s.form = huh.NewForm(huh.NewGroup(keyInput, valueInput).Title(title + " · 新增键")).
+func newRawObjectAddScreen(a *App, title string, writeTarget func() any, goName string, path []app.RawPathStep, array bool, onDone func()) *rawObjectAddScreen {
+	s := &rawObjectAddScreen{app: a, title: title, writeTarget: writeTarget, goName: goName, path: path, array: array, onDone: onDone}
+	valueTitle := `JSON 值（如 "example.com"、443、true、{}、[]）`
+	if array {
+		valueTitle = `数组元素 JSON（字符串需带双引号）`
+	}
+	valueInput := huh.NewInput().Key("value").Title(valueTitle).Value(&s.value)
+	if array {
+		s.fields = []huh.Field{valueInput}
+	} else {
+		keyInput := huh.NewInput().Key("key").Title("键名").Value(&s.key)
+		s.fields = []huh.Field{keyInput, valueInput}
+	}
+	s.form = huh.NewForm(huh.NewGroup(s.fields...).Title(title + " · 新增")).
 		WithShowHelp(false).WithShowErrors(true)
 	_ = s.form.Init()
 	return s
@@ -331,7 +502,7 @@ func (s *rawObjectAddScreen) commit() bool {
 	if strings.TrimSpace(s.key) == "" && strings.TrimSpace(s.value) == "" {
 		return true // 未填写任何内容时按 Esc 直接取消
 	}
-	if strings.TrimSpace(s.key) == "" {
+	if !s.array && strings.TrimSpace(s.key) == "" {
 		s.message = "键名不能为空"
 		return false
 	}
@@ -339,7 +510,11 @@ func (s *rawObjectAddScreen) commit() bool {
 		s.message = "JSON 值不能为空"
 		return false
 	}
-	if err := s.app.session.AddRawObjectEntry(s.writeTarget(), s.goName, s.key, s.value); err != nil {
+	key := s.key
+	if s.array {
+		key = ""
+	}
+	if err := s.app.session.AddRawNodeEntry(s.writeTarget(), s.goName, s.path, key, s.value); err != nil {
 		s.message = err.Error()
 		return false
 	}

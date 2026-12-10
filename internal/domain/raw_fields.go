@@ -1,0 +1,356 @@
+package domain
+
+// RawFieldKind 是 Raw 子对象字段在 TUI 中的编辑形态。
+type RawFieldKind string
+
+const (
+	RawFieldText   RawFieldKind = "text"
+	RawFieldNumber RawFieldKind = "number"
+	RawFieldBool   RawFieldKind = "bool"
+	RawFieldChoice RawFieldKind = "choice"
+	RawFieldJSON   RawFieldKind = "json"
+	RawFieldObject RawFieldKind = "object"
+	RawFieldArray  RawFieldKind = "array"
+)
+
+// RawFieldSpec 描述已核实的 Raw 子对象顶层键；未登记的键按未知键处理。
+type RawFieldSpec struct {
+	Name        string
+	Kind        RawFieldKind
+	Enum        []string
+	Description string
+	Secret      bool
+}
+
+// RawObjectSpec 是一类 Raw 子对象的字段声明。
+type RawObjectSpec struct {
+	GoName string
+	Title  string
+	Source string
+	Fields []RawFieldSpec
+}
+
+// RawObjectSpecs 返回 streamSettings 子对象声明。
+// 键名与类型出处为 reference/Xray-core-latest/infra/conf 下 26.11.9 快照：
+// transport_security.go、transport_method.go、transport_sockopt.go、transport_internet.go。
+// 这里只声明编辑形态与已核实枚举；完整约束仍由本地校验与 Xray 原生校验兜底。
+func RawObjectSpecs() []RawObjectSpec {
+	return []RawObjectSpec{
+		{
+			GoName: "TLSSettings", Title: "TLS", Source: "infra/conf/transport_security.go:300-320",
+			Fields: []RawFieldSpec{
+				{Name: "allowInsecure", Kind: RawFieldBool, Description: "已移除；填写后 Xray 会报错，请使用 pinnedPeerCertSha256 / verifyPeerCertByName"},
+				{Name: "certificates", Kind: RawFieldArray, Description: "证书列表；每项可编辑 certificateFile/keyFile/certificate/key/usage/ocspStapling/oneTimeLoading/buildChain"},
+				{Name: "serverName", Kind: RawFieldText},
+				{Name: "alpn", Kind: RawFieldArray, Description: "字符串数组，如 [\"h2\",\"http/1.1\"]"},
+				{Name: "enableSessionResumption", Kind: RawFieldBool},
+				{Name: "disableSystemRoot", Kind: RawFieldBool},
+				{Name: "minVersion", Kind: RawFieldText, Description: "如 1.2 / 1.3；实际支持版本由 Xray 校验"},
+				{Name: "maxVersion", Kind: RawFieldText, Description: "如 1.2 / 1.3；实际支持版本由 Xray 校验"},
+				{Name: "cipherSuites", Kind: RawFieldText, Description: "冒号分隔的密码套件列表"},
+				{Name: "fingerprint", Kind: RawFieldText, Description: "已知 uTLS 指纹或 unsafe；未知值由 Xray 拒绝"},
+				{Name: "rejectUnknownSni", Kind: RawFieldBool},
+				{Name: "curvePreferences", Kind: RawFieldArray, Description: "字符串数组"},
+				{Name: "masterKeyLog", Kind: RawFieldText},
+				{Name: "pinnedPeerCertSha256", Kind: RawFieldText, Description: "逗号分隔的 32 字节 hex，可带冒号"},
+				{Name: "verifyPeerCertByName", Kind: RawFieldText},
+				{Name: "echServerKeys", Kind: RawFieldText},
+				{Name: "echConfigList", Kind: RawFieldText},
+				{Name: "echSockopt", Kind: RawFieldObject},
+				{Name: "useSystemCA", Kind: RawFieldBool},
+			},
+		},
+		{
+			GoName: "REALITYSettings", Title: "REALITY", Source: "infra/conf/transport_security.go:27-52",
+			Fields: []RawFieldSpec{
+				{Name: "masterKeyLog", Kind: RawFieldText},
+				{Name: "show", Kind: RawFieldBool},
+				{Name: "target", Kind: RawFieldJSON, Description: "目标地址或端口；优先于 dest"},
+				{Name: "dest", Kind: RawFieldJSON, Description: "目标地址或端口；target 存在时被覆盖"},
+				{Name: "type", Kind: RawFieldText},
+				{Name: "xver", Kind: RawFieldChoice, Enum: []string{"0", "1", "2"}, Description: "PROXY protocol 版本，仅接受 0/1/2"},
+				{Name: "serverNames", Kind: RawFieldArray, Description: "字符串数组；服务端旧式字段，空数组会报错"},
+				{Name: "privateKey", Kind: RawFieldText, Secret: true, Description: "服务端 X25519 私钥"},
+				{Name: "minClientVer", Kind: RawFieldText},
+				{Name: "maxClientVer", Kind: RawFieldText},
+				{Name: "maxTimeDiff", Kind: RawFieldNumber},
+				{Name: "shortIds", Kind: RawFieldArray, Description: "hex 字符串数组；每项最多 16 个 hex 字符"},
+				{Name: "mldsa65Seed", Kind: RawFieldText, Secret: true},
+				{Name: "limitFallbackUpload", Kind: RawFieldObject},
+				{Name: "limitFallbackDownload", Kind: RawFieldObject},
+				{Name: "fingerprint", Kind: RawFieldText, Description: "客户端必填；不能为 unsafe/hellogolang"},
+				{Name: "serverName", Kind: RawFieldText, Description: "客户端 SNI；非空时不要再填 serverNames"},
+				{Name: "password", Kind: RawFieldText, Secret: true, Description: "客户端密码；非空时不要再填 publicKey"},
+				{Name: "publicKey", Kind: RawFieldText, Secret: true, Description: "客户端 X25519 公钥"},
+				{Name: "shortId", Kind: RawFieldText, Description: "客户端单个 shortId；非空时不要再填 shortIds"},
+				{Name: "mldsa65Verify", Kind: RawFieldText},
+				{Name: "spiderX", Kind: RawFieldText},
+			},
+		},
+		{
+			GoName: "RAWSettings", Title: "RAW/TCP", Source: "infra/conf/transport_method.go:241-244",
+			Fields: []RawFieldSpec{
+				{Name: "header", Kind: RawFieldObject, Description: "TCP header 配置，通常为 {\"type\":\"none\"} 或 HTTP 伪装"},
+				{Name: "acceptProxyProtocol", Kind: RawFieldBool},
+			},
+		},
+		{
+			GoName: "TCPSettings", Title: "TCP", Source: "infra/conf/transport_method.go:241-244",
+			Fields: []RawFieldSpec{
+				{Name: "header", Kind: RawFieldObject},
+				{Name: "acceptProxyProtocol", Kind: RawFieldBool},
+			},
+		},
+		{
+			GoName: "XHTTPSettings", Title: "XHTTP", Source: "infra/conf/transport_method.go:266-298",
+			Fields: splitHTTPRawFields(),
+		},
+		{
+			GoName: "SplitHTTPSettings", Title: "SplitHTTP", Source: "infra/conf/transport_method.go:266-298",
+			Fields: splitHTTPRawFields(),
+		},
+		{
+			GoName: "KCPSettings", Title: "mKCP", Source: "infra/conf/transport_method.go:534-544",
+			Fields: []RawFieldSpec{
+				{Name: "mtu", Kind: RawFieldNumber, Description: "≥21"},
+				{Name: "tti", Kind: RawFieldNumber, Description: "10..1000 ms"},
+				{Name: "uplinkCapacity", Kind: RawFieldNumber},
+				{Name: "downlinkCapacity", Kind: RawFieldNumber},
+				{Name: "cwndMultiplier", Kind: RawFieldNumber, Description: "≥1"},
+				{Name: "maxSendingWindow", Kind: RawFieldNumber, Description: "不得为 0"},
+				{Name: "header", Kind: RawFieldObject},
+				{Name: "seed", Kind: RawFieldText, Secret: true},
+			},
+		},
+		{
+			GoName: "GRPCSettings", Title: "gRPC", Source: "infra/conf/transport_method.go:585-594",
+			Fields: []RawFieldSpec{
+				{Name: "authority", Kind: RawFieldText},
+				{Name: "serviceName", Kind: RawFieldText},
+				{Name: "multiMode", Kind: RawFieldBool},
+				{Name: "idle_timeout", Kind: RawFieldNumber},
+				{Name: "health_check_timeout", Kind: RawFieldNumber},
+				{Name: "permit_without_stream", Kind: RawFieldBool},
+				{Name: "initial_windows_size", Kind: RawFieldNumber},
+				{Name: "user_agent", Kind: RawFieldText},
+			},
+		},
+		{
+			GoName: "WSSettings", Title: "WebSocket", Source: "infra/conf/transport_method.go:620-626",
+			Fields: []RawFieldSpec{
+				{Name: "host", Kind: RawFieldText, Description: "等价于 headers.Host；path 查询参数 ed 会被提取"},
+				{Name: "path", Kind: RawFieldText},
+				{Name: "headers", Kind: RawFieldObject, Description: "字符串键值；Host 已废弃并移到 host"},
+				{Name: "acceptProxyProtocol", Kind: RawFieldBool},
+				{Name: "heartbeatPeriod", Kind: RawFieldNumber},
+			},
+		},
+		{
+			GoName: "HTTPUPGRADESettings", Title: "HTTPUpgrade", Source: "infra/conf/transport_method.go:662-667",
+			Fields: []RawFieldSpec{
+				{Name: "host", Kind: RawFieldText},
+				{Name: "path", Kind: RawFieldText},
+				{Name: "headers", Kind: RawFieldObject, Description: "不允许 Host 键"},
+				{Name: "acceptProxyProtocol", Kind: RawFieldBool},
+			},
+		},
+		{
+			GoName: "HysteriaSettings", Title: "Hysteria", Source: "infra/conf/transport_method.go:749-762",
+			Fields: []RawFieldSpec{
+				{Name: "version", Kind: RawFieldNumber, Description: "必须为 2"},
+				{Name: "auth", Kind: RawFieldText, Secret: true},
+				{Name: "udpIdleTimeout", Kind: RawFieldNumber, Description: "0 使用默认 60；否则 2..600"},
+				{Name: "masquerade", Kind: RawFieldObject},
+			},
+		},
+		{
+			GoName: "MASQUESettings", Title: "MASQUE", Source: "infra/conf/transport_method.go:800-814",
+			Fields: []RawFieldSpec{
+				{Name: "host", Kind: RawFieldText},
+				{Name: "path", Kind: RawFieldText},
+				{Name: "user", Kind: RawFieldText},
+				{Name: "pass", Kind: RawFieldText, Secret: true},
+				{Name: "headers", Kind: RawFieldObject},
+				{Name: "warp", Kind: RawFieldObject, Description: "privateKey/publicKey/address；与 user/pass 互斥"},
+				{Name: "xmux", Kind: RawFieldObject},
+			},
+		},
+		{
+			GoName: "XDRIVESettings", Title: "XDrive", Source: "infra/conf/transport_method.go:989-1003",
+			Fields: []RawFieldSpec{
+				{Name: "remoteFolder", Kind: RawFieldText},
+				{Name: "service", Kind: RawFieldChoice, Enum: []string{"local", "google-drive", "Google Drive", "template", "s3"}},
+				{Name: "secrets", Kind: RawFieldArray, Secret: true},
+				{Name: "segmentBytes", Kind: RawFieldNumber},
+				{Name: "flushIntervalMs", Kind: RawFieldNumber},
+				{Name: "pollIntervalMs", Kind: RawFieldNumber},
+				{Name: "maxPollIntervalMs", Kind: RawFieldNumber},
+				{Name: "sessionTtlSeconds", Kind: RawFieldNumber},
+				{Name: "concurrency", Kind: RawFieldNumber},
+				{Name: "eagerWindowMs", Kind: RawFieldNumber},
+				{Name: "holeTimeoutMs", Kind: RawFieldNumber},
+				{Name: "template", Kind: RawFieldJSON},
+				{Name: "s3", Kind: RawFieldObject},
+				{Name: "xmux", Kind: RawFieldObject},
+			},
+		},
+		{
+			GoName: "SocketSettings", Title: "sockopt", Source: "infra/conf/transport_sockopt.go:45-66",
+			Fields: []RawFieldSpec{
+				{Name: "mark", Kind: RawFieldNumber},
+				{Name: "tcpFastOpen", Kind: RawFieldJSON, Description: "布尔或整数"},
+				{Name: "tproxy", Kind: RawFieldChoice, Enum: []string{"", "tproxy", "redirect"}},
+				{Name: "acceptProxyProtocol", Kind: RawFieldBool},
+				{Name: "domainStrategy", Kind: RawFieldChoice, Enum: []string{"", "asis", "useip", "useipv4", "useipv6", "useipv4v6", "useipv6v4", "forceip", "forceipv4", "forceipv6", "forceipv4v6", "forceipv6v4"}},
+				{Name: "dialerProxy", Kind: RawFieldText},
+				{Name: "tcpKeepAliveInterval", Kind: RawFieldNumber},
+				{Name: "tcpKeepAliveIdle", Kind: RawFieldNumber},
+				{Name: "tcpCongestion", Kind: RawFieldText},
+				{Name: "tcpWindowClamp", Kind: RawFieldNumber},
+				{Name: "tcpMaxSeg", Kind: RawFieldNumber},
+				{Name: "penetrate", Kind: RawFieldBool},
+				{Name: "tcpUserTimeout", Kind: RawFieldNumber},
+				{Name: "v6only", Kind: RawFieldBool},
+				{Name: "interface", Kind: RawFieldText},
+				{Name: "tcpMptcp", Kind: RawFieldBool},
+				{Name: "customSockopt", Kind: RawFieldArray},
+				{Name: "addressPortStrategy", Kind: RawFieldChoice, Enum: []string{"", "none", "srvportonly", "srvaddressonly", "srvportandaddress", "txtportonly", "txtaddressonly", "txtportandaddress"}},
+				{Name: "happyEyeballs", Kind: RawFieldObject},
+				{Name: "trustedXForwardedFor", Kind: RawFieldArray},
+			},
+		},
+	}
+}
+
+func splitHTTPRawFields() []RawFieldSpec {
+	return []RawFieldSpec{
+		{Name: "host", Kind: RawFieldText},
+		{Name: "path", Kind: RawFieldText},
+		{Name: "mode", Kind: RawFieldChoice, Enum: []string{"", "auto", "packet-up", "stream-up", "stream-one"}},
+		{Name: "headers", Kind: RawFieldObject, Description: "字符串键值；不允许 host 键"},
+		{Name: "xPaddingBytes", Kind: RawFieldJSON, Description: "整数或 [from,to] 范围，不能为 0"},
+		{Name: "xPaddingObfsMode", Kind: RawFieldBool},
+		{Name: "xPaddingKey", Kind: RawFieldText},
+		{Name: "xPaddingHeader", Kind: RawFieldText},
+		{Name: "xPaddingPlacement", Kind: RawFieldChoice, Enum: []string{"", "cookie", "header", "query", "queryInHeader"}},
+		{Name: "xPaddingMethod", Kind: RawFieldChoice, Enum: []string{"", "repeat-x", "tokenish"}},
+		{Name: "uplinkHTTPMethod", Kind: RawFieldText},
+		{Name: "sessionIDPlacement", Kind: RawFieldChoice, Enum: []string{"", "path", "cookie", "header", "query"}},
+		{Name: "sessionIDKey", Kind: RawFieldText},
+		{Name: "sessionIDTable", Kind: RawFieldText},
+		{Name: "sessionIDLength", Kind: RawFieldJSON, Description: "整数或 [from,to] 范围"},
+		{Name: "seqPlacement", Kind: RawFieldChoice, Enum: []string{"", "path", "cookie", "header", "query"}},
+		{Name: "seqKey", Kind: RawFieldText},
+		{Name: "uplinkDataPlacement", Kind: RawFieldChoice, Enum: []string{"", "path", "cookie", "header", "query"}},
+		{Name: "uplinkDataKey", Kind: RawFieldText},
+		{Name: "uplinkChunkSize", Kind: RawFieldJSON, Description: "整数或 [from,to] 范围"},
+		{Name: "noGRPCHeader", Kind: RawFieldBool},
+		{Name: "noSSEHeader", Kind: RawFieldBool},
+		{Name: "scMaxEachPostBytes", Kind: RawFieldJSON},
+		{Name: "scMinPostsIntervalMs", Kind: RawFieldJSON},
+		{Name: "scMaxBufferedPosts", Kind: RawFieldNumber},
+		{Name: "scStreamUpServerSecs", Kind: RawFieldJSON},
+		{Name: "serverMaxHeaderBytes", Kind: RawFieldNumber},
+		{Name: "xmux", Kind: RawFieldObject},
+		{Name: "downloadSettings", Kind: RawFieldObject},
+		{Name: "h2Params", Kind: RawFieldObject},
+		{Name: "extra", Kind: RawFieldObject, Description: "存在时解出并覆盖主配置字段（host/path/mode 除外）"},
+	}
+}
+
+// RawObjectSpecForGoName 按 Go 字段名查找子对象声明。
+func RawObjectSpecForGoName(goName string) (RawObjectSpec, bool) {
+	for _, spec := range RawObjectSpecs() {
+		if spec.GoName == goName {
+			return spec, true
+		}
+	}
+	return RawObjectSpec{}, false
+}
+
+// RawFieldSpecForKey 返回已核实字段；未知键返回 false。
+func RawFieldSpecForKey(goName, key string) (RawFieldSpec, bool) {
+	spec, ok := RawObjectSpecForGoName(goName)
+	if !ok {
+		return RawFieldSpec{}, false
+	}
+	for _, field := range spec.Fields {
+		if field.Name == key {
+			return field, true
+		}
+	}
+	return RawFieldSpec{}, false
+}
+
+// RawNestedObjectSpec 为已核实的嵌套对象/数组元素提供字段提示。
+// 返回的字段使用相对于当前节点的键名；未登记的嵌套结构返回 false。
+func RawNestedObjectSpec(goName string, path []string) (RawObjectSpec, bool) {
+	if len(path) == 0 {
+		return RawObjectSpecForGoName(goName)
+	}
+	key := path[len(path)-1]
+	switch key {
+	case "certificates":
+		return RawObjectSpec{Title: "证书", Source: "infra/conf/transport_security.go:250-260", Fields: []RawFieldSpec{
+			{Name: "certificateFile", Kind: RawFieldText},
+			{Name: "certificate", Kind: RawFieldArray, Description: "PEM 字符串数组"},
+			{Name: "keyFile", Kind: RawFieldText},
+			{Name: "key", Kind: RawFieldArray, Secret: true, Description: "PEM 私钥字符串数组"},
+			{Name: "usage", Kind: RawFieldChoice, Enum: []string{"encipherment", "verify", "issue"}},
+			{Name: "ocspStapling", Kind: RawFieldNumber},
+			{Name: "oneTimeLoading", Kind: RawFieldBool},
+			{Name: "buildChain", Kind: RawFieldBool},
+		}}, true
+	case "xmux":
+		return RawObjectSpec{Title: "xmux", Source: "infra/conf/transport_method.go:300-307", Fields: []RawFieldSpec{
+			{Name: "maxConcurrency", Kind: RawFieldJSON},
+			{Name: "maxConnections", Kind: RawFieldJSON},
+			{Name: "cMaxReuseTimes", Kind: RawFieldJSON},
+			{Name: "hMaxRequestTimes", Kind: RawFieldJSON},
+			{Name: "hMaxReusableSecs", Kind: RawFieldJSON},
+			{Name: "hKeepAlivePeriod", Kind: RawFieldNumber},
+		}}, true
+	case "happyEyeballs":
+		return RawObjectSpec{Title: "happyEyeballs", Source: "infra/conf/transport_sockopt.go:21-26", Fields: []RawFieldSpec{
+			{Name: "prioritizeIPv6", Kind: RawFieldBool},
+			{Name: "tryDelayMs", Kind: RawFieldNumber},
+			{Name: "interleave", Kind: RawFieldNumber},
+			{Name: "maxConcurrentTry", Kind: RawFieldNumber},
+		}}, true
+	case "s3":
+		return RawObjectSpec{Title: "s3", Source: "infra/conf/transport_method.go:1012-1017", Fields: []RawFieldSpec{
+			{Name: "endpoint", Kind: RawFieldText},
+			{Name: "region", Kind: RawFieldText},
+			{Name: "bucket", Kind: RawFieldText},
+			{Name: "pathStyle", Kind: RawFieldBool},
+		}}, true
+	case "masquerade":
+		return RawObjectSpec{Title: "masquerade", Source: "infra/conf/transport_method.go:752-765", Fields: []RawFieldSpec{
+			{Name: "type", Kind: RawFieldText},
+			{Name: "dir", Kind: RawFieldText},
+			{Name: "url", Kind: RawFieldText},
+			{Name: "rewriteHost", Kind: RawFieldBool},
+			{Name: "xForwarded", Kind: RawFieldBool},
+			{Name: "insecure", Kind: RawFieldBool},
+			{Name: "content", Kind: RawFieldText},
+			{Name: "headers", Kind: RawFieldObject},
+			{Name: "statusCode", Kind: RawFieldNumber},
+		}}, true
+	case "warp":
+		return RawObjectSpec{Title: "warp", Source: "infra/conf/transport_method.go:800-814", Fields: []RawFieldSpec{
+			{Name: "privateKey", Kind: RawFieldText, Secret: true},
+			{Name: "publicKey", Kind: RawFieldText, Secret: true},
+			{Name: "address", Kind: RawFieldText},
+		}}, true
+	case "customSockopt":
+		return RawObjectSpec{Title: "customSockopt", Source: "infra/conf/transport_sockopt.go:12-19", Fields: []RawFieldSpec{
+			{Name: "system", Kind: RawFieldText},
+			{Name: "network", Kind: RawFieldText},
+			{Name: "level", Kind: RawFieldText},
+			{Name: "opt", Kind: RawFieldText},
+			{Name: "value", Kind: RawFieldText},
+			{Name: "type", Kind: RawFieldText},
+		}}, true
+	}
+	return RawObjectSpec{}, false
+}
