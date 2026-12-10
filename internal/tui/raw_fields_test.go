@@ -126,6 +126,28 @@ func TestRawFinalMaskAndQuicParamsEditing(t *testing.T) {
 	}
 }
 
+func TestRawNestedSecretArrayElementStaysMasked(t *testing.T) {
+	a := rawObjectTestApp(t)
+	stream := a.session.ExistingStreamSettings(domain.ProtocolInbound, 0)
+	if err := a.session.SetRawField(stream, "TLSSettings", `{"certificates":[{"key":["SECRET-PEM"]}]}`); err != nil {
+		t.Fatal(err)
+	}
+	screen := newRawObjectScreen(a, "tls", func() any { return stream }, func() any { return stream }, "TLSSettings")
+	screen.path = []apppkg.RawPathStep{apppkg.RawKey("certificates"), apppkg.RawIndex(0), apppkg.RawKey("key")}
+	screen.pathLabels = []string{"certificates", "[0]", "key"}
+	screen.reload()
+	if len(screen.entries) != 1 {
+		t.Fatalf("key 数组未展开：%#v", screen.entries)
+	}
+	spec, ok := screen.fieldSpec(screen.entries[0])
+	if !ok || !spec.Secret {
+		t.Fatalf("嵌套私钥数组元素丢失 Secret 标记：%#v ok=%v", spec, ok)
+	}
+	if view := stripANSI(screen.View(120)); strings.Contains(view, "SECRET-PEM") || !strings.Contains(view, "********") {
+		t.Fatalf("嵌套私钥未掩码：\n%s", view)
+	}
+}
+
 func indexOfRawEntry(entries []apppkg.RawObjectEntry, key string) int {
 	for i, entry := range entries {
 		if entry.Key == key {

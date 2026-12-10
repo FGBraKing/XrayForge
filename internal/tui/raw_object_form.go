@@ -174,28 +174,49 @@ func stripArrayLabel(label string) string {
 }
 
 func (s *rawObjectScreen) fieldSpec(entry app.RawObjectEntry) (domain.RawFieldSpec, bool) {
-	spec, ok := s.currentSpec()
-	if !ok {
-		return domain.RawFieldSpec{}, false
-	}
 	key := entry.Key
 	if key == "" {
 		// 数组元素沿用最近的父字段声明；字符串数组的元素仍是 string。
-		parentKey := ""
-		for i := len(s.pathLabels) - 1; i >= 0; i-- {
-			if !strings.HasPrefix(s.pathLabels[i], "[") {
-				parentKey = stripArrayLabel(s.pathLabels[i])
-				break
-			}
-		}
-		parent, ok := domain.RawFieldSpecForKey(s.goName, parentKey)
-		if ok && parent.Kind == domain.RawFieldArray {
+		if parent, ok := s.nearestParentFieldSpec(); ok && parent.Kind == domain.RawFieldArray {
 			return domain.RawFieldSpec{Name: "item", Kind: domain.RawFieldText, Secret: parent.Secret}, true
 		}
 		return domain.RawFieldSpec{}, false
 	}
+	spec, ok := s.currentSpec()
+	if !ok {
+		return domain.RawFieldSpec{}, false
+	}
 	for _, field := range spec.Fields {
 		if field.Name == key {
+			return field, true
+		}
+	}
+	return domain.RawFieldSpec{}, false
+}
+
+// nearestParentFieldSpec 在嵌套声明中查找最近的具名字段。
+// 证书等对象数组的元素已经进入嵌套 spec，需要按路径逐级解析，不能只查根 spec。
+func (s *rawObjectScreen) nearestParentFieldSpec() (domain.RawFieldSpec, bool) {
+	labels := make([]string, 0, len(s.pathLabels))
+	for _, label := range s.pathLabels {
+		if strings.HasPrefix(label, "[") {
+			continue
+		}
+		labels = append(labels, stripArrayLabel(label))
+	}
+	if len(labels) == 0 {
+		return domain.RawFieldSpec{}, false
+	}
+	parentKey := labels[len(labels)-1]
+	if len(labels) == 1 {
+		return domain.RawFieldSpecForKey(s.goName, parentKey)
+	}
+	parent, ok := domain.RawNestedObjectSpec(s.goName, labels[:len(labels)-1])
+	if !ok {
+		return domain.RawFieldSpec{}, false
+	}
+	for _, field := range parent.Fields {
+		if field.Name == parentKey {
 			return field, true
 		}
 	}
