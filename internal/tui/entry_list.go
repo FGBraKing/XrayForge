@@ -310,7 +310,14 @@ func (s *entryFormScreen) applyReveal() {
 
 func (s *entryFormScreen) Kind() screenKind { return screenForm }
 func (s *entryFormScreen) Footer() string {
-	return footerText(keyTab, keyReveal, keyBack, keySave)
+	keys := []string{keyTab, keyReveal, keyBack, keySave}
+	for _, field := range s.fields {
+		if len(enumValues(field)) > 0 {
+			keys = append([]string{keyProtocols}, keys...)
+			break
+		}
+	}
+	return footerText(keys...)
 }
 
 func (s *entryFormScreen) changed() bool {
@@ -359,6 +366,13 @@ func (s *entryFormScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			return s, cmd
 		}
 		switch key.String() {
+		case keyProtocols:
+			name := focusedFieldKey(s.form)
+			ptr := s.values[name]
+			if ptr == nil || !pushEnumPicker(s.app, name, name, s.spec, *ptr, func(value string) { *ptr = value }) {
+				s.app.message = "当前字段没有可选值"
+			}
+			return s, nil
 		case keyReveal:
 			s.reveal = !s.reveal
 			s.applyReveal()

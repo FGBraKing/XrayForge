@@ -39,6 +39,7 @@ const (
 	screenTrash
 	screenProtocols
 	screenTemplate
+	screenValuePicker
 )
 
 // App 是根模型，持有屏幕栈并统一拦截全局按键。
@@ -85,6 +86,8 @@ func screenLabel(kind screenKind) string {
 		return "sniffing"
 	case screenProtocols:
 		return "协议清单"
+	case screenValuePicker:
+		return "可选值"
 	case screenSettings:
 		return "设置"
 	case screenIssues:

@@ -47,7 +47,8 @@
 | OQ-33 | VMess/VLESS 的 `multiplex` 未纳入迁移展开表，是否构成偏差 | 评估 | 2026-12-09 关闭：按 ADR-0008 决策 2，将 `multiplex` 纳入 VMess/VLESS 展开集合（上游 `infra/conf/vmess.go:113`、`vless.go:268`）；旧节点携带时值与注释保留，不再进入 `Unmapped`。`TestMigrateMultiplexField`、`TestMigratedOutputPassesNativeValidation` 通过 | [ADR-0008](./adr/0008-legacy-outbound-migration.md) 决策 2 |
 | OQ-34 | 迁移应用后的「按 `u` 可还原」提示被通用 JSON 保存提示覆盖 | 实测 | 2026-12-09 关闭：`jsonEditScreen` 增加独立成功消息入口，迁移预览传入「已迁移为扁平 settings；返回列表后按 u 可还原」，通用 JSON 编辑仍显示「已应用 JSON 修改」。`TestCtrlKAppliesMigrationAfterConfirm` 断言消息含 `u` 与「还原」，`TestMigrationUndoRestoresLegacyShapeFromOutboundsList` 覆盖列表 `Enter` 进入→迁移→`u` 还原。真实终端记录见 [test.md](./test.md) §7.9 | [test.md](./test.md) §7.9 |
 | OQ-35 | 是否推翻 intent Q6 并内置配置模板 | 决策 | 2026-12-10 业主裁决后关闭：**推翻 Q6 的模板非范围结论**，本批内置整份配置模板与条目级场景模板；模板从上游 `https://github.com/XTLS/Xray-examples` 精选、脱敏、26.11.9 校验，产物走既有领域模型管线；Q6 的另一半「版本间迁移」仍未排期。数量与出处口径的后续修订见 OQ-36 | [ADR-0011](./adr/0011-builtin-config-templates.md) |
-| OQ-36 | 模板扩充范围、出处口径与 F1 交互 | 决策 | 2026-12-10 业主裁决后关闭：模板扩到 14 份客户端场景（典型 + 趋势协议），出处只写上游 GitHub 仓库路径、不写 `reference` 或 commit；F1 改为可选协议清单，仅空白条目套用默认协议模板，已有 `Raw` 保留；主表单只显示当前协议字段，未展开 Raw / 未知字段改用 `F2` / `F4` 入口查看 | [ADR-0012](./adr/0012-template-expansion-and-protocol-picker.md) |
+| OQ-36 | 模板扩充范围、出处口径与 F1 交互 | 决策 | 2026-12-10 业主裁决后关闭：模板扩到 14 份客户端场景（典型 + 趋势协议），出处只写上游 GitHub 仓库路径、不写 `reference` 或 commit；F1 改为可选协议清单，仅空白条目套用默认协议模板，已有 `Raw` 保留；主表单只显示当前协议字段，未展开 Raw / 未知字段改用 `F2` / `F4` 入口查看。F1 后续泛化为字段选值键，见 OQ-37 | [ADR-0012](./adr/0012-template-expansion-and-protocol-picker.md) |
+| OQ-37 | F1 是否泛化为通用字段选值键 | 决策 | 2026-12-10 业主裁决后关闭：F1 作用于当前聚焦字段，有 `Enum` 的标量字段展示声明表允许值，协议字段仍展示协议；不臆造取值，不覆盖 ShapeRaw 与无声明字段；模板继续内嵌，不引入外置目录 | [ADR-0013](./adr/0013-generic-field-value-picker.md) |
 
 ## 2. 开放
 

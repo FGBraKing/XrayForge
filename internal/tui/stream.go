@@ -124,8 +124,22 @@ func optionalStringFromValue(v reflect.Value) (string, bool) {
 }
 
 func (s *streamScalarForm) Kind() screenKind { return screenForm }
-func (s *streamScalarForm) Footer() string   { return footerForm }
+func (s *streamScalarForm) Footer() string {
+	if len(enumValues(s.field)) > 0 {
+		return footerText(keyProtocols, keyBack)
+	}
+	return footerForm
+}
 func (s *streamScalarForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
+	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyProtocols {
+		choices := enumFieldChoices(s.field, s.value)
+		if len(choices) == 0 {
+			s.app.message = "当前字段没有可选值"
+			return s, nil
+		}
+		s.app.push(newValuePicker(s.app, fieldTitle(s.field), choices, s.value, func(value string) { s.value = value }))
+		return s, nil
+	}
 	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
 		if stream := s.app.session.ExistingStreamSettings(s.kind, s.index); stream == nil && s.value == "" {
 			s.app.pop()

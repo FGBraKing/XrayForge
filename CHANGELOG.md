@@ -13,10 +13,12 @@
 - 配置库 `n` 打开模板选择：可选空白配置或 14 份内置整份配置模板，覆盖 SOCKS5、VMess、VLESS、Trojan、Shadowsocks 典型场景及 REALITY、XTLS Vision、XHTTP、gRPC、mKCP 趋势场景；模板取自上游 `https://github.com/XTLS/Xray-examples` 并脱敏，生成后可照常编辑、校验与导出。
 - 入站 / 出站 `w` 场景向导新增 VMess / Trojan / Shadowsocks 六个场景，产物与手工编辑等价。
 - 入站 / 出站协议表单的 `F1` 改为可选协议清单：方向键选择、`Enter` 选中，空白新条目载入该协议默认 settings；已有配置只切换协议名并保留原 settings。
+- `F1` 进一步泛化为当前聚焦字段的可选值选择器：协议与 `logLevel`、`domainStrategy`、`queryStrategy`、`auth`、`flow`、`security`、`method`、`network` 等声明过 Enum 的标量字段都可用；取值只来自已核实声明表。
 
 ### 变更
 
 - 协议表单按当前协议显隐字段：未展开列表与未知字段不再占主表单步骤，改用 `F4` / `F2` 入口查看；`F1` 清单仍区分「支持（有表单）」与「Xray 清单存在，未支持」。
+- `F1` 的语义从「协议选择」改为「当前字段选值」；字段没有可选值时会提示，不修改配置。模板仍为内嵌，未引入外置模板目录。
 
 - 编辑表单末字段按 `Tab` 现在循环回第一字段；条目列表的多列表切换支持 `Tab` / `Shift+Tab` 双向循环（此前 `Tab` 只在测试键值下生效）。
 - 底部提示消息（如 `Ctrl+G` 无条目列表时的提示）不再替换操作提示，改为在操作提示下一行同时显示。

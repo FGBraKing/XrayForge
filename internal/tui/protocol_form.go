@@ -30,7 +30,7 @@ type protocolForm struct {
 
 func (f *protocolForm) Kind() screenKind { return screenForm }
 func (f *protocolForm) Footer() string {
-	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  F4 settings JSON  Ctrl+K 迁移  F1 协议选择  " + footerText(keyUnknown) + "  Ctrl+S 应用"
+	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  F4 settings JSON  Ctrl+K 迁移  F1 可选值  " + footerText(keyUnknown) + "  Ctrl+S 应用"
 }
 
 func (f *protocolForm) item() (protocol, tag string) {
@@ -322,6 +322,41 @@ func setScalarFromString(v reflect.Value, text string) error {
 	return nil
 }
 
+// openFocusedValuePicker 处理协议字段之外的 F1；返回 true 表示已消费该按键。
+func (f *protocolForm) openFocusedValuePicker() bool {
+	key := focusedFieldKey(f.form)
+	if key == "" || key == "protocol" {
+		return false
+	}
+	if !strings.HasPrefix(key, "settings.") {
+		f.app.message = "当前字段没有可选值"
+		return true
+	}
+	fieldName := strings.TrimPrefix(key, "settings.")
+	var settings any
+	if f.kind == domain.ProtocolInbound {
+		settings = inboundProtocolSettings(f.app.session.Working.Inbounds[f.index])
+	} else {
+		settings = outboundProtocolSettings(f.app.session.Working.Outbounds[f.index])
+	}
+	spec, _ := protocolFormSpec(f.kind, f.protocol(), settings)
+	ptr := f.values[key]
+	if ptr == nil {
+		f.app.message = "当前字段没有可选值"
+		return true
+	}
+	title := fieldName
+	if spec != nil {
+		if field, ok := spec.Field(fieldName); ok {
+			title = fieldTitle(field)
+		}
+	}
+	if !pushEnumPicker(f.app, title, fieldName, spec, *ptr, func(value string) { *ptr = value }) {
+		f.app.message = "当前字段没有可选值"
+	}
+	return true
+}
+
 func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		if handled, cmd := wrapFormTab(f.form, f.fields, key); handled {
@@ -386,6 +421,9 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			f.app.push(newUnknownFieldsScreen(f.app, f.unknown))
 			return f, nil
 		case keyProtocols:
+			if f.openFocusedValuePicker() {
+				return f, nil
+			}
 			current := f.protocol()
 			if value := f.values["protocol"]; value != nil {
 				current = *value

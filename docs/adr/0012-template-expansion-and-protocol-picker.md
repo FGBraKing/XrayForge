@@ -2,7 +2,7 @@
 
 - 状态：已接受
 - 日期：2026-12-10
-- 修订：[ADR-0011](./0011-builtin-config-templates.md) 的模板数量与来源表述由本 ADR 更新；原 ADR 保留为历史
+- 修订：[ADR-0011](./0011-builtin-config-templates.md) 的模板数量与来源表述由本 ADR 更新；F1 的协议选择语义由 [ADR-0013](./0013-generic-field-value-picker.md) 泛化，原 ADR 保留为历史
 
 ## 背景
 

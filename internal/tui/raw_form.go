@@ -92,7 +92,31 @@ func newSegmentForm(a *App, title string, target any, spec *domain.TypeSpec, raw
 }
 
 func (s *segmentForm) Kind() screenKind { return screenForm }
-func (s *segmentForm) Footer() string   { return "Tab 切换字段  Esc 返回（保留修改）" }
+func (s *segmentForm) Footer() string {
+	footer := "Tab 切换字段  Esc 返回（保留修改）"
+	if specHasEnum(s.spec) {
+		footer += "  F1 选择可选值"
+	}
+	for _, child := range s.extra {
+		if specHasEnum(child.spec) {
+			footer += "  F1 选择可选值"
+			break
+		}
+	}
+	return footer
+}
+
+func (s *segmentForm) specFor(name string) *domain.TypeSpec {
+	if _, ok := s.spec.Field(name); ok {
+		return s.spec
+	}
+	for _, child := range s.extra {
+		if _, ok := child.spec.Field(name); ok {
+			return child.spec
+		}
+	}
+	return nil
+}
 
 func (s *segmentForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if s.form == nil {
@@ -102,6 +126,25 @@ func (s *segmentForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		if handled, cmd := wrapFormTab(s.form, s.fields, key); handled {
 			return s, cmd
 		}
+	}
+	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyProtocols {
+		name := focusedFieldKey(s.form)
+		ptr := s.values[name]
+		if ptr == nil {
+			ptr = s.scalar.values[name]
+		}
+		if ptr == nil {
+			for _, child := range s.extra {
+				if child.values[name] != nil {
+					ptr = child.values[name]
+					break
+				}
+			}
+		}
+		if ptr == nil || !pushEnumPicker(s.app, name, name, s.specFor(name), *ptr, func(value string) { *ptr = value }) {
+			s.app.message = "当前字段没有可选值"
+		}
+		return s, nil
 	}
 	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
 		if err := s.commit(); err != nil {

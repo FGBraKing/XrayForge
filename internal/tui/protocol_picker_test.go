@@ -37,6 +37,8 @@ func TestWizardSettingsMatchProtocolDefaults(t *testing.T) {
 func TestProtocolListSelectsSupportedProtocol(t *testing.T) {
 	a, form := openProtocolForm(t, `{"inbounds":[{"protocol":"socks"}],"outbounds":[]}`)
 	_ = form
+	pressTab(a) // listen -> port
+	pressTab(a) // port -> protocol
 	updateAppWithCmds(a, tea.KeyPressMsg{Code: tea.KeyF1})
 	if _, ok := a.stack[len(a.stack)-1].(*protocolListScreen); !ok {
 		t.Fatalf("F1 未打开协议清单: %T", a.stack[len(a.stack)-1])
@@ -77,6 +79,8 @@ func TestProtocolListEscKeepsFormDraft(t *testing.T) {
 	a, form := openProtocolForm(t, `{"inbounds":[{"protocol":"socks","settings":{"auth":"noauth"}}],"outbounds":[]}`)
 	draft := "draft-tag"
 	form.values["tag"] = &draft
+	pressTab(a) // listen -> port
+	pressTab(a) // port -> protocol
 	updateAppWithCmds(a, tea.KeyPressMsg{Code: tea.KeyF1})
 	pressKey(a, "esc")
 	top, ok := a.stack[len(a.stack)-1].(*inboundForm)

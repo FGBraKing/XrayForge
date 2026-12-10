@@ -2,6 +2,7 @@ package tui
 
 import (
 	"reflect"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
@@ -102,10 +103,14 @@ func fieldTitle(spec domain.FieldSpec) string {
 
 // fieldDescription 只展示已核实的 Xray 默认值，不替未核实字段补猜默认行为。
 func fieldDescription(spec domain.FieldSpec) string {
+	parts := make([]string, 0, 2)
 	if spec.Verified && spec.Default != "" {
-		return "Xray 默认值：" + spec.Default
+		parts = append(parts, "Xray 默认值："+spec.Default)
 	}
-	return ""
+	if len(enumValues(spec)) > 0 {
+		parts = append(parts, "按 F1 选择可选值")
+	}
+	return strings.Join(parts, "；")
 }
 
 // unknownFieldKeys 从协议 settings 的 Base.Extra 读取未知键，全程只读。

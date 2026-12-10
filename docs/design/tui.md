@@ -47,7 +47,7 @@ Textual 自带的屏幕栈、焦点管理、模态与控件，在 Bubble Tea 里
 | `Ctrl+E` | 导出文件 | 全局 |
 | `Ctrl+T` | 编辑传输设置 | 协议表单 |
 | `F4` | 编辑完整 settings JSON；文本输入期间也不与字符输入冲突 | 协议表单 |
-| `F1` | 选择当前方向的支持协议（载入默认模板） | 协议表单 |
+| `F1` | 选择当前聚焦字段的可选值（协议 / `FieldSpec.Enum`） | 表单 |
 | `F2` | 查看未支持字段（只读） | 协议表单 |
 | `e` | 编辑当前条目的完整 JSON | routing / DNS / balancer 等段列表 |
 | `Ctrl+L` | 编辑 policy 级别 | policy 表单 |
@@ -197,7 +197,7 @@ Xray 状态显示来自 [xray-integration.md](./xray-integration.md) §2。非 `
 - **`null` 只读**：导入时是 `null` 的字段显示为 `null（保留）`，首版不提供写 `null` 的入口（OQ-11 已关闭：确认不提供）。清空该字段即回到 `unset`。
 - 字段下方以灰字显示 Xray 的默认值，仅当该默认值 `Verified=true`。
 - **`Verified=false` 的字段带 `未核实` 徽标**：可以编辑、可以往返，但不会有必填/取值校验，界面要让用户知道这一点。
-- 协议字段说明提示 `F1`：按 `F1` 打开可选择协议清单，区分「支持（有表单）」与「Xray 清单存在，未支持」；`↑↓/j/k` 移动、`Enter` 选中、`Esc` 返回且不丢草稿。选中支持协议后，空白新条目载入默认 settings，已有 `Raw` 原样保留；清单数据来自 `domain.ProtocolInfoFor` / `domain.ProtocolNames` 的同一登记处，默认 settings 来自 `app.ProtocolDefault`。
+- `F1` 是上下文相关的字段选值键：协议字段列出 `domain.ProtocolNames` 并区分「支持（有表单）」与「Xray 清单存在，未支持」；有 `FieldSpec.Enum` 的标量字段列出已声明取值，过滤 `RemovedEnum` 与 `ShapeRaw`。`↑↓/j/k` 移动、`Enter` 选中、`Esc` 返回且不丢草稿。选中协议后空白新条目载入默认 settings，已有 `Raw` 原样保留；清单数据来自声明表同一登记处，默认 settings 来自 `app.ProtocolDefault`。写回复用各表单 `*string` 绑定与原 `commit()`，不改 Raw 的其他键。
 - 已展开的列表字段（`users`、`clients`、`accounts`）在表单里以条目数与 `Ctrl+G` 提示出现，不生成标量输入框；`Ctrl+G` 打开按声明表驱动的条目列表，支持 `n` 新增、`d` 删除、`J`/`K` 排序、`Tab`/`Shift+Tab` 双向循环切换列表、`p` 显示/隐藏凭据、`Enter` 逐条编辑。列表改动直接写入工作副本，`Esc`/`Ctrl+S` 返回时协议表单重建以刷新条目数。
 - 底部提示行常驻显示当前屏幕操作提示；有消息时消息另起一行追加，不替换操作提示。
 - 未展开的列表字段不占主表单步骤；原值不丢，按 `F4` 查看/编辑完整 settings JSON。
