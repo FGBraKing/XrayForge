@@ -280,12 +280,14 @@ streamSettings · inbounds[0]  network=ws security=tls
   sockopt          高级  未设置 · Enter 编辑 JSON
 ```
 
-- `↑` / `↓` 或 `j` / `k` 移动，`Tab` / `Shift+Tab` 循环切换字段；`Enter` 编辑：标量字段打开单字段表单，`ShapeRaw` 字段打开 JSON 编辑器。
+- `↑` / `↓` 或 `j` / `k` 移动，`Tab` / `Shift+Tab` 循环切换字段；`Enter` 编辑：标量字段打开单字段表单，`ShapeRaw` 字段打开结构化子对象编辑器（`finalmask` 暂为完整 JSON）。
 - 默认视图只保留兼容字段与 `sockopt`；底部显示被隐藏的数量。按 `a` 切换全量视图，不兼容字段前标注原因（如 `[仅 network=grpc 时生效]`），已填写的值不会因切换或改选项被删除。
 - 兼容判定只依据 `reference/` 对齐版本源码：`method` 覆盖 `network`；`raw`/`tcp`、`xhttp`/`splithttp`、`kcp`/`mkcp`、`ws`/`websocket` 为别名；`security=reality` 时 `realitySettings` 保持可见，`network` 不受支持时在标题下给出警告（见 [transport_internet.go](../../reference/Xray-core-latest/infra/conf/transport_internet.go) L18-L48、L82-L152）。
 - 标量字段支持 `F1` 选值；选中后立即刷新列表与表单视图，不依赖后续按键触发重绘。
-- `tlsSettings`、`realitySettings`、各传输设置与 `sockopt` 等 Raw 子对象 `Enter` 后进入「键 / 类型 / 当前值」列表：`string` / `number` / `bool` 按单行输入编辑，`object` / `array` / `null` 打开该键的 JSON 编辑器；`n` 新增键，`d` 删除键（需确认），`e` 或 `F4` 打开完整 JSON 兜底。只改写目标键，其余键的顺序、注释与未知键保持不变；空子对象在首次写入时才创建。见 [ADR-0015](../adr/0015-raw-object-structured-editing.md)。
-- JSON 编辑器按终端高度铺满可视区，随窗口缩放调整，底部显示总行数；内容超出可视区时提示 `PgUp` / `PgDn` 滚动。`Enter` 只换行，`Ctrl+S` 保存并校验语法，`Esc` 返回；`streamSettings` 为空时只在用户实际写入后创建，浏览不改变三态。
+- `tlsSettings`、`realitySettings`、各传输设置与 `sockopt` 等 Raw 子对象 `Enter` 后进入「键 / 类型 / 当前值」列表：`string` / `number` / `bool` 按单行输入编辑，已核实枚举（如 XHTTP `mode`、sockopt `domainStrategy`、证书 `usage`）用 `F1` 选值；`object` / `array` 逐层进入，对象/数组节点可新增成员或元素，`d` 删除当前成员，`h` / `Esc` 返回上级。`e` 或 `F4` 打开当前节点的完整 JSON 编辑器。只改写目标节点，其余键的顺序、注释与未知键保持不变；空子对象在首次写入时才创建。
+- 字段元数据来自 `domain.RawObjectSpecs` / `RawNestedObjectSpec`：覆盖 TLS、REALITY、RAW/TCP、XHTTP/SplitHTTP、mKCP、gRPC、WS、HTTPUpgrade、Hysteria、MASQUE、XDrive、sockopt，以及 certificates、xmux、happyEyeballs、s3、masquerade、warp、customSockopt 等嵌套对象。已核实字段在光标行下显示说明，私钥/口令默认掩码；未登记键仍可编辑并明确标注「未登记」，不猜测语义。字段级范围约束继续由 `field.*` 规则和 Xray 原生校验负责，不在 TUI 复制一份易漂移的范围表。
+- `address`（`Optional[jsonx.Value]`）与 `port`（`uint16`）使用专用标量表单，`method` 复用枚举表单，`finalmask` 使用完整 JSON 编辑。协议表单末尾的「传输设置 streamSettings」是可聚焦入口，`Enter` 与 `Ctrl+T` 均可进入。
+- JSON 编辑器按终端高度铺满可视区，随窗口缩放调整，底部显示总行数与即时「语法：可解析 / 错误」状态；内容超出可视区时提示 `PgUp` / `PgDn` 滚动。`Enter` 只换行，`Ctrl+S` 保存并校验语法，`Esc` 返回；`streamSettings` 为空时只在用户实际写入后创建，浏览不改变三态。
 
 ## 5. 状态与数据流
 

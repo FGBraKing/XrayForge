@@ -162,9 +162,11 @@ VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` �
 
 条目列表内支持 `n` 新增、`d` 删除、`J` / `K` 排序、`Tab` / `Shift+Tab` 循环切换列表、`p` 显隐凭据、`Enter` 编辑。表单字段在末项按 `Tab` 会循环回首项。底部操作提示常驻，提示消息另起一行显示。
 
-按 `Ctrl+T` 打开传输设置（`streamSettings`）：字段按「基础 / 安全 / 传输 / 高级」分组并显示当前值，默认只显示与当前 `network` / `security` 兼容的字段；底部显示被隐藏的数量，按 `a` 可展开全部字段并查看不生效原因。`↑` / `↓` 或 `j` / `k` 移动，`Tab` / `Shift+Tab` 也可循环切换字段。标量字段按 `Enter` 编辑、`F1` 选值；`tlsSettings`、`realitySettings`、`sockopt` 等对象字段按 `Enter` 进入「键 / 类型 / 当前值」列表：标量键直接编辑，对象/数组键进入该键的 JSON 编辑器，`n` 新增键、`d` 删除键、`e` 打开完整 JSON 兜底。子对象编辑只改写选中的键，未知键与顺序原样保留；编辑器按终端高度铺满，`PgUp` / `PgDn` 滚动，`Ctrl+S` 保存，`Esc` 返回。
+按 `Ctrl+T` 打开传输设置（`streamSettings`）：字段按「基础 / 安全 / 传输 / 高级」分组并显示当前值，默认只显示与当前 `network` / `security` 兼容的字段；底部显示被隐藏的数量，按 `a` 可展开全部字段并查看不生效原因。`↑` / `↓` 或 `j` / `k` 移动，`Tab` / `Shift+Tab` 也可循环切换字段。标量字段按 `Enter` 编辑、`F1` 选值；`address`、`port` 使用专用表单，`finalmask` 使用完整 JSON。
 
-当前选择与已有配置冲突时，总览会在对应段显示 `⚠`，`Ctrl+V` 的校验结果会列出原因，例如「`streamSettings.grpcSettings` 在当前 `network=ws`、`security=tls` 下不生效」；`security=reality` 搭配不支持的 `network` 会给出 error。原值不会自动删除。
+`tlsSettings`、`realitySettings`、`sockopt` 等对象字段按 `Enter` 进入「键 / 类型 / 当前值」列表：已核实字段会在光标行下显示说明，私钥和口令默认掩码；枚举值可按 `F1` 选择。对象和数组可逐层进入（例如 `certificates` → `[0]`），`n` 新增键或数组元素，`d` 删除当前项，`h` / `Esc` 返回上级，`e` 编辑当前节点的完整 JSON。未登记的新键不会丢失，会标记为「未登记」并继续原样保留。只改写选中的节点，其他键的顺序与注释不变。JSON 编辑器按终端高度铺满并即时显示语法状态，`PgUp` / `PgDn` 滚动，`Ctrl+S` 保存，`Esc` 返回。
+
+协议表单末尾另有「传输设置 streamSettings」入口，聚焦后按 `Enter` 与 `Ctrl+T` 等价。当前选择与已有配置冲突时，总览会在对应段显示 `⚠`，`Ctrl+V` 的校验结果会列出原因，例如「`streamSettings.grpcSettings` 在当前 `network=ws`、`security=tls` 下不生效」；`security=reality` 搭配不支持的 `network` 会给出 error。原值不会自动删除。
 
 ### 4.3 旧形态出站迁移
 

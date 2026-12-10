@@ -404,6 +404,32 @@ XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./... -count=1
 当次实测：`go build ./...`、`go vet ./...` 通过，`golangci-lint run` 输出 `0 issues.`；`-race` 全量 11 个包全部 `ok`。
 
 
+### 7.17 2026-12-11 B4～B7 嵌套字段与入口终端复验
+
+对应 [reviews/2026-12-11-ui-compatibility-review.md](./reviews/2026-12-11-ui-compatibility-review.md) B4～B7。环境：`go build -o /tmp/xf-b47/xrayforge ./cmd/xrayforge`；tmux 120×40；隔离 `HOME=/tmp/xf-b47/home`；合成 VLESS + WS + TLS，`tlsSettings` 含 `serverName`、`alpn` 与 `certificates[0]`，无真实证书或凭据。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| 协议表单传输入口 | 通过 | 在协议表单多次 `Tab` 可聚焦「传输设置 streamSettings」，显示 `network=ws security=tls · Enter 打开`；自动化 `TestProtocolFormStreamEntryOpensStreamScreen` |
+| TLS 顶层结构化 | 通过 | `tlsSettings` 显示「3 项 · 字段已核实」以及 `serverName string example.com`、`alpn array`、`certificates array` |
+| 证书数组递归 | 通过 | `certificates` 进入数组，再 Enter 进入 `[0]`，标题为 `streamSettings.tlsSettings.certificates.[0]`，显示 `certificateFile` / `keyFile`；`h` 可逐级返回 |
+| 地址 / 端口 / method | 通过（自动化） | `address`、`port` 使用专用表单并写回 `Optional` / `uint16`，`method` 保持枚举；`TestStreamAddressAndPortStructuredEditing` 覆盖写入与越界端口拒绝 |
+| JSON 即时语法状态 | 通过 | 在节点按 `e` 后底部显示「语法：JSON/JSONC 可解析」与行数；`TestJSONEditorSyntaxStatus` 覆盖非法内容 |
+| 真实 Xray 校验 | 通过 | `XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test ./internal/app -run TestStructuredStreamObjectPassesNativeValidation -v`：PASS；结构化写入 TLS `serverName`/`alpn`、WS `path`、sockopt `domainStrategy` 后 26.11.9 无 `xray.config_rejected` |
+| 退出与清理 | 通过 | 放弃未保存修改退出，tmux 会话结束，临时目录删除 |
+
+自动化对应：`TestRawFieldSpecsCoverEveryStreamObject`、`TestRawNestedCertificateArrayEditing`、`TestRawStringArrayEditsElementAsText`、`TestRawSecretAndUnknownFieldDisplay`、`TestStreamAddressAndPortStructuredEditing`、`TestProtocolFormStreamEntryOpensStreamScreen`、`TestJSONEditorSyntaxStatus`、`TestStructuredStreamObjectPassesNativeValidation`。
+
+```bash
+gofmt -l internal cmd
+go build ./...
+go vet ./...
+golangci-lint run ./...
+XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./... -count=1
+```
+
+当次实测：`gofmt -l internal cmd` 无输出；`go build`、`go vet` 通过；`golangci-lint run` 输出 `0 issues.`；`-race` 全量 11 个包全部 `ok`。
+
 ## 8. 文档一致性检查
 
 文档层面的漂移已由 `internal/arch/doc_test.go` 工具化，随 `go test ./internal/arch/...` 执行；这是 DEBT-06 的偿还证据，本地门禁即当前唯一门禁：

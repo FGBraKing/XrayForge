@@ -10,6 +10,8 @@
 
 ### 新增
 
+- 传输设置的子对象支持逐层结构化编辑：TLS、REALITY、各传输协议与 sockopt 的已核实字段显示说明，枚举可用 `F1` 选择，私钥/口令默认掩码；`certificates`、`xmux`、`happyEyeballs`、`s3`、`masquerade`、`warp` 等对象和数组可继续进入，支持新增键/元素、删除与返回上级。未登记键继续保留并明确标注，复杂值可随时用完整 JSON 编辑。
+- 协议表单新增可聚焦的「传输设置 streamSettings」入口；`address` 与 `port` 可直接在传输设置中编辑，JSON 编辑器底部即时显示语法是否可解析。
 - 配置库 `n` 打开模板选择：可选空白配置或 28 份内置整份配置模板，其中 14 份客户端与 14 份对应的服务端场景，覆盖 SOCKS5、VMess、VLESS、Trojan、Shadowsocks 典型场景及 REALITY、XTLS Vision、XHTTP、gRPC、mKCP 趋势场景；模板取自上游 `https://github.com/XTLS/Xray-examples` 并脱敏，生成后可照常编辑、校验与导出。服务端模板的证书、REALITY 私钥与密码为占位值，运行前需替换。
 - 入站 / 出站 `w` 场景向导新增 VMess / Trojan / Shadowsocks 六个场景，产物与手工编辑等价。
 - 入站 / 出站协议表单的 `F1` 改为可选协议清单：方向键选择、`Enter` 选中，空白新条目载入该协议默认 settings；已有配置只切换协议名并保留原 settings。
