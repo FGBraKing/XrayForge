@@ -18,9 +18,10 @@ const zeroTemplateUUID = "00000000-0000-0000-0000-000000000000"
 
 func TestBuiltinTemplatesDeclaredAndSanitized(t *testing.T) {
 	tpls := ListTemplates()
-	if len(tpls) != 14 {
-		t.Fatalf("模板数量 = %d，期望 14", len(tpls))
+	if len(tpls) != 28 {
+		t.Fatalf("模板数量 = %d，期望 28", len(tpls))
 	}
+	clients, servers := 0, 0
 	seen := map[string]bool{}
 	uuidPattern := regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
 	blocked := []string{"{{", "/path/to/", "your password", "1.2.3.4", "love@example.com"}
@@ -29,6 +30,14 @@ func TestBuiltinTemplatesDeclaredAndSanitized(t *testing.T) {
 			t.Fatalf("模板 ID 为空或重复: %q", tpl.ID)
 		}
 		seen[tpl.ID] = true
+		if strings.HasSuffix(tpl.ID, "-server") {
+			servers++
+			if !strings.HasSuffix(tpl.Name, "服务端") || tpl.File != tpl.ID+".jsonc" {
+				t.Errorf("服务端模板 %s 名称或文件名不符: %+v", tpl.ID, tpl)
+			}
+		} else {
+			clients++
+		}
 		if !strings.HasPrefix(tpl.Source, templateSourceBase) || strings.Contains(tpl.Source, "reference") || tpl.File == "" {
 			t.Fatalf("模板 %s 出处不是上游仓库 URL 或缺少嵌入文件名: %+v", tpl.ID, tpl)
 		}
@@ -49,6 +58,9 @@ func TestBuiltinTemplatesDeclaredAndSanitized(t *testing.T) {
 		if tpl.ID == "trojan-tls-client" && !bytes.Contains(text, []byte("CHANGE_ME")) {
 			t.Error("Trojan 模板应含 CHANGE_ME 密码占位")
 		}
+	}
+	if clients != 14 || servers != 14 {
+		t.Fatalf("模板角色数量 = %d 客户端 / %d 服务端，期望各 14", clients, servers)
 	}
 	tpls[0].ID = "mutated"
 	if ListTemplates()[0].ID == "mutated" {

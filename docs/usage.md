@@ -51,7 +51,7 @@ xrayforge --version       # 显示版本
 按 `n` 打开新建选择屏，`↑` / `↓` 或 `j` / `k` 选择，`Enter` 创建，`Esc` 返回配置库且不创建任何配置：
 
 - **空白配置**：默认名「未命名配置」，内容只有空的 `inbounds` 与 `outbounds` 数组，不会自动写入 Xray 的默认值。
-- **内置模板**：从上游 `https://github.com/XTLS/Xray-examples` 精选并脱敏的整份配置，共 14 份客户端场景，覆盖 SOCKS5、VMess、VLESS、Trojan、Shadowsocks 的典型用法，以及 REALITY、XTLS Vision、XHTTP、gRPC、mKCP 等趋势用法；配置名取模板名，之后可用 `r` 重命名。
+- **内置模板**：从上游 `https://github.com/XTLS/Xray-examples` 精选并脱敏的整份配置，共 28 份，其中 14 份客户端场景与 14 份对应的服务端场景，覆盖 SOCKS5、VMess、VLESS、Trojan、Shadowsocks 的典型用法，以及 REALITY、XTLS Vision、XHTTP、gRPC、mKCP 等趋势用法；服务端模板的 TLS 证书路径、REALITY 私钥、用户名密码等均为占位，实际运行前必须替换；配置名取模板名，之后可用 `r` 重命名。
 
 模板里的 `example.com`、`CHANGE_ME`、全零 UUID、示例公钥与路径都是占位值，必须替换成自己的服务器信息； Trojan / VMess 的弃用警告来自 Xray 本身，不影响配置读取。模板生成后与手工配置完全等价：可逐段编辑、校验、保存和导出，返回条目列表后也可用 `u` 还原。来源与替换说明见 [ADR-0011](./adr/0011-builtin-config-templates.md) 与 [ADR-0012](./adr/0012-template-expansion-and-protocol-picker.md)。
 

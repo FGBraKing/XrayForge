@@ -1,0 +1,32 @@
+{
+    "log": {},
+    "inbounds": [
+        {
+            "protocol": "trojan",
+            "listen": "0.0.0.0",
+            "port": 443,
+            "settings": {
+                "clients": [
+                    {
+                        "password": "CHANGE_ME"
+                    }
+                ]
+            },
+            "streamSettings": {
+                "network": "grpc",
+                "grpcSettings": {
+                    "serviceName": "CHANGE_ME"
+                },
+                "security": "tls",
+                "tlsSettings": {}
+            },
+            "tag": "proxy"
+        }
+    ],
+    "outbounds": [
+        {
+            "protocol": "freedom",
+            "tag": "direct"
+        }
+    ]
+}

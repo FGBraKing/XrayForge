@@ -119,7 +119,7 @@ ConfigList（配置列表）
 
 Xray 状态显示来自 [xray-integration.md](./xray-integration.md) §2。非 `Ready` 时显示为高亮警告，例如 `Xray: 未配置（按 , 设置）`。
 
-配置库 `n` 先进入模板选择屏：首项是空白配置，其后是 `app.ListTemplates()` 返回的 14 份内置模板；`Enter` 调用 `CreateFromTemplate` 并打开新会话，`Esc` 只返回列表不创建。模板声明留在 `app` 层，TUI 仅通过 `ConfigServiceView` 读取，不在表现层解析 JSONC。模板出处统一写上游 `https://github.com/XTLS/Xray-examples`，不以本地路径指代；产物与手工配置共用同一工作副本与表单，来源说明见 [ADR-0012](../adr/0012-template-expansion-and-protocol-picker.md)。
+配置库 `n` 先进入模板选择屏：首项是空白配置，其后是 `app.ListTemplates()` 返回的 28 份内置模板（14 份客户端、14 份服务端）；`Enter` 调用 `CreateFromTemplate` 并打开新会话，`Esc` 只返回列表不创建。模板声明留在 `app` 层，TUI 仅通过 `ConfigServiceView` 读取，不在表现层解析 JSONC。模板出处统一写上游 `https://github.com/XTLS/Xray-examples`，不以本地路径指代；产物与手工配置共用同一工作副本与表单，来源说明见 [ADR-0012](../adr/0012-template-expansion-and-protocol-picker.md) 与 [ADR-0014](../adr/0014-server-templates-and-field-navigation.md)。
 
 ### 4.2 配置总览
 
