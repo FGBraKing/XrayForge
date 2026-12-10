@@ -20,30 +20,26 @@ type ConfigTemplate struct {
 //go:embed templates/*.jsonc
 var templateFiles embed.FS
 
+// templateSourceBase 是模板出处的唯一前缀；不写本地路径，也不写 commit。
+const templateSourceBase = "https://github.com/XTLS/Xray-examples/blob/main/"
+
 // templateDeclarations 是模板元数据的唯一事实来源；每次返回新切片，避免包级可变状态。
 func templateDeclarations() []ConfigTemplate {
 	return []ConfigTemplate{
-		{
-			ID:          "vless-tls-client",
-			Name:        "VLESS over TLS 客户端（本机代理）",
-			Description: "本机 SOCKS/HTTP 入站 + VLESS over TLS 出站；填好 UUID 与服务器地址即可用",
-			File:        "vless-tls-client.jsonc",
-			Source:      "reference/Xray-examples/VLESS-TCP-TLS/config_client.jsonc",
-		},
-		{
-			ID:          "vmess-tcp-client",
-			Name:        "VMess over TCP 客户端（本机代理）",
-			Description: "本机 SOCKS/HTTP 入站 + VMess over TCP 出站；填好 UUID 与服务器地址即可用",
-			File:        "vmess-tcp-client.jsonc",
-			Source:      "reference/Xray-examples/VMess-TCP/config_client.jsonc",
-		},
-		{
-			ID:          "trojan-tls-client",
-			Name:        "Trojan over TLS 客户端（本机代理）",
-			Description: "本机 SOCKS 入站 + Trojan over TLS 出站；填好密码与服务器地址即可用",
-			File:        "trojan-tls-client.jsonc",
-			Source:      "reference/Xray-examples/Trojan-TCP-TLS (minimal)/config_client.jsonc",
-		},
+		{ID: "socks5-tls-client", Name: "SOCKS5 over TLS 客户端", Description: "本机 SOCKS/HTTP 入站 + 上游 SOCKS5 over TLS；替换地址与用户名密码", File: "socks5-tls-client.jsonc", Source: templateSourceBase + "Socks5-TLS/config_client.jsonc"},
+		{ID: "vmess-tcp-client", Name: "VMess over TCP 客户端", Description: "本机 SOCKS/HTTP 入站 + VMess over TCP；替换 UUID 与服务器地址", File: "vmess-tcp-client.jsonc", Source: templateSourceBase + "VMess-TCP/config_client.jsonc"},
+		{ID: "vmess-ws-tls-client", Name: "VMess over WebSocket + TLS 客户端", Description: "VMess + WebSocket + TLS；替换 UUID、地址与 TLS serverName", File: "vmess-ws-tls-client.jsonc", Source: templateSourceBase + "VMess-Websocket-TLS/config_client.jsonc"},
+		{ID: "vless-tcp-client", Name: "VLESS over TCP 客户端", Description: "本机 SOCKS/HTTP 入站 + VLESS over TCP；替换地址与 UUID（无 TLS 时本机地址仅作占位）", File: "vless-tcp-client.jsonc", Source: templateSourceBase + "VLESS-TCP/config_client.jsonc"},
+		{ID: "vless-tls-client", Name: "VLESS over TLS 客户端", Description: "本机 SOCKS/HTTP 入站 + VLESS over TLS；替换 UUID、地址与 serverName", File: "vless-tls-client.jsonc", Source: templateSourceBase + "VLESS-TCP-TLS/config_client.jsonc"},
+		{ID: "vless-ws-tls-client", Name: "VLESS over WebSocket + TLS 客户端", Description: "VLESS + WebSocket + TLS；替换 UUID、地址、serverName 与 path", File: "vless-ws-tls-client.jsonc", Source: templateSourceBase + "VLESS-TCP-TLS-WS/config_client_ws_tls.jsonc"},
+		{ID: "vless-reality-client", Name: "VLESS + REALITY 客户端", Description: "VLESS + REALITY；替换 UUID、地址、公钥与 serverName", File: "vless-reality-client.jsonc", Source: templateSourceBase + "VLESS-TCP-REALITY (without being stolen)/config_client.jsonc"},
+		{ID: "vless-vision-reality-client", Name: "VLESS + XTLS Vision + REALITY 客户端", Description: "VLESS + Vision 流控 + REALITY；替换 UUID、地址、公钥与 serverName", File: "vless-vision-reality-client.jsonc", Source: templateSourceBase + "VLESS-TCP-XTLS-Vision-REALITY/config_client.jsonc"},
+		{ID: "vless-xhttp-reality-client", Name: "VLESS + XHTTP + REALITY 客户端", Description: "VLESS + XHTTP + REALITY（趋势场景）；替换 UUID、地址、path 与公钥", File: "vless-xhttp-reality-client.jsonc", Source: templateSourceBase + "VLESS-XHTTP-Reality/minimal-steal_others/client.jsonc"},
+		{ID: "vless-grpc-client", Name: "VLESS over gRPC 客户端", Description: "VLESS + gRPC + TLS；替换 UUID、地址与 serviceName", File: "vless-grpc-client.jsonc", Source: templateSourceBase + "VLESS-GRPC/client.jsonc"},
+		{ID: "vless-mkcp-client", Name: "VLESS over mKCP 客户端", Description: "VLESS + mKCP；替换 UUID、地址与 seed（本机地址仅作占位）", File: "vless-mkcp-client.jsonc", Source: templateSourceBase + "VLESS-mKCPSeed/config_client.jsonc"},
+		{ID: "trojan-tls-client", Name: "Trojan over TLS 客户端", Description: "本机 SOCKS 入站 + Trojan over TLS；替换密码与服务器地址", File: "trojan-tls-client.jsonc", Source: templateSourceBase + "Trojan-TCP-TLS (minimal)/config_client.jsonc"},
+		{ID: "trojan-grpc-client", Name: "Trojan over gRPC 客户端", Description: "Trojan + gRPC + TLS；替换密码、地址与 serviceName", File: "trojan-grpc-client.jsonc", Source: templateSourceBase + "Trojan-gRPC-Caddy2／Nginx/client.jsonc"},
+		{ID: "shadowsocks-tcp-client", Name: "Shadowsocks over TCP 客户端", Description: "本机 SOCKS/HTTP 入站 + Shadowsocks；替换密码与服务器地址", File: "shadowsocks-tcp-client.jsonc", Source: templateSourceBase + "Shadowsocks-TCP/client.jsonc"},
 	}
 }
 

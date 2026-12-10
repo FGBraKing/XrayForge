@@ -136,6 +136,7 @@ XrayForge/
 │   │   ├── config_service.go · settings_service.go · validation_service.go
 │   │   ├── templates.go           # 内置模板声明与创建入口
 │   │   ├── templates/             # go:embed 的模板 JSONC（官方示例精选脱敏）
+│   │   ├── protocol_defaults.go   # 协议默认 settings：仅用于空白新条目
 │   │   └── errors.go              # UserError
 │   └── tui/
 │       ├── app.go                 # 根模型、屏幕栈、全局按键

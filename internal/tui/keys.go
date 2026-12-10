@@ -18,6 +18,7 @@ const (
 	keyReveal     = "ctrl+b"
 	keyJSON       = "f4"
 	keyProtocols  = "f1"
+	keyUnknown    = "f2"
 	keyLevels     = "ctrl+l"
 	keySettings   = ","
 	keyHelp       = "?"
@@ -54,7 +55,8 @@ func keyHints() []keyHint {
 		{keyStream, "Ctrl+T", "编辑传输设置", "传输", "协议表单"},
 		{keyEntryList, "Ctrl+G", "打开协议条目列表", "条目列表", "协议表单"},
 		{keyMigrate, "Ctrl+K", "旧形态迁移为扁平 settings（出站）", "迁移", "协议表单"},
-		{keyProtocols, "F1", "查看当前方向支持的协议", "协议清单", "协议表单"},
+		{keyProtocols, "F1", "选择当前方向支持的协议（载入默认模板）", "协议选择", "协议表单"},
+		{keyUnknown, "F2", "查看未支持字段（只读）", "未支持字段", "协议表单"},
 		{keyReveal, "Ctrl+B", "显示/隐藏凭据", "凭据显隐", "条目表单"},
 		{keyLevels, "Ctrl+L", "编辑 policy 级别", "级别", "policy 表单"},
 		{keySettings, ",", "Xray 设置", "设置", "配置库"},

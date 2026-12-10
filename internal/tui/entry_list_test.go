@@ -49,10 +49,16 @@ func TestProtocolFormExposesTypedLists(t *testing.T) {
 		t.Fatal("标量字段仍应生成输入框")
 	}
 	view := form.View(100)
-	for _, want := range []string{"users", "clients", "fallbacks", "Ctrl+G"} {
+	for _, want := range []string{"users", "clients", "Ctrl+G"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("表单未显示 %q:\n%s", want, view)
 		}
+	}
+	if strings.Contains(view, "fallbacks") {
+		t.Errorf("未展开字段不应占主表单步骤:\n%s", view)
+	}
+	if !strings.Contains(form.Footer(), "F2") {
+		t.Error("底部提示应提供 F2 未支持字段入口")
 	}
 	_ = a
 }

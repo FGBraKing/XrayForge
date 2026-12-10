@@ -18,8 +18,8 @@ const zeroTemplateUUID = "00000000-0000-0000-0000-000000000000"
 
 func TestBuiltinTemplatesDeclaredAndSanitized(t *testing.T) {
 	tpls := ListTemplates()
-	if len(tpls) != 3 {
-		t.Fatalf("模板数量 = %d，期望 3", len(tpls))
+	if len(tpls) != 14 {
+		t.Fatalf("模板数量 = %d，期望 14", len(tpls))
 	}
 	seen := map[string]bool{}
 	uuidPattern := regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
@@ -29,8 +29,8 @@ func TestBuiltinTemplatesDeclaredAndSanitized(t *testing.T) {
 			t.Fatalf("模板 ID 为空或重复: %q", tpl.ID)
 		}
 		seen[tpl.ID] = true
-		if !strings.HasPrefix(tpl.Source, "reference/Xray-examples/") || tpl.File == "" {
-			t.Fatalf("模板 %s 缺少出处或嵌入文件名: %+v", tpl.ID, tpl)
+		if !strings.HasPrefix(tpl.Source, templateSourceBase) || strings.Contains(tpl.Source, "reference") || tpl.File == "" {
+			t.Fatalf("模板 %s 出处不是上游仓库 URL 或缺少嵌入文件名: %+v", tpl.ID, tpl)
 		}
 		text, err := TemplateText(tpl.ID)
 		if err != nil {

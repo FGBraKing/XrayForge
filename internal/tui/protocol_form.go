@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 
+	apppkg "XrayForge/internal/app"
 	"XrayForge/internal/domain"
 )
 
@@ -29,7 +30,7 @@ type protocolForm struct {
 
 func (f *protocolForm) Kind() screenKind { return screenForm }
 func (f *protocolForm) Footer() string {
-	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  F4 settings JSON  Ctrl+K 迁移  F1 协议清单  Ctrl+S 应用"
+	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  F4 settings JSON  Ctrl+K 迁移  F1 协议选择  " + footerText(keyUnknown) + "  Ctrl+S 应用"
 }
 
 func (f *protocolForm) item() (protocol, tag string) {
@@ -86,15 +87,8 @@ func (f *protocolForm) rebuild() {
 					fields = append(fields, huh.NewNote().
 						Title(fmt.Sprintf("%s · %d 项", fieldTitle(field), fieldValue.Len())).
 						Description(fmt.Sprintf("Ctrl+G 打开条目列表（当前 %d 个可编辑列表）", len(f.lists))))
-				} else {
-					desc := "当前版本无专用编辑控件；按 F4 编辑完整 settings JSON"
-					if !field.Verified {
-						desc = "子结构未核实；按 F4 编辑完整 settings JSON"
-					}
-					fields = append(fields, huh.NewNote().
-						Title(fieldTitle(field)+"（未展开，原样保留）").
-						Description(desc))
 				}
+				// 未展开字段不占主表单步骤；完整内容用 F4 查看。
 				continue
 			}
 			// Address 虽为 Raw，但底层是 Optional[jsonx.Value]，可安全编辑字符串。
@@ -119,14 +113,8 @@ func (f *protocolForm) rebuild() {
 	fields = append(fields, huh.NewNote().
 		Title("streamSettings · Ctrl+T · settings JSON · F4").
 		Description("Ctrl+T 编辑传输；F4 查看/整体替换完整 settings；Ctrl+G 管理已展开的条目列表。"))
+	// 未支持字段只保留 F2 只读入口，不占主表单步骤。
 	f.unknownNote = nil
-	if len(f.unknown) > 0 {
-		f.unknownNote = huh.NewNote().
-			Title(fmt.Sprintf("未支持字段 %d 个 · Enter 查看", len(f.unknown))).
-			Description("只读列出，不参与编辑；原值原样保留。").
-			Next(true).NextLabel("查看")
-		fields = append(fields, f.unknownNote)
-	}
 	f.fields = fields
 	group := huh.NewGroup(fields...).Title(fmt.Sprintf("%ss[%d] · %s", kindName(f.kind), f.index, protocol))
 	f.form = huh.NewForm(group).WithShowHelp(false).WithShowErrors(true)
@@ -349,10 +337,6 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		}
 		switch key.String() {
 		case keyEnter:
-			if f.unknownNote != nil && f.form.GetFocusedField() == f.unknownNote {
-				f.app.push(newUnknownFieldsScreen(f.app, f.unknown))
-				return f, nil
-			}
 		case keyBack:
 			if err := f.commit(); err != nil {
 				f.app.message = err.Error()
@@ -398,12 +382,36 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 				return f.app.session.SetProtocolSettingsJSON(f.kind, f.index, raw)
 			}))
 			return f, nil
+		case keyUnknown:
+			f.app.push(newUnknownFieldsScreen(f.app, f.unknown))
+			return f, nil
 		case keyProtocols:
 			current := f.protocol()
 			if value := f.values["protocol"]; value != nil {
 				current = *value
 			}
-			f.app.push(newProtocolListScreen(f.app, f.kind, current))
+			f.app.push(newProtocolListScreen(f.app, f.kind, current, func(protocol string) {
+				if err := f.commit(); err != nil {
+					f.app.message = err.Error()
+					return
+				}
+				defaultSettings, ok := apppkg.ProtocolDefault(f.kind, protocol)
+				if !ok {
+					f.app.message = "该协议没有可套用的默认模板，请手工填写 settings"
+					return
+				}
+				wasEmpty := f.app.session.ProtocolSettingsEmpty(f.kind, f.index)
+				if err := f.app.session.ApplyProtocolDefault(f.kind, f.index, protocol, defaultSettings); err != nil {
+					f.app.message = err.Error()
+					return
+				}
+				f.protocolFormRebuild()
+				if wasEmpty {
+					f.app.message = "已选择协议并载入默认 settings；可继续编辑所有字段"
+				} else {
+					f.app.message = "协议已切换；原 settings 原样保留，请按新协议核对字段"
+				}
+			}))
 			return f, nil
 		case keyMigrate:
 			if f.kind != domain.ProtocolOutbound {
@@ -470,22 +478,61 @@ func (a *App) openOutbound(index int) {
 	a.push(form)
 }
 
-// protocolListScreen 只读列出当前方向的协议清单，不写回表单值。
+// protocolListScreen 列出当前方向的协议，可选择支持协议并回调父表单。
 type protocolListScreen struct {
-	app     *App
-	kind    domain.ProtocolKind
-	current string
+	app      *App
+	kind     domain.ProtocolKind
+	current  string
+	cursor   int
+	onSelect func(string)
 }
 
-func newProtocolListScreen(a *App, kind domain.ProtocolKind, current string) *protocolListScreen {
-	return &protocolListScreen{app: a, kind: kind, current: current}
+func newProtocolListScreen(a *App, kind domain.ProtocolKind, current string, onSelect func(string)) *protocolListScreen {
+	s := &protocolListScreen{app: a, kind: kind, current: current, onSelect: onSelect}
+	for i, name := range domain.ProtocolNames(kind) {
+		if name == current {
+			s.cursor = i
+			break
+		}
+	}
+	return s
 }
 
 func (s *protocolListScreen) Kind() screenKind { return screenProtocols }
-func (s *protocolListScreen) Footer() string   { return footerText(keyBack) }
+func (s *protocolListScreen) Footer() string {
+	return "↑↓/j k 选择  Enter 选中  Esc 返回（不丢修改）"
+}
 
 func (s *protocolListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
+	key, ok := msg.(tea.KeyPressMsg)
+	if !ok {
+		return s, nil
+	}
+	names := domain.ProtocolNames(s.kind)
+	switch key.String() {
+	case keyUp, "k":
+		if s.cursor > 0 {
+			s.cursor--
+		}
+	case keyDown, "j":
+		if s.cursor < len(names)-1 {
+			s.cursor++
+		}
+	case keyEnter:
+		if len(names) == 0 {
+			return s, nil
+		}
+		name := names[s.cursor]
+		info, _ := domain.ProtocolInfoFor(s.kind, name)
+		if !info.Supported {
+			s.app.message = "未支持协议不套用默认模板；可用 F4 编辑完整 settings"
+			return s, nil
+		}
+		s.app.pop()
+		if s.onSelect != nil {
+			s.onSelect(name)
+		}
+	case keyBack:
 		s.app.pop()
 	}
 	return s, nil
@@ -494,10 +541,10 @@ func (s *protocolListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 func (s *protocolListScreen) View(width int) string {
 	var b strings.Builder
 	b.WriteString(titleStyle.Render(kindName(s.kind)+" 支持的协议") + "\n\n")
-	for _, name := range domain.ProtocolNames(s.kind) {
+	for i, name := range domain.ProtocolNames(s.kind) {
 		info, _ := domain.ProtocolInfoFor(s.kind, name)
 		marker := "  "
-		if name == s.current {
+		if i == s.cursor {
 			marker = "› "
 		}
 		status := "支持（有表单）"
@@ -506,6 +553,6 @@ func (s *protocolListScreen) View(width int) string {
 		}
 		b.WriteString(marker + sectionColumn(name, 18) + hintStyle.Render(status) + "\n")
 	}
-	b.WriteString("\n" + hintStyle.Render("协议名按输入框原样填写；未支持协议保留原值，可用 F4 编辑完整 settings") + "\n")
+	b.WriteString("\n" + hintStyle.Render("Enter 选中支持协议并载入默认 settings；未支持协议保留原值，可用 F4 编辑") + "\n")
 	return b.String()
 }

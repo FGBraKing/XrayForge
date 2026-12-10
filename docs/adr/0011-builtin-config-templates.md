@@ -2,13 +2,13 @@
 
 - 状态：已接受
 - 日期：2026-12-10
-- 修订：[OQ-35](../oq.md) 推翻 [intent.md Q6](../intent.md) 原结论「模板不进入首版任何里程碑」；原结论保留为历史，不静默改写
+- 修订：[OQ-35](../oq.md) 推翻 [intent.md Q6](../intent.md) 原结论「模板不进入首版任何里程碑」；模板数量与出处口径由 [ADR-0012](./0012-template-expansion-and-protocol-picker.md) 更新，本 ADR 保留为历史，不静默改写
 
 ## 背景
 
 [intent.md Q6](../intent.md) 于 2026-12-07 记录业主裁决：模板与版本间迁移均不进入首版任何里程碑。当前项目只有两类近似能力：配置库 `n` 创建硬编码的空骨架（`internal/app/config_service.go`），以及入站/出站列表 `w` 的 8 个硬编码场景向导（`internal/tui/wizard.go`），二者都不是「选一份预置配置」。
 
-`reference/Xray-examples` 的 98 个官方 `.jsonc` 已复制为 `internal/serialization/testdata/configs/` 下的 `go:embed` 往返测试夹具，从不暴露给用户。业主 2026-12-10 明确要求把模板作为内置功能，且模板从官方示例优化得到；同时要求两种粒度都做：整份配置模板 + 条目级场景模板。
+上游 `https://github.com/XTLS/Xray-examples` 的 98 个官方 `.jsonc` 在仓库内有 `internal/serialization/testdata/configs/` 下的 `go:embed` 往返测试副本，从不暴露给用户；模板出处按 [ADR-0012](./0012-template-expansion-and-protocol-picker.md) 只写上游仓库 URL，不以本地路径指代。业主 2026-12-10 明确要求把模板作为内置功能，且模板从官方示例优化得到；同时要求两种粒度都做：整份配置模板 + 条目级场景模板。
 
 ## 决策
 

@@ -51,9 +51,9 @@ xrayforge --version       # 显示版本
 按 `n` 打开新建选择屏，`↑` / `↓` 或 `j` / `k` 选择，`Enter` 创建，`Esc` 返回配置库且不创建任何配置：
 
 - **空白配置**：默认名「未命名配置」，内容只有空的 `inbounds` 与 `outbounds` 数组，不会自动写入 Xray 的默认值。
-- **内置模板**：从 `reference/Xray-examples` 精选并脱敏的整份配置，当前提供 VLESS over TLS、VMess over TCP、Trojan over TLS 三个客户端场景；配置名取模板名，之后可用 `r` 重命名。
+- **内置模板**：从上游 `https://github.com/XTLS/Xray-examples` 精选并脱敏的整份配置，共 14 份客户端场景，覆盖 SOCKS5、VMess、VLESS、Trojan、Shadowsocks 的典型用法，以及 REALITY、XTLS Vision、XHTTP、gRPC、mKCP 等趋势用法；配置名取模板名，之后可用 `r` 重命名。
 
-模板里的 `example.com`、`CHANGE_ME` 与全零 UUID 都是占位值，必须替换成自己的服务器信息； Trojan / VMess 的弃用警告来自 Xray 本身，不影响配置读取。模板生成后与手工配置完全等价：可逐段编辑、校验、保存和导出，返回条目列表后也可用 `u` 还原。来源样本与替换说明见 [ADR-0011](./adr/0011-builtin-config-templates.md)。
+模板里的 `example.com`、`CHANGE_ME`、全零 UUID、示例公钥与路径都是占位值，必须替换成自己的服务器信息； Trojan / VMess 的弃用警告来自 Xray 本身，不影响配置读取。模板生成后与手工配置完全等价：可逐段编辑、校验、保存和导出，返回条目列表后也可用 `u` 还原。来源与替换说明见 [ADR-0011](./adr/0011-builtin-config-templates.md) 与 [ADR-0012](./adr/0012-template-expansion-and-protocol-picker.md)。
 
 ### 2.2 导入
 
@@ -113,12 +113,12 @@ xrayforge --version       # 显示版本
 | `c` | 复制当前 outbound（仅出站列表） |
 | `w` | 按使用场景引导生成条目（向导） |
 | `d` | 删除条目（需确认） |
-
-向导场景从官方示例整理而来：入站含 SOCKS、HTTP、VLESS、VMess、Trojan、Shadowsocks、端口转发；出站含 freedom、VLESS、SOCKS、VMess、Trojan、Shadowsocks、blackhole。生成后直接进入表单替换占位值；Trojan / VMess 入站还需用 `Ctrl+T` 配置传输与证书。
 | `J` / `K` | 下移 / 上移条目 |
 | `u` | 还原当前条目的未保存修改 |
 | `p` | 显示 / 隐藏凭据 |
 | `Esc` | 返回总览 |
+
+向导场景从官方示例整理而来：入站含 SOCKS、HTTP、VLESS、VMess、Trojan、Shadowsocks、端口转发；出站含 freedom、VLESS、SOCKS、VMess、Trojan、Shadowsocks、blackhole。生成后直接进入表单替换占位值；Trojan / VMess 入站还需用 `Ctrl+T` 配置传输与证书。
 
 有未保存修改的条目带 `*`。列表会区分已知协议、`（未支持）` 协议与 `（未知协议）`；未知协议会产生 error。
 
@@ -146,9 +146,14 @@ VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` �
 | `Ctrl+K` | 旧形态出站迁移（仅出站） |
 | `Ctrl+B` | 显示 / 隐藏凭据 |
 | `F4` | 编辑完整 settings JSON（协议表单） |
-| `F1` | 查看当前方向支持的协议清单（协议表单） |
+| `F1` | 选择当前方向支持的协议（协议表单） |
+| `F2` | 查看未支持字段（只读，协议表单） |
 | `e` | 编辑当前条目的完整 JSON（routing / DNS / balancer 等段列表） |
 | `Esc` | 返回列表（修改保留） |
+
+`F1` 打开协议清单后，`↑` / `↓` 或 `j` / `k` 移动，`Enter` 选中支持协议，`Esc` 返回且不丢草稿。选中的协议会按当前条目套用默认 settings：**只有空白新条目**才载入默认模板；已有配置只切换协议名，`Raw` 中的原值一律保留。未支持协议不套模板，仍可用 `F4` 编辑完整 settings。
+
+主表单只显示当前协议需要的字段；切协议后不属于新协议的键留在 `Raw`，不会出现在表单里。未展开字段用 `F4` 查看/编辑，未支持字段用 `F2` 只读查看，二者都不占表单步骤。
 
 条目列表内支持 `n` 新增、`d` 删除、`J` / `K` 排序、`Tab` / `Shift+Tab` 循环切换列表、`p` 显隐凭据、`Enter` 编辑。表单字段在末项按 `Tab` 会循环回首项。底部操作提示常驻，提示消息另起一行显示。
 
@@ -165,8 +170,8 @@ VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` �
 ### 4.4 未支持与未知内容
 
 - 未支持协议、未支持段、未知字段都会原样保留；
-- 未知字段不出现在表单中，在表单底部以计数和只读查看器呈现；
-- 已展开的列表字段由 `Ctrl+G` 编辑；未展开的列表字段提示「未展开，原样保留」，可按 `F4` 编辑完整 settings JSON。
+- 未知字段不出现在主表单中，底部提示提供 `F2` 只读查看器；
+- 已展开的列表字段由 `Ctrl+G` 编辑；未展开的列表字段不占表单步骤，可按 `F4` 查看/编辑完整 settings JSON。
 
 ## 5. 路由、DNS、Policy 与 Sniffing
 
@@ -251,7 +256,7 @@ DNS 列表显示每个 server 的 tag、`domains` 数量和引用它的 routing 
 | 全局 | `Ctrl+S` 保存，`Ctrl+V` 校验，`Ctrl+P` 预览，`Ctrl+E` 导出，`?` 帮助，`Ctrl+Q` 退出，`Esc` 返回 |
 | 配置库 | `Enter` 打开，`n` 新建（空白 / 模板），`i` 导入，`r` 重命名，`c` 复制，`d` 删除，`t` 回收站，`T` 清空回收站，`,` 设置 |
 | 列表 | `↑` / `↓` 或 `j` / `k` 移动，`Enter` 编辑，`n` 新增，`d` 删除，`J` / `K` 排序，`u` 还原，`w` 向导 |
-| 表单 | `Tab` / `Shift+Tab` 切换字段（末项 `Tab` 循环回首项），`Ctrl+G` 条目列表，`Ctrl+T` 传输设置，`Ctrl+K` 旧形态迁移，`Ctrl+B` 凭据显隐，`F1` 协议清单，`F4` 完整 JSON |
+| 表单 | `Tab` / `Shift+Tab` 切换字段（末项 `Tab` 循环回首项），`Ctrl+G` 条目列表，`Ctrl+T` 传输设置，`Ctrl+K` 旧形态迁移，`Ctrl+B` 凭据显隐，`F1` 协议选择，`F2` 未支持字段，`F4` 完整 JSON |
 | 预览 / 校验 | `/` 搜索，`PgUp` / `PgDn` 滚动，`r` 重新校验 |
 
 完整按键定义见 [design/tui.md](./design/tui.md) §2，或按 `?` 在应用内查看。

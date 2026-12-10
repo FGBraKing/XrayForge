@@ -56,6 +56,8 @@ func keyMsg(name string) tea.KeyPressMsg {
 		return tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl}
 	case "ctrl+p":
 		return tea.KeyPressMsg{Code: 'p', Mod: tea.ModCtrl}
+	case "f2":
+		return tea.KeyPressMsg{Code: tea.KeyF2}
 	default:
 		return tea.KeyPressMsg{Code: rune(name[0]), Text: name}
 	}
@@ -257,10 +259,14 @@ func TestUnknownFieldViewerReadOnly(t *testing.T) {
 	if !found {
 		t.Fatalf("未知键未进入表单: %v", form.unknown)
 	}
-	if !strings.Contains(a.View().Content, "未支持字段 1 个") {
-		t.Fatalf("表单未提示未知字段: %s", a.View().Content)
+	if !strings.Contains(form.Footer(), "F2") {
+		t.Fatalf("表单未提供 F2 入口: %s", form.Footer())
 	}
-	viewer := newUnknownFieldsScreen(a, form.unknown).View(100)
+	pressKey(a, "f2")
+	if _, ok := a.stack[len(a.stack)-1].(*unknownFieldsScreen); !ok {
+		t.Fatalf("F2 未打开未支持字段查看器: %T", a.stack[len(a.stack)-1])
+	}
+	viewer := a.View().Content
 	if !strings.Contains(viewer, "futureKey") || !strings.Contains(viewer, "只读") {
 		t.Fatalf("查看器内容不正确: %s", viewer)
 	}
