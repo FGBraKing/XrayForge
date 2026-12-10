@@ -29,6 +29,7 @@ type segmentForm struct {
 	initial  map[string]string
 	onCommit func()
 	form     *huh.Form
+	fields   []huh.Field
 }
 
 func newSegmentForm(a *App, title string, target any, spec *domain.TypeSpec, rawNames []string, extraTargets ...any) *segmentForm {
@@ -81,6 +82,7 @@ func newSegmentForm(a *App, title string, target any, spec *domain.TypeSpec, raw
 			fields = append(fields, huh.NewInput().Key(field.Name).Title(title).Value(&value))
 		}
 	}
+	s.fields = fields
 	if len(fields) == 0 {
 		return s
 	}
@@ -95,6 +97,11 @@ func (s *segmentForm) Footer() string   { return "Tab 切换字段  Esc 返回�
 func (s *segmentForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if s.form == nil {
 		return s, nil
+	}
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if handled, cmd := wrapFormTab(s.form, s.fields, key); handled {
+			return s, cmd
+		}
 	}
 	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
 		if err := s.commit(); err != nil {

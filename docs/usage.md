@@ -139,10 +139,11 @@ VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` �
 | `Ctrl+K` | 旧形态出站迁移（仅出站） |
 | `Ctrl+B` | 显示 / 隐藏凭据 |
 | `F4` | 编辑完整 settings JSON（协议表单） |
+| `F1` | 查看当前方向支持的协议清单（协议表单） |
 | `e` | 编辑当前条目的完整 JSON（routing / DNS / balancer 等段列表） |
 | `Esc` | 返回列表（修改保留） |
 
-条目列表内支持 `n` 新增、`d` 删除、`J` / `K` 排序、`Tab` 切换列表、`p` 显隐凭据、`Enter` 编辑。
+条目列表内支持 `n` 新增、`d` 删除、`J` / `K` 排序、`Tab` / `Shift+Tab` 循环切换列表、`p` 显隐凭据、`Enter` 编辑。表单字段在末项按 `Tab` 会循环回首项。底部操作提示常驻，提示消息另起一行显示。
 
 ### 4.3 旧形态出站迁移
 
@@ -243,7 +244,7 @@ DNS 列表显示每个 server 的 tag、`domains` 数量和引用它的 routing 
 | 全局 | `Ctrl+S` 保存，`Ctrl+V` 校验，`Ctrl+P` 预览，`Ctrl+E` 导出，`?` 帮助，`Ctrl+Q` 退出，`Esc` 返回 |
 | 配置库 | `Enter` 打开，`n` 新建，`i` 导入，`r` 重命名，`c` 复制，`d` 删除，`t` 回收站，`T` 清空回收站，`,` 设置 |
 | 列表 | `↑` / `↓` 或 `j` / `k` 移动，`Enter` 编辑，`n` 新增，`d` 删除，`J` / `K` 排序，`u` 还原，`w` 向导 |
-| 表单 | `Tab` / `Shift+Tab` 切换字段，`Ctrl+G` 条目列表，`Ctrl+T` 传输设置，`Ctrl+K` 旧形态迁移，`Ctrl+B` 凭据显隐，`e` 完整 JSON |
+| 表单 | `Tab` / `Shift+Tab` 切换字段（末项 `Tab` 循环回首项），`Ctrl+G` 条目列表，`Ctrl+T` 传输设置，`Ctrl+K` 旧形态迁移，`Ctrl+B` 凭据显隐，`F1` 协议清单，`F4` 完整 JSON |
 | 预览 / 校验 | `/` 搜索，`PgUp` / `PgDn` 滚动，`r` 重新校验 |
 
 完整按键定义见 [design/tui.md](./design/tui.md) §2，或按 `?` 在应用内查看。

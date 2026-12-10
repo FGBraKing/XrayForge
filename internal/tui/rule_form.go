@@ -47,6 +47,7 @@ type routingRuleForm struct {
 	index      int
 	values     map[string]*string
 	form       *huh.Form
+	fields     []huh.Field
 	newlyAdded bool
 }
 
@@ -77,6 +78,7 @@ func newRoutingRuleForm(a *App, index int) *routingRuleForm {
 	}
 	fields = append(fields, huh.NewNote().Title("完整 JSON").
 		Description("需要编辑未暴露字段时，从规则列表按 e 打开完整 JSON；脚本语法由 Xray 原生校验检查。"))
+	s.fields = fields
 	s.form = huh.NewForm(huh.NewGroup(fields...).Title("routing.rules[" + strconv.Itoa(index) + "]")).
 		WithShowHelp(false).WithShowErrors(true)
 	_ = s.form.Init()
@@ -87,13 +89,18 @@ func (s *routingRuleForm) Kind() screenKind { return screenForm }
 func (s *routingRuleForm) Footer() string   { return "Tab 切换字段  Esc 返回（自动应用）" }
 
 func (s *routingRuleForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
-		if err := s.commit(); err != nil {
-			s.app.message = err.Error()
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if handled, cmd := wrapFormTab(s.form, s.fields, key); handled {
+			return s, cmd
+		}
+		if key.String() == keyBack {
+			if err := s.commit(); err != nil {
+				s.app.message = err.Error()
+				return s, nil
+			}
+			s.app.pop()
 			return s, nil
 		}
-		s.app.pop()
-		return s, nil
 	}
 	model, cmd := s.form.Update(msg)
 	if updated, ok := model.(*huh.Form); ok {

@@ -95,6 +95,7 @@ type policyLevelForm struct {
 	key    string
 	values map[string]*string
 	form   *huh.Form
+	fields []huh.Field
 }
 
 func newPolicyLevelForm(a *App, key string) *policyLevelForm {
@@ -111,6 +112,7 @@ func newPolicyLevelForm(a *App, key string) *policyLevelForm {
 		fields = append(fields, huh.NewInput().Key(def.name).Title(def.title).Value(&v))
 		s.values[def.name] = &v
 	}
+	s.fields = fields
 	s.form = huh.NewForm(huh.NewGroup(fields...).Title("policy.levels[" + key + "]")).
 		WithShowHelp(false).WithShowErrors(true)
 	_ = s.form.Init()
@@ -121,13 +123,18 @@ func (s *policyLevelForm) Kind() screenKind { return screenForm }
 func (s *policyLevelForm) Footer() string   { return "Esc 返回（自动应用）" }
 
 func (s *policyLevelForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
-		if err := s.commit(); err != nil {
-			s.app.message = err.Error()
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if handled, cmd := wrapFormTab(s.form, s.fields, key); handled {
+			return s, cmd
+		}
+		if key.String() == keyBack {
+			if err := s.commit(); err != nil {
+				s.app.message = err.Error()
+				return s, nil
+			}
+			s.app.pop()
 			return s, nil
 		}
-		s.app.pop()
-		return s, nil
 	}
 	model, cmd := s.form.Update(msg)
 	if updated, ok := model.(*huh.Form); ok {

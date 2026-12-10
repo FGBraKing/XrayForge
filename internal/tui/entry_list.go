@@ -132,8 +132,12 @@ func (s *entryListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		s.move(s.cursor, 1)
 	case "K":
 		s.move(s.cursor, -1)
-	case "Tab":
-		s.fieldIndex = (s.fieldIndex + 1) % len(s.lists)
+	case keyTab, keyShiftTab:
+		delta := 1
+		if name == keyShiftTab {
+			delta = -1
+		}
+		s.fieldIndex = (s.fieldIndex + delta + len(s.lists)) % len(s.lists)
 		s.cursor = 0
 		s.confirm = false
 	case keyEnter:
@@ -214,6 +218,7 @@ type entryFormScreen struct {
 	values       map[string]*string
 	initial      map[string]string
 	form         *huh.Form
+	formFields   []huh.Field
 	reveal       bool
 	pending      bool                  // 新增条目尚未挂载到列表；确认后才 append
 	secretInputs map[string]*huh.Input // 凭据字段引用，用于原地切换掩码而不重建表单
@@ -283,6 +288,7 @@ func (s *entryFormScreen) buildForm(override map[string]string) {
 	if len(fields) == 0 {
 		fields = append(fields, huh.NewNote().Title("该条目无已展开字段；未知键按 e 编辑 JSON"))
 	}
+	s.formFields = fields
 	s.form = huh.NewForm(huh.NewGroup(fields...).
 		Title(fmt.Sprintf("%s[%d]", s.list.field().spec.Name, s.index))).
 		WithShowHelp(false).WithShowErrors(true)
@@ -349,6 +355,9 @@ func (s *entryFormScreen) commit() error {
 
 func (s *entryFormScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if handled, cmd := wrapFormTab(s.form, s.formFields, key); handled {
+			return s, cmd
+		}
 		switch key.String() {
 		case keyReveal:
 			s.reveal = !s.reveal

@@ -94,6 +94,7 @@ type balancerForm struct {
 	index  int
 	values map[string]*string
 	form   *huh.Form
+	fields []huh.Field
 }
 
 func newBalancerForm(a *App, index int) *balancerForm {
@@ -121,6 +122,7 @@ func newBalancerForm(a *App, index int) *balancerForm {
 		}
 		s.values[def.name] = &v
 	}
+	s.fields = fields
 	s.form = huh.NewForm(huh.NewGroup(fields...).Title("routing.balancers[" + strconv.Itoa(index) + "]")).
 		WithShowHelp(false).WithShowErrors(true)
 	_ = s.form.Init()
@@ -131,13 +133,18 @@ func (s *balancerForm) Kind() screenKind { return screenForm }
 func (s *balancerForm) Footer() string   { return "Esc 返回（自动应用）" }
 
 func (s *balancerForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
-		if err := s.commit(); err != nil {
-			s.app.message = err.Error()
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if handled, cmd := wrapFormTab(s.form, s.fields, key); handled {
+			return s, cmd
+		}
+		if key.String() == keyBack {
+			if err := s.commit(); err != nil {
+				s.app.message = err.Error()
+				return s, nil
+			}
+			s.app.pop()
 			return s, nil
 		}
-		s.app.pop()
-		return s, nil
 	}
 	model, cmd := s.form.Update(msg)
 	if updated, ok := model.(*huh.Form); ok {

@@ -21,6 +21,7 @@ type protocolForm struct {
 	values      map[string]*string
 	initial     map[string]string
 	focusKey    string
+	fields      []huh.Field
 	lists       []entryListField
 	unknown     []string
 	unknownNote *huh.Note
@@ -28,7 +29,7 @@ type protocolForm struct {
 
 func (f *protocolForm) Kind() screenKind { return screenForm }
 func (f *protocolForm) Footer() string {
-	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  F4 settings JSON  Ctrl+K 迁移  Ctrl+S 应用"
+	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  F4 settings JSON  Ctrl+K 迁移  F1 协议清单  Ctrl+S 应用"
 }
 
 func (f *protocolForm) item() (protocol, tag string) {
@@ -65,7 +66,7 @@ func (f *protocolForm) rebuild() {
 		add("listen", "监听地址", "", optionalStringValue(in.Listen), false)
 		add("port", "端口 / 端口区间", "", in.PortText(), false)
 	}
-	add("protocol", "协议", "", protocol, false)
+	add("protocol", "协议", "F1 查看支持的协议", protocol, false)
 	add("tag", "标签", "", f.tagValue(), false)
 
 	var settings any
@@ -126,6 +127,7 @@ func (f *protocolForm) rebuild() {
 			Next(true).NextLabel("查看")
 		fields = append(fields, f.unknownNote)
 	}
+	f.fields = fields
 	group := huh.NewGroup(fields...).Title(fmt.Sprintf("%ss[%d] · %s", kindName(f.kind), f.index, protocol))
 	f.form = huh.NewForm(group).WithShowHelp(false).WithShowErrors(true)
 	_ = f.form.Init()
@@ -334,6 +336,9 @@ func setScalarFromString(v reflect.Value, text string) error {
 
 func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if handled, cmd := wrapFormTab(f.form, f.fields, key); handled {
+			return f, cmd
+		}
 		// 文本输入中的可打印字符必须交给 huh，不能被 e/w/n 等屏幕快捷键截获。
 		if key.Text != "" && formFocusesTextInput(f.form) {
 			model, cmd := f.form.Update(msg)
@@ -392,6 +397,13 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			f.app.push(newJSONEditScreen(f.app, "settings", initial, func(raw string) error {
 				return f.app.session.SetProtocolSettingsJSON(f.kind, f.index, raw)
 			}))
+			return f, nil
+		case keyProtocols:
+			current := f.protocol()
+			if value := f.values["protocol"]; value != nil {
+				current = *value
+			}
+			f.app.push(newProtocolListScreen(f.app, f.kind, current))
 			return f, nil
 		case keyMigrate:
 			if f.kind != domain.ProtocolOutbound {
@@ -456,4 +468,44 @@ func (a *App) openOutbound(index int) {
 		values: map[string]*string{}, initial: map[string]string{}}
 	form.rebuild()
 	a.push(form)
+}
+
+// protocolListScreen 只读列出当前方向的协议清单，不写回表单值。
+type protocolListScreen struct {
+	app     *App
+	kind    domain.ProtocolKind
+	current string
+}
+
+func newProtocolListScreen(a *App, kind domain.ProtocolKind, current string) *protocolListScreen {
+	return &protocolListScreen{app: a, kind: kind, current: current}
+}
+
+func (s *protocolListScreen) Kind() screenKind { return screenProtocols }
+func (s *protocolListScreen) Footer() string   { return footerText(keyBack) }
+
+func (s *protocolListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
+	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
+		s.app.pop()
+	}
+	return s, nil
+}
+
+func (s *protocolListScreen) View(width int) string {
+	var b strings.Builder
+	b.WriteString(titleStyle.Render(kindName(s.kind)+" 支持的协议") + "\n\n")
+	for _, name := range domain.ProtocolNames(s.kind) {
+		info, _ := domain.ProtocolInfoFor(s.kind, name)
+		marker := "  "
+		if name == s.current {
+			marker = "› "
+		}
+		status := "支持（有表单）"
+		if !info.Supported {
+			status = "Xray 清单存在，未支持"
+		}
+		b.WriteString(marker + sectionColumn(name, 18) + hintStyle.Render(status) + "\n")
+	}
+	b.WriteString("\n" + hintStyle.Render("协议名按输入框原样填写；未支持协议保留原值，可用 F4 编辑完整 settings") + "\n")
+	return b.String()
 }

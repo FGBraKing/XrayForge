@@ -58,6 +58,11 @@ func (s *scalarForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if s.form == nil {
 		return s, nil
 	}
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if handled, cmd := wrapFormTab(s.form, s.fields, key); handled {
+			return s, cmd
+		}
+	}
 	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
 		if err := s.commit(); err != nil {
 			s.app.message = err.Error()

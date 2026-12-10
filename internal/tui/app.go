@@ -37,6 +37,7 @@ const (
 	screenJSONEdit
 	screenSniffing
 	screenTrash
+	screenProtocols
 )
 
 // App 是根模型，持有屏幕栈并统一拦截全局按键。
@@ -81,6 +82,8 @@ func screenLabel(kind screenKind) string {
 		return "streamSettings"
 	case screenSniffing:
 		return "sniffing"
+	case screenProtocols:
+		return "协议清单"
 	case screenSettings:
 		return "设置"
 	case screenIssues:
@@ -311,7 +314,7 @@ func (a *App) View() tea.View {
 	body := top.View(a.width)
 	footer := top.Footer()
 	if a.message != "" {
-		footer = a.message
+		footer += "\n" + a.message
 	}
 	header := titleStyle.Render("XrayForge " + app.Version)
 	if crumb := a.breadcrumb(); crumb != "" {

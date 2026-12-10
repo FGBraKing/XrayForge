@@ -4,9 +4,33 @@ import (
 	"reflect"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
 
 	"XrayForge/internal/domain"
 )
+
+// wrapFormTab 在 huh 表单末字段收到 Tab 时把焦点循环回第一字段。
+// huh v2 默认在末字段禁用 Next，仅返回已消费该按键与需要执行的命令。
+func wrapFormTab(form *huh.Form, fields []huh.Field, key tea.KeyPressMsg) (bool, tea.Cmd) {
+	if form == nil || key.String() != keyTab {
+		return false, nil
+	}
+	// huh 的 Note 默认 Skip()，不会被焦点选中；末字段须按可聚焦字段判断。
+	focusable := make([]huh.Field, 0, len(fields))
+	for _, field := range fields {
+		if !field.Skip() {
+			focusable = append(focusable, field)
+		}
+	}
+	if len(focusable) < 2 || form.GetFocusedField() != focusable[len(focusable)-1] {
+		return false, nil
+	}
+	cmds := make([]tea.Cmd, 0, len(focusable)-1)
+	for i := 1; i < len(focusable); i++ {
+		cmds = append(cmds, form.PrevField())
+	}
+	return true, tea.Batch(cmds...)
+}
 
 // inboundForm 是 protocolForm 的兼容包装，供既有测试与跳转逻辑使用。
 type inboundForm struct {

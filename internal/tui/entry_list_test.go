@@ -227,9 +227,17 @@ func TestEntryListEmptyAndTabSwitch(t *testing.T) {
 	if !strings.Contains(list.View(100), "空；按 n 新增") {
 		t.Fatalf("空列表未提示:\n%s", list.View(100))
 	}
-	pressKey(a, "Tab")
+	updateAppWithCmds(a, keyMsg("tab"))
 	if list.fieldIndex != 1 || !strings.Contains(list.View(100), "2/2") {
 		t.Fatalf("Tab 未切换列表: %d\n%s", list.fieldIndex, list.View(100))
+	}
+	updateAppWithCmds(a, keyMsg("tab"))
+	if list.fieldIndex != 0 {
+		t.Fatalf("末项 Tab 未循环回首项: %d", list.fieldIndex)
+	}
+	updateAppWithCmds(a, keyMsg("shift+tab"))
+	if list.fieldIndex != 1 {
+		t.Fatalf("Shift+Tab 未反向循环: %d", list.fieldIndex)
 	}
 	if list.label(0) != "********************************" {
 		t.Fatalf("clients 标签不符: %q", list.label(0))
@@ -427,5 +435,21 @@ func TestEntryFormTabSwitchesFocusedField(t *testing.T) {
 	updateEntryFormWithCmds(entry, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
 	if got := entry.form.GetFocusedField().GetKey(); got != "level" {
 		t.Fatalf("Shift+Tab 后焦点 = %q，期望 level", got)
+	}
+	var last = entry.formFields[0]
+	for _, field := range entry.formFields {
+		if !field.Skip() {
+			last = field
+		}
+	}
+	for i := 0; i < len(entry.formFields) && entry.form.GetFocusedField() != last; i++ {
+		updateEntryFormWithCmds(entry, keyMsg("tab"))
+	}
+	if got := entry.form.GetFocusedField(); got != last {
+		t.Fatalf("回到末字段失败: %q", got.GetKey())
+	}
+	updateEntryFormWithCmds(entry, keyMsg("tab"))
+	if got := entry.form.GetFocusedField().GetKey(); got != "id" {
+		t.Fatalf("末字段 Tab 未循环回首字段: %q", got)
 	}
 }
