@@ -162,7 +162,7 @@ VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` �
 
 条目列表内支持 `n` 新增、`d` 删除、`J` / `K` 排序、`Tab` / `Shift+Tab` 循环切换列表、`p` 显隐凭据、`Enter` 编辑。表单字段在末项按 `Tab` 会循环回首项。底部操作提示常驻，提示消息另起一行显示。
 
-按 `Ctrl+T` 打开传输设置（`streamSettings`）：字段按「基础 / 安全 / 传输 / 高级」分组并显示当前值，默认只显示与当前 `network` / `security` 兼容的字段；底部显示被隐藏的数量，按 `a` 可展开全部字段并查看不生效原因。`↑` / `↓` 或 `j` / `k` 移动，`Tab` / `Shift+Tab` 也可循环切换字段。标量字段按 `Enter` 编辑、`F1` 选值；`address`、`port` 使用专用表单，`finalmask` 使用完整 JSON。
+按 `Ctrl+T` 打开传输设置（`streamSettings`）：字段按「基础 / 安全 / 传输 / 高级」分组并显示当前值，默认只显示与当前 `network` / `security` 兼容的字段；底部显示被隐藏的数量，按 `a` 可展开全部字段并查看不生效原因。`↑` / `↓` 或 `j` / `k` 移动，`Tab` / `Shift+Tab` 也可循环切换字段。标量字段按 `Enter` 编辑、`F1` 选值；`address`、`port` 使用专用表单；`finalmask` 的 tcp/udp/quicParams 与 mask 元素也可逐层展开，随类型变化的 `settings` 可继续用 JSON 编辑。
 
 `tlsSettings`、`realitySettings`、`sockopt` 等对象字段按 `Enter` 进入「键 / 类型 / 当前值」列表：已核实字段会在光标行下显示说明，私钥和口令默认掩码；枚举值可按 `F1` 选择。对象和数组可逐层进入（例如 `certificates` → `[0]`），`n` 新增键或数组元素，`d` 删除当前项，`h` / `Esc` 返回上级，`e` 编辑当前节点的完整 JSON。未登记的新键不会丢失，会标记为「未登记」并继续原样保留。只改写选中的节点，其他键的顺序与注释不变。JSON 编辑器按终端高度铺满并即时显示语法状态，`PgUp` / `PgDn` 滚动，`Ctrl+S` 保存，`Esc` 返回。
 

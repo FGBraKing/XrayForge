@@ -109,7 +109,7 @@
 | B3 | 通用 Raw 子对象结构化表单框架；未知键保留；完整 JSON 兜底 | TLS 以外任一子对象可结构化编辑并无损往返 |
 | B4 | TLS / REALITY 字段表单（含枚举、必填、证书列表等） | 已完成（2026-12-11）：字段说明、枚举、私钥掩码；certificates 可递归到对象与数组元素。必填/范围由 `field.condition` 与 Xray 原生校验负责 |
 | B5 | `raw` / `tcp` / `xhttp` / `splithttp` / `kcp` / `grpc` / `ws` / `httpupgrade` 字段表单 | 已完成（2026-12-11）：顶层字段与 xmux/headers 等对象可编辑；`Int32Range` 等复合值使用 JSON；已核实枚举可 F1 选择 |
-| B6 | hysteria / masque / xdrive / sockopt / finalmask / address / port / method 字段表单 | 已完成（2026-12-11）：hysteria/masque/xdrive/sockopt 及 masquerade/warp/s3/happyEyeballs 可递归编辑；address/port 专用表单、method 枚举；finalmask 暂保留完整 JSON |
+| B6 | hysteria / masque / xdrive / sockopt / finalmask / address / port / method 字段表单 | 已完成（2026-12-11）：hysteria/masque/xdrive/sockopt 及 masquerade/warp/s3/happyEyeballs 可递归编辑；address/port 专用表单、method 枚举；finalmask 的 tcp/udp/quicParams 与 mask 元素已结构化，类型相关的 mask.settings 保留 JSON |
 | B7 | `F4` 编辑器行号、语法状态、错误固定位置；协议表单传输入口行；提示统一 | 已完成（2026-12-11）：即时语法状态与错误固定在编辑区下方；协议表单新增可聚焦传输入口；子对象底部显示上级键与未登记键数量。textarea 默认显示行号，未另做行号开关 |
 
 ## 5. 风险与约束
@@ -126,4 +126,4 @@
 - B2 已完成（2026-12-11）：兼容规则收敛到 `domain.StreamSettingActive` 等单一来源，TUI 与校验层共用；新增 `semantic.inactive_stream_setting`（warning）与 `semantic.reality_network`（error）；总览按段显示兼容问题计数。
 - B3 已完成（2026-12-11）：新增通用 Raw 子对象字段级编辑器，按顶层键展示类型与值，标量键单行编辑，对象/数组键进入该键 JSON，`n` 新增、`d` 删除、`e`/`F4` 完整 JSON 兜底；只改目标键，未知键与顺序保留。传输设置对象字段已接入。设计留痕见 [ADR-0015](../adr/0015-raw-object-structured-editing.md)。
 - 证据：`TestStreamFieldCompatibilityMatrix`、`TestStreamProtocolAliases`、`TestStreamScreenFiltersIncompatibleFields`、`TestStreamEffectiveNetworkFollowsMethod`、`TestStreamScreenWarnsRealityOnUnsupportedNetwork`、`TestStreamCompatibilityRulesBothExamples`、`TestStreamCompatibilityFollowsMethodOverride`、`TestStreamRealityNetworkRuleBothExamples`、`TestRawObjectEntriesPreserveOrderAndUnknownKeys`、`TestRawObjectEntryWritesKeepOtherKeys`、`TestRawObjectEntryValidation`、`TestRawObjectEntriesRejectNonObject`、`TestStreamRawFieldOpensStructuredEditor`、`TestRawObjectEditKeepsUnknownKeys`、`TestRawObjectFullJSONFallback`、`TestJSONEditorLayoutFillsWindow` 通过；门禁与真实终端复验见 [test.md](../test.md) §7.16，批次状态见 [roadmap.md](../roadmap.md) §2。
-- B4～B7 已完成（2026-12-11）：`domain.RawObjectSpecs` / `RawNestedObjectSpec` 覆盖全部 stream 子对象及主要嵌套结构；对象/数组可递归进入，支持新增/删除、枚举、说明、掩码与未知键标记；address/port 可编辑；协议表单增加传输入口；JSON 编辑器增加即时语法状态。真实 Xray 26.11.9 接受结构化写回的 TLS/WS/sockopt 配置（`TestStructuredStreamObjectPassesNativeValidation`）。范围类约束仍由本地字段规则与原生校验兜底，未把全部数值范围复制进 TUI；finalmask 仍为完整 JSON。证据见 [test.md](../test.md) §7.17，状态见 [roadmap.md](../roadmap.md) §2。
+- B4～B7 已完成（2026-12-11）：`domain.RawObjectSpecs` / `RawNestedObjectSpec` 覆盖全部 stream 子对象及主要嵌套结构；对象/数组可递归进入，支持新增/删除、枚举、说明、掩码与未知键标记；address/port 可编辑；协议表单增加传输入口；JSON 编辑器增加即时语法状态。真实 Xray 26.11.9 接受结构化写回的 TLS/WS/sockopt 配置（`TestStructuredStreamObjectPassesNativeValidation`）。范围类约束仍由本地字段规则与原生校验兜底，未把全部数值范围复制进 TUI；finalmask 的类型相关 settings 保留 JSON。证据见 [test.md](../test.md) §7.17，状态见 [roadmap.md](../roadmap.md) §2。

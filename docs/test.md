@@ -418,7 +418,7 @@ XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./... -count=1
 | 真实 Xray 校验 | 通过 | `XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test ./internal/app -run TestStructuredStreamObjectPassesNativeValidation -v`：PASS；结构化写入 TLS `serverName`/`alpn`、WS `path`、sockopt `domainStrategy` 后 26.11.9 无 `xray.config_rejected` |
 | 退出与清理 | 通过 | 放弃未保存修改退出，tmux 会话结束，临时目录删除 |
 
-自动化对应：`TestRawFieldSpecsCoverEveryStreamObject`、`TestRawNestedCertificateArrayEditing`、`TestRawStringArrayEditsElementAsText`、`TestRawSecretAndUnknownFieldDisplay`、`TestStreamAddressAndPortStructuredEditing`、`TestProtocolFormStreamEntryOpensStreamScreen`、`TestJSONEditorSyntaxStatus`、`TestStructuredStreamObjectPassesNativeValidation`。
+自动化对应：`TestRawFieldSpecsCoverEveryStreamObject`、`TestRawNestedCertificateArrayEditing`、`TestRawStringArrayEditsElementAsText`、`TestRawFinalMaskAndQuicParamsEditing`、`TestRawSecretAndUnknownFieldDisplay`、`TestStreamAddressAndPortStructuredEditing`、`TestProtocolFormStreamEntryOpensStreamScreen`、`TestJSONEditorSyntaxStatus`、`TestStructuredStreamObjectPassesNativeValidation`。
 
 ```bash
 gofmt -l internal cmd
