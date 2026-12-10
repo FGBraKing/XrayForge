@@ -6,6 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
+
+	"XrayForge/internal/jsonx"
 )
 
 const (
@@ -32,6 +34,8 @@ type jsonEditScreen struct {
 	text    *huh.Text
 	lines   int
 	message string
+	// syntax 是最近一次语法检查结果；空串表示当前内容可解析。
+	syntax string
 	// successMessage 为保存成功后的提示；为空时使用通用文案。
 	successMessage string
 }
@@ -74,6 +78,7 @@ func (s *jsonEditScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		case keySave:
 			if err := s.onSave(s.value); err != nil {
 				s.message = err.Error()
+				s.syntax = err.Error()
 				return s, nil
 			}
 			s.app.message = s.successMessage
@@ -88,11 +93,36 @@ func (s *jsonEditScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if updated, ok := model.(*huh.Form); ok {
 		s.form = updated
 	}
+	if _, ok := msg.(tea.KeyPressMsg); ok {
+		s.checkSyntax()
+	}
 	return s, cmd
+}
+
+// checkSyntax 在每次编辑后更新语法状态；空内容允许（段表单用空串表示删除）。
+func (s *jsonEditScreen) checkSyntax() {
+	if strings.TrimSpace(s.value) == "" {
+		s.syntax = "空内容（保存后删除该字段）"
+		return
+	}
+	if _, err := jsonx.Parse([]byte(s.value)); err != nil {
+		s.syntax = err.Error()
+		return
+	}
+	s.syntax = ""
 }
 
 func (s *jsonEditScreen) View(width int) string {
 	view := s.form.View()
+	if s.syntax != "" {
+		style := hintStyle
+		if s.message != "" || !strings.HasPrefix(s.syntax, "空内容") {
+			style = errStyle
+		}
+		view += "\n" + style.Render("语法："+s.syntax)
+	} else {
+		view += "\n" + okStyle.Render("语法：JSON/JSONC 可解析")
+	}
 	if s.message != "" {
 		view += "\n" + errStyle.Render(s.message)
 	}

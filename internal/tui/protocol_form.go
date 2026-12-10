@@ -117,11 +117,18 @@ func (f *protocolForm) rebuild() {
 			Title("clients 当前覆盖 users").
 			Description("clients 非 null（空数组也生效）时，users 不会被读取；两个数组都会原样保留。"))
 	}
-	fields = append(fields, huh.NewNote().
-		Title("streamSettings · Ctrl+T · settings JSON · F4").
-		Description("Ctrl+T 编辑传输；F4 查看/整体替换完整 settings；Ctrl+G 管理已展开的条目列表。"))
-	// 未支持字段只保留 F2 只读入口，不占主表单步骤。
 	f.unknownNote = nil
+	// 传输入口与列表入口一样占用一个焦点步骤；值只是提示，不参与 settings 提交。
+	streamLink := "按 Enter 打开；Ctrl+T 也可直接进入"
+	if stream := f.app.session.ExistingStreamSettings(f.kind, f.index); stream != nil {
+		network, _ := stream.Network.Value()
+		security, _ := stream.Security.Value()
+		streamLink = fmt.Sprintf("network=%s security=%s · Enter 打开", displayOrUnset(network), displayOrUnset(security))
+	}
+	fields = append(fields, huh.NewInput().Key("stream").
+		Title("传输设置 streamSettings").
+		Description("兼容字段过滤、TLS/REALITY 与各传输参数；未知键原样保留").
+		Value(&streamLink))
 	f.fields = fields
 	group := huh.NewGroup(fields...).Title(fmt.Sprintf("%ss[%d] · %s", kindName(f.kind), f.index, protocol))
 	f.form = huh.NewForm(group).WithShowHelp(false).WithShowErrors(true)
@@ -377,6 +384,10 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			f.app.message = "条目入口不接收文字；按 Enter 打开列表"
 			return f, nil
 		}
+		if focusedFieldKey(f.form) == "stream" && key.Text != "" {
+			f.app.message = "传输入口不接收文字；按 Enter 打开，或按 Ctrl+T"
+			return f, nil
+		}
 		// 文本输入中的可打印字符必须交给 huh，不能被 e/w/n 等屏幕快捷键截获。
 		if key.Text != "" && formFocusesTextInput(f.form) {
 			model, cmd := f.form.Update(msg)
@@ -387,6 +398,14 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		}
 		switch key.String() {
 		case keyEnter:
+			if focusedFieldKey(f.form) == "stream" {
+				if err := f.commit(); err != nil {
+					f.app.message = err.Error()
+					return f, nil
+				}
+				f.app.push(newStreamScreen(f.app, f.kind, f.index))
+				return f, nil
+			}
 			if index, ok := f.listKeys[focusedFieldKey(f.form)]; ok {
 				if err := f.commit(); err != nil {
 					f.app.message = err.Error()

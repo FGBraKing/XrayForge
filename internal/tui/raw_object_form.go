@@ -34,11 +34,39 @@ func newRawObjectScreen(a *App, title string, readTarget, writeTarget func() any
 
 func (s *rawObjectScreen) Kind() screenKind { return screenRawObject }
 func (s *rawObjectScreen) Footer() string {
-	base := "↑/↓ 移动  Enter 进入/编辑  n 新增  d 删除  e 当前节点 JSON  Esc 返回"
+	base := "↑/↓ 移动  Enter 进入/编辑  n 新增  d 删除  e JSON  Esc 返回"
 	if len(s.path) > 0 {
 		base += "  h 上级"
 	}
+	if hidden := s.hiddenUnknownCount(); hidden > 0 {
+		base += fmt.Sprintf("  %d 个未登记键可编辑", hidden)
+	}
 	return base
+}
+
+// hiddenUnknownCount 统计当前节点未在声明表中登记的键，避免用户误以为字段丢失。
+func (s *rawObjectScreen) hiddenUnknownCount() int {
+	spec, ok := s.currentSpec()
+	if !ok {
+		return 0
+	}
+	count := 0
+	for _, entry := range s.entries {
+		if entry.Key == "" {
+			continue
+		}
+		found := false
+		for _, field := range spec.Fields {
+			if field.Name == entry.Key {
+				found = true
+				break
+			}
+		}
+		if !found {
+			count++
+		}
+	}
+	return count
 }
 
 func (s *rawObjectScreen) nodeTitle() string {
