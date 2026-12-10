@@ -329,6 +329,12 @@ func rawNodeAt(field reflect.Value, path []RawPathStep, create bool) (jsonx.Valu
 	return value, nil
 }
 
+// ValidateRawJSON 检查 JSON/JSONC 语法，供表现层显示即时状态而不接触值树。
+func ValidateRawJSON(raw string) error {
+	_, err := jsonx.Parse([]byte(raw))
+	return err
+}
+
 func rawObjectKeyIndex(object *jsonx.Object, key string) (int, bool) {
 	for i, item := range object.Keys {
 		if item.Name == key {

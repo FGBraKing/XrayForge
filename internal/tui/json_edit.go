@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 
-	"XrayForge/internal/jsonx"
+	"XrayForge/internal/app"
 )
 
 const (
@@ -105,7 +105,7 @@ func (s *jsonEditScreen) checkSyntax() {
 		s.syntax = "空内容（保存后删除该字段）"
 		return
 	}
-	if _, err := jsonx.Parse([]byte(s.value)); err != nil {
+	if err := app.ValidateRawJSON(s.value); err != nil {
 		s.syntax = err.Error()
 		return
 	}
