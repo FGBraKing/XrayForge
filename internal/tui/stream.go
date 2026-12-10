@@ -190,17 +190,6 @@ func (s *streamScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			s.app.push(newStreamScalarForm(s.app, s.kind, s.index, name))
 			return s, nil
 		}
-		if name == "finalmask" {
-			initial := s.app.session.StreamRaw(s.kind, s.index, name)
-			if initial == "" {
-				initial = "{}"
-			}
-			s.app.push(newJSONEditScreen(s.app, "streamSettings."+name, initial,
-				func(raw string) error {
-					return s.app.session.SetStreamRaw(s.kind, s.index, name, raw)
-				}))
-			return s, nil
-		}
 		s.app.push(newRawObjectScreen(s.app, "streamSettings."+name,
 			func() any { return s.app.session.ExistingStreamSettings(s.kind, s.index) },
 			func() any { return s.app.session.StreamSettings(s.kind, s.index) },

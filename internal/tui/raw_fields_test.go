@@ -12,7 +12,7 @@ func TestRawFieldSpecsCoverEveryStreamObject(t *testing.T) {
 	for _, group := range streamFieldGroups() {
 		for _, name := range group.fields {
 			spec, ok := domain.StreamSettingsSpec.Field(name)
-			if !ok || spec.Shape != domain.ShapeRaw || name == "address" || name == "finalmask" {
+			if !ok || spec.Shape != domain.ShapeRaw || name == "address" {
 				continue
 			}
 			if _, ok := domain.RawObjectSpecForGoName(spec.GoName); !ok {
@@ -103,6 +103,26 @@ func TestRawSecretAndUnknownFieldDisplay(t *testing.T) {
 	}
 	if !strings.Contains(view, "未登记的键") {
 		t.Fatalf("未知键缺少提示：\n%s", view)
+	}
+}
+
+func TestRawFinalMaskAndQuicParamsEditing(t *testing.T) {
+	a := rawObjectTestApp(t)
+	stream := a.session.ExistingStreamSettings(domain.ProtocolInbound, 0)
+	if err := a.session.SetRawField(stream, "FinalMask", `{"tcp":[{"type":"fragment","settings":{"packets":"tlshello"}}],"quicParams":{"congestion":"bbr"}}`); err != nil {
+		t.Fatal(err)
+	}
+	screen := newRawObjectScreen(a, "finalmask", func() any { return stream }, func() any { return stream }, "FinalMask")
+	a.push(screen)
+	if indexOfRawEntry(screen.entries, "tcp") < 0 || indexOfRawEntry(screen.entries, "quicParams") < 0 {
+		t.Fatalf("finalmask 顶层未展开：%#v", screen.entries)
+	}
+	screen.cursor = indexOfRawEntry(screen.entries, "tcp")
+	pressKey(a, "enter") // tcp 数组
+	pressKey(a, "enter") // [0]
+	screen = a.stack[len(a.stack)-1].(*rawObjectScreen)
+	if indexOfRawEntry(screen.entries, "type") < 0 || indexOfRawEntry(screen.entries, "settings") < 0 {
+		t.Fatalf("mask 未展开：%#v", screen.entries)
 	}
 }
 

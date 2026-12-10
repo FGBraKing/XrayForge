@@ -195,6 +195,14 @@ func RawObjectSpecs() []RawObjectSpec {
 			},
 		},
 		{
+			GoName: "FinalMask", Title: "finalmask", Source: "infra/conf/transport_finalmask.go:1491-1495",
+			Fields: []RawFieldSpec{
+				{Name: "tcp", Kind: RawFieldArray, Description: "TCP mask 列表，每项含 type 与 settings"},
+				{Name: "udp", Kind: RawFieldArray, Description: "UDP mask 列表，每项含 type 与 settings"},
+				{Name: "quicParams", Kind: RawFieldObject},
+			},
+		},
+		{
 			GoName: "SocketSettings", Title: "sockopt", Source: "infra/conf/transport_sockopt.go:45-66",
 			Fields: []RawFieldSpec{
 				{Name: "mark", Kind: RawFieldNumber},
@@ -350,6 +358,31 @@ func RawNestedObjectSpec(goName string, path []string) (RawObjectSpec, bool) {
 			{Name: "opt", Kind: RawFieldText},
 			{Name: "value", Kind: RawFieldText},
 			{Name: "type", Kind: RawFieldText},
+		}}, true
+	case "tcp", "udp":
+		return RawObjectSpec{Title: "mask", Source: "infra/conf/transport_finalmask.go:1360-1363", Fields: []RawFieldSpec{
+			{Name: "type", Kind: RawFieldText, Description: "mask 类型；可用值由 TCP/UDP mask loader 决定"},
+			{Name: "settings", Kind: RawFieldObject, Description: "该 mask 类型的具体参数；结构随 type 变化，可用 JSON 编辑"},
+		}}, true
+	case "quicParams":
+		return RawObjectSpec{Title: "quicParams", Source: "infra/conf/transport_finalmask.go:1386-1404", Fields: []RawFieldSpec{
+			{Name: "congestion", Kind: RawFieldChoice, Enum: []string{"", "reno", "bbr", "brutal", "force-brutal"}},
+			{Name: "debug", Kind: RawFieldBool},
+			{Name: "bbrProfile", Kind: RawFieldChoice, Enum: []string{"", "conservative", "standard", "aggressive"}},
+			{Name: "brutalUp", Kind: RawFieldJSON, Description: "带宽值；force-brutal 时必填"},
+			{Name: "brutalDown", Kind: RawFieldJSON},
+			{Name: "brutalDisableLossCompensation", Kind: RawFieldBool},
+			{Name: "initStreamReceiveWindow", Kind: RawFieldNumber},
+			{Name: "maxStreamReceiveWindow", Kind: RawFieldNumber},
+			{Name: "initConnectionReceiveWindow", Kind: RawFieldNumber},
+			{Name: "maxConnectionReceiveWindow", Kind: RawFieldNumber},
+			{Name: "maxIdleTimeout", Kind: RawFieldNumber},
+			{Name: "keepAlivePeriod", Kind: RawFieldNumber},
+			{Name: "disablePathMTUDiscovery", Kind: RawFieldBool},
+			{Name: "disableChromeParrot", Kind: RawFieldBool},
+			{Name: "disableGSO", Kind: RawFieldBool},
+			{Name: "maxIncomingStreams", Kind: RawFieldNumber},
+			{Name: "disableStatelessReset", Kind: RawFieldBool},
 		}}, true
 	}
 	return RawObjectSpec{}, false
