@@ -43,7 +43,14 @@ type entryListScreen struct {
 }
 
 func newEntryListScreen(a *App, form *protocolForm, lists []entryListField) *entryListScreen {
-	return &entryListScreen{app: a, form: form, lists: lists}
+	return newEntryListScreenAt(a, form, lists, 0)
+}
+
+func newEntryListScreenAt(a *App, form *protocolForm, lists []entryListField, index int) *entryListScreen {
+	if index < 0 || index >= len(lists) {
+		index = 0
+	}
+	return &entryListScreen{app: a, form: form, lists: lists, fieldIndex: index}
 }
 
 func (s *entryListScreen) Kind() screenKind { return screenSegment }
@@ -369,7 +376,11 @@ func (s *entryFormScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		case keyProtocols:
 			name := focusedFieldKey(s.form)
 			ptr := s.values[name]
-			if ptr == nil || !pushEnumPicker(s.app, name, name, s.spec, *ptr, func(value string) { *ptr = value }) {
+			result := func(value string) {
+				*ptr = value
+				syncFocusedInput(s.form, name, ptr)
+			}
+			if ptr == nil || !pushEnumPicker(s.app, name, name, s.spec, *ptr, result) {
 				s.app.message = "当前字段没有可选值"
 			}
 			return s, nil

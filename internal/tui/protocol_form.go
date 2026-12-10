@@ -26,6 +26,7 @@ type protocolForm struct {
 	lists       []entryListField
 	unknown     []string
 	unknownNote *huh.Note
+	listKeys    map[string]int
 }
 
 func (f *protocolForm) Kind() screenKind { return screenForm }
@@ -50,6 +51,7 @@ func (f *protocolForm) rebuild() {
 	}
 	f.initial = map[string]string{}
 	f.lists = nil
+	f.listKeys = map[string]int{}
 	protocol, _ := f.item()
 	fields := []huh.Field{}
 	add := func(key, title, desc, value string, secret bool) {
@@ -83,10 +85,15 @@ func (f *protocolForm) rebuild() {
 			fieldValue := value.FieldByName(field.GoName)
 			if field.Shape == domain.ShapeArray {
 				if listField, ok := listFieldFor(field, fieldValue); ok {
+					index := len(f.lists)
 					f.lists = append(f.lists, listField)
-					fields = append(fields, huh.NewNote().
+					key := "list." + field.Name
+					f.listKeys[key] = index
+					link := "按 Enter 编辑条目"
+					fields = append(fields, huh.NewInput().Key(key).
 						Title(fmt.Sprintf("%s · %d 项", fieldTitle(field), fieldValue.Len())).
-						Description(fmt.Sprintf("Ctrl+G 打开条目列表（当前 %d 个可编辑列表）", len(f.lists))))
+						Description("Enter 打开条目列表；Ctrl+G 打开全部列表").
+						Value(&link))
 				}
 				// 未展开字段不占主表单步骤；完整内容用 F4 查看。
 				continue
@@ -351,7 +358,11 @@ func (f *protocolForm) openFocusedValuePicker() bool {
 			title = fieldTitle(field)
 		}
 	}
-	if !pushEnumPicker(f.app, title, fieldName, spec, *ptr, func(value string) { *ptr = value }) {
+	result := func(value string) {
+		*ptr = value
+		syncFocusedInput(f.form, key, ptr)
+	}
+	if !pushEnumPicker(f.app, title, fieldName, spec, *ptr, result) {
 		f.app.message = "当前字段没有可选值"
 	}
 	return true
@@ -361,6 +372,10 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		if handled, cmd := wrapFormTab(f.form, f.fields, key); handled {
 			return f, cmd
+		}
+		if name := focusedFieldKey(f.form); strings.HasPrefix(name, "list.") && key.Text != "" {
+			f.app.message = "条目入口不接收文字；按 Enter 打开列表"
+			return f, nil
 		}
 		// 文本输入中的可打印字符必须交给 huh，不能被 e/w/n 等屏幕快捷键截获。
 		if key.Text != "" && formFocusesTextInput(f.form) {
@@ -372,6 +387,14 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		}
 		switch key.String() {
 		case keyEnter:
+			if index, ok := f.listKeys[focusedFieldKey(f.form)]; ok {
+				if err := f.commit(); err != nil {
+					f.app.message = err.Error()
+					return f, nil
+				}
+				f.app.push(newEntryListScreenAt(f.app, f, f.lists, index))
+				return f, nil
+			}
 		case keyBack:
 			if err := f.commit(); err != nil {
 				f.app.message = err.Error()

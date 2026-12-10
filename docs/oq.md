@@ -49,6 +49,10 @@
 | OQ-35 | 是否推翻 intent Q6 并内置配置模板 | 决策 | 2026-12-10 业主裁决后关闭：**推翻 Q6 的模板非范围结论**，本批内置整份配置模板与条目级场景模板；模板从上游 `https://github.com/XTLS/Xray-examples` 精选、脱敏、26.11.9 校验，产物走既有领域模型管线；Q6 的另一半「版本间迁移」仍未排期。数量与出处口径的后续修订见 OQ-36 | [ADR-0011](./adr/0011-builtin-config-templates.md) |
 | OQ-36 | 模板扩充范围、出处口径与 F1 交互 | 决策 | 2026-12-10 业主裁决后关闭：模板扩到 14 份客户端场景（典型 + 趋势协议），出处只写上游 GitHub 仓库路径、不写 `reference` 或 commit；F1 改为可选协议清单，仅空白条目套用默认协议模板，已有 `Raw` 保留；主表单只显示当前协议字段，未展开 Raw / 未知字段改用 `F2` / `F4` 入口查看。F1 后续泛化为字段选值键，见 OQ-37 | [ADR-0012](./adr/0012-template-expansion-and-protocol-picker.md) |
 | OQ-37 | F1 是否泛化为通用字段选值键 | 决策 | 2026-12-10 业主裁决后关闭：F1 作用于当前聚焦字段，有 `Enum` 的标量字段展示声明表允许值，协议字段仍展示协议；不臆造取值，不覆盖 ShapeRaw 与无声明字段；模板继续内嵌，不引入外置目录 | [ADR-0013](./adr/0013-generic-field-value-picker.md) |
+| OQ-38 | 服务端模板范围 | 决策 | 2026-12-11 业主裁决后关闭：镜像全部 14 份客户端模板，补齐 14 份服务端整份配置模板；证书/私钥与密码仍脱敏，保持上游出处与原生校验门禁 | [ADR-0014](./adr/0014-server-templates-and-field-navigation.md) |
+| OQ-39 | `clients` 编辑入口 | 决策 | 2026-12-11 业主裁决后关闭：协议表单直接列出已展开条目列表入口并可用 `Enter` 进入编辑；保留 `Ctrl+G` 总入口；同时修复 F1 选值后输入覆盖 | [ADR-0014](./adr/0014-server-templates-and-field-navigation.md) |
+| OQ-40 | 嵌套字段逐层编辑第一版范围 | 决策 | 2026-12-11 业主裁决后关闭：先覆盖强类型对象与列表，逐层展开到基础字段；Raw 子对象仍走 F4，规则字符串补可获取提示，特殊字符串提供 xray 子命令生成入口 | [ADR-0014](./adr/0014-server-templates-and-field-navigation.md) |
+| OQ-41 | uuid / x25519 快捷生成实现 | 决策 | 2026-12-11 业主裁决后关闭：优先调用本机 `xray uuid` / `xray x25519`；命令事实先登记 reference，二进制不可用时禁用入口并给出明确提示 | [ADR-0014](./adr/0014-server-templates-and-field-navigation.md) |
 
 ## 2. 开放
 

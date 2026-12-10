@@ -60,6 +60,22 @@ func focusedFieldKey(form *huh.Form) string {
 	return form.GetFocusedField().GetKey()
 }
 
+// syncFocusedInput 把选值回调写回的 *string 同步到 huh.Input 的内部文本缓冲。
+// huh.Input 在 Accessor 绑定时才读取指针，随后只维护自己的 textinput；
+// 直接改指针会让下一次按键用旧缓冲覆盖刚选中的值。
+func syncFocusedInput(form *huh.Form, key string, value *string) {
+	if form == nil || value == nil {
+		return
+	}
+	focused := form.GetFocusedField()
+	if focused == nil || focused.GetKey() != key {
+		return
+	}
+	if input, ok := focused.(*huh.Input); ok {
+		input.Accessor(huh.NewPointerAccessor(value))
+	}
+}
+
 type valueChoice struct {
 	value   string
 	hint    string
@@ -152,6 +168,10 @@ func (s *valuePickerScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		s.onSelect(choice.value)
 	case keyBack:
 		s.app.pop()
+	default:
+		if key.Text != "" {
+			s.app.message = "选值屏不接收文字输入；按 Esc 返回后可继续编辑"
+		}
 	}
 	return s, nil
 }

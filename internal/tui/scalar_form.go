@@ -71,7 +71,11 @@ func (s *scalarForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyProtocols {
 		name := focusedFieldKey(s.form)
 		ptr := s.values[name]
-		if ptr == nil || !pushEnumPicker(s.app, name, name, s.spec, *ptr, func(value string) { *ptr = value }) {
+		result := func(value string) {
+			*ptr = value
+			syncFocusedInput(s.form, name, ptr)
+		}
+		if ptr == nil || !pushEnumPicker(s.app, name, name, s.spec, *ptr, result) {
 			s.app.message = "当前字段没有可选值"
 		}
 		return s, nil

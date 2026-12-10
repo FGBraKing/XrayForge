@@ -137,7 +137,10 @@ func (s *streamScalarForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			s.app.message = "当前字段没有可选值"
 			return s, nil
 		}
-		s.app.push(newValuePicker(s.app, fieldTitle(s.field), choices, s.value, func(value string) { s.value = value }))
+		s.app.push(newValuePicker(s.app, fieldTitle(s.field), choices, s.value, func(value string) {
+			s.value = value
+			syncFocusedInput(s.form, s.field.Name, &s.value)
+		}))
 		return s, nil
 	}
 	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {

@@ -126,7 +126,7 @@ outbound 按 `c` 可复制完整条目（含 settings、streamSettings、sniffin
 
 删除入站或出站时，确认框会列出引用该 tag 的 routing 规则；删除出站还会列出 `fallbackTag` 精确引用和前缀 `selector` 命中的 balancer。引用提示不阻止删除，删除后由引用校验报告悬空目标。
 
-VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` 直接位于 `settings`，没有 `clients` 列表。多客户端在 VLESS **入站**的 `users` / `clients` 中通过 `Ctrl+G` 管理；当 `clients` 非 `null`（包括空数组）且同时存在 `users` 时，表单会提示 `clients` 覆盖 `users`，两个数组仍原样保留。
+VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` 直接位于 `settings`，没有 `clients` 列表。多客户端在 VLESS **入站**的 `users` / `clients` 中管理：协议表单会直接列出各列表条目数，聚焦后按 `Enter` 进入对应列表，也可按 `Ctrl+G` 打开列表总入口；当 `clients` 非 `null`（包括空数组）且同时存在 `users` 时，表单会提示 `clients` 覆盖 `users`，两个数组仍原样保留。
 
 ### 4.2 协议表单
 
@@ -141,7 +141,8 @@ VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` �
 
 | 按键 | 操作 |
 |---|---|
-| `Ctrl+G` | 打开 `users` / `clients` / `accounts` 条目列表 |
+| `Enter` | 聚焦 `users` / `clients` / `accounts` 条目入口时打开对应列表并编辑 |
+| `Ctrl+G` | 打开 `users` / `clients` / `accounts` 条目列表总入口 |
 | `Ctrl+T` | 编辑 `streamSettings` |
 | `Ctrl+K` | 旧形态出站迁移（仅出站） |
 | `Ctrl+B` | 显示 / 隐藏凭据 |
@@ -151,7 +152,7 @@ VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` �
 | `e` | 编辑当前条目的完整 JSON（routing / DNS / balancer 等段列表） |
 | `Esc` | 返回列表（修改保留） |
 
-`F1` 作用于**当前聚焦字段**：光标在协议字段时列出协议，在 `logLevel`、`domainStrategy`、`queryStrategy`、`auth`、`flow`、`security`、`method`、`network` 等已声明可选值的字段时列出该字段允许值。`↑` / `↓` 或 `j` / `k` 移动、`Enter` 选中、`Esc` 返回且不丢草稿；字段没有可选值时会提示，不修改配置。
+`F1` 作用于**当前聚焦字段**：光标在协议字段时列出协议，在 `logLevel`、`domainStrategy`、`queryStrategy`、`auth`、`flow`、`security`、`method`、`network` 等已声明可选值的字段时列出该字段允许值。`↑` / `↓` 或 `j` / `k` 移动、`Enter` 选中、`Esc` 返回且不丢草稿；字段没有可选值时会提示，不修改配置。选值屏不接收文字输入，直接打字会提示返回后再编辑；选中枚举值后继续打字会在选中值之后追加，不会把值清空。
 
 选中协议时仍按原规则处理：**只有空白新条目**才载入默认模板；已有配置只切换协议名，`Raw` 中的原值一律保留。未支持协议不套模板，仍可用 `F4` 编辑完整 settings。枚举值只来自已核实声明表，不展示已移除值，也不按「未知值会回退」补出并不存在的选项。
 
@@ -173,7 +174,7 @@ VLESS **出站是扁平单用户**：`address`、`port`、`id`、`encryption` �
 
 - 未支持协议、未支持段、未知字段都会原样保留；
 - 未知字段不出现在主表单中，底部提示提供 `F2` 只读查看器；
-- 已展开的列表字段由 `Ctrl+G` 编辑；未展开的列表字段不占表单步骤，可按 `F4` 查看/编辑完整 settings JSON。
+- 已展开的列表字段在协议表单中直接显示条目数，`Enter` 进入对应列表，`Ctrl+G` 打开总入口；未展开的列表字段不占表单步骤，可按 `F4` 查看/编辑完整 settings JSON。
 
 ## 5. 路由、DNS、Policy 与 Sniffing
 

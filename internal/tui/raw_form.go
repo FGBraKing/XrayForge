@@ -141,7 +141,11 @@ func (s *segmentForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 				}
 			}
 		}
-		if ptr == nil || !pushEnumPicker(s.app, name, name, s.specFor(name), *ptr, func(value string) { *ptr = value }) {
+		result := func(value string) {
+			*ptr = value
+			syncFocusedInput(s.form, name, ptr)
+		}
+		if ptr == nil || !pushEnumPicker(s.app, name, name, s.specFor(name), *ptr, result) {
 			s.app.message = "当前字段没有可选值"
 		}
 		return s, nil
