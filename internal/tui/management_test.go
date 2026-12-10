@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -86,6 +87,17 @@ func (f *fakeSettingsView) PrepareSession(*app.Session)     {}
 func (f *fakeSettingsView) SaveView(v SettingsView) (XrayProbeView, error) {
 	f.saved = v
 	return XrayProbeView{Ready: true, Version: "26.11.9"}, nil
+}
+func (f *fakeSettingsView) Generate(kind app.GenerateKind) (string, error) {
+	switch kind {
+	case app.GenerateUUID:
+		return "11112222-3333-4444-5555-666677778888", nil
+	case app.GenerateX25519Private:
+		return "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", nil
+	case app.GenerateX25519Public:
+		return "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", nil
+	}
+	return "", fmt.Errorf("unsupported kind %q", kind)
 }
 
 func testSessionNamed(name string) *app.Session {

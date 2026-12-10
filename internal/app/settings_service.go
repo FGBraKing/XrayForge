@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"XrayForge/internal/storage"
 	"XrayForge/internal/xray"
@@ -55,6 +56,26 @@ func (s *SettingsService) PrepareSession(session *Session) {
 		return
 	}
 	session.SetNativeChecker(NewNativeAdapter(s.runner), s.version)
+}
+
+// Generate 调用 Xray 原生值生成子命令；TUI 不直接接触 xray 包。
+func (s *SettingsService) Generate(kind GenerateKind) (string, error) {
+	if s.runner == nil {
+		return "", &UserError{
+			Path:  "值生成",
+			Cause: errors.New("尚未配置 Xray 运行器"),
+			Hint:  "按 , 设置 Xray 二进制路径后重试",
+		}
+	}
+	value, err := s.runner.Generate(context.Background(), xray.GenerateKind(kind))
+	if err != nil {
+		return "", &UserError{
+			Path:  "值生成",
+			Cause: err,
+			Hint:  "检查 , 中的 Xray 路径与执行权限；也可手工填写该字段",
+		}
+	}
+	return value, nil
 }
 
 // SuggestBinary 只给出 PATH 中的候选路径，是否采用由用户在设置页确认。

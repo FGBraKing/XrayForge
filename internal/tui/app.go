@@ -40,6 +40,9 @@ const (
 	screenProtocols
 	screenTemplate
 	screenValuePicker
+	screenFieldNav
+	screenFieldList
+	screenFieldInfo
 )
 
 // App 是根模型，持有屏幕栈并统一拦截全局按键。
@@ -88,6 +91,12 @@ func screenLabel(kind screenKind) string {
 		return "协议清单"
 	case screenValuePicker:
 		return "可选值"
+	case screenFieldNav:
+		return "字段导航"
+	case screenFieldList:
+		return "列表"
+	case screenFieldInfo:
+		return "字段说明"
 	case screenSettings:
 		return "设置"
 	case screenIssues:
@@ -507,7 +516,7 @@ func (a *App) topCapturesText() bool {
 	switch a.stack[len(a.stack)-1].(type) {
 	case *inboundForm, *protocolForm, *scalarForm, *segmentForm, *routingRuleForm,
 		*dnsServerForm, *balancerForm, *policyLevelForm, *streamScalarForm, *entryFormScreen,
-		*jsonEditScreen, *pathInputScreen, *exportScreen, *settingsScreen:
+		*fieldScalarForm, *jsonEditScreen, *pathInputScreen, *exportScreen, *settingsScreen:
 		return true
 	default:
 		return false

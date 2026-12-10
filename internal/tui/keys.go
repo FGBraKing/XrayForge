@@ -31,6 +31,8 @@ const (
 	keyUp         = "up"
 	keyDown       = "down"
 	keyRevalidate = "r"
+	keyGenerate   = "ctrl+n"
+	keyFieldNav   = "f3"
 	keySearch     = "/"
 	keyPageUp     = "pgup"
 	keyPageDown   = "pgdown"
@@ -57,6 +59,8 @@ func keyHints() []keyHint {
 		{keyMigrate, "Ctrl+K", "旧形态迁移为扁平 settings（出站）", "迁移", "协议表单"},
 		{keyProtocols, "F1", "选择当前聚焦字段的可选值（协议 / 枚举）", "可选值", "表单"},
 		{keyUnknown, "F2", "查看未支持字段（只读）", "未支持字段", "协议表单"},
+		{keyFieldNav, "F3", "逐层浏览并编辑配置字段", "字段导航", "总览 / 字段"},
+		{keyGenerate, "Ctrl+N", "用 Xray 生成 UUID / X25519 值", "生成值", "字段"},
 		{keyReveal, "Ctrl+B", "显示/隐藏凭据", "凭据显隐", "条目表单"},
 		{keyLevels, "Ctrl+L", "编辑 policy 级别", "级别", "policy 表单"},
 		{keySettings, ",", "Xray 设置", "设置", "配置库"},

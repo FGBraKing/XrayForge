@@ -14,6 +14,7 @@
 - 入站 / 出站 `w` 场景向导新增 VMess / Trojan / Shadowsocks 六个场景，产物与手工编辑等价。
 - 入站 / 出站协议表单的 `F1` 改为可选协议清单：方向键选择、`Enter` 选中，空白新条目载入该协议默认 settings；已有配置只切换协议名并保留原 settings。
 - `F1` 进一步泛化为当前聚焦字段的可选值选择器：协议与 `logLevel`、`domainStrategy`、`queryStrategy`、`auth`、`flow`、`security`、`method`、`network` 等声明过 Enum 的标量字段都可用；取值只来自已核实声明表。
+- 配置总览新增 `F3` 字段导航：按声明表逐层展开强类型对象、列表与标量；标量可用 `F1` 选值、`F3` 查看规则与出处、`Ctrl+N` 调用本机 Xray 生成 UUID / X25519 值；强类型列表支持新增、编辑、删除、排序与凭据显隐。未展开的 Raw 字段仍走 `F4`，未知字段与三态语义不变。见 [ADR-0014](./docs/adr/0014-server-templates-and-field-navigation.md)。
 
 ### 变更
 

@@ -49,6 +49,9 @@ Textual 自带的屏幕栈、焦点管理、模态与控件，在 Bubble Tea 里
 | `F4` | 编辑完整 settings JSON；文本输入期间也不与字符输入冲突 | 协议表单 |
 | `F1` | 选择当前聚焦字段的可选值（协议 / `FieldSpec.Enum`） | 表单 |
 | `F2` | 查看未支持字段（只读） | 协议表单 |
+| `F3` | 打开字段导航；在字段屏查看规则说明与出处 | 总览 / 字段 |
+| `Ctrl+N` | 用本机 Xray 生成 UUID / X25519 值并写入字段 | 字段 |
+| `p` | 显示 / 隐藏凭据 | 条目 / 字段列表 |
 | `e` | 编辑当前条目的完整 JSON | routing / DNS / balancer 等段列表 |
 | `Ctrl+L` | 编辑 policy 级别 | policy 表单 |
 | `,` | Xray 设置 | 配置库 |
@@ -71,6 +74,8 @@ ConfigList（配置列表）
  ├─ ImportDialog / ExportDialog
  ├─ Settings（设置）
  └─ ConfigOverview（配置总览）
+     ├─ FieldNav ── FieldNav / FieldList ── FieldScalarForm
+     │    └─ FieldInfo（只读说明）
      ├─ LogForm
      ├─ InboundList ── InboundForm ── ProtocolForm ── StreamForm / EntryList ── EntryForm
      ├─ OutboundList ─ OutboundForm ─ ProtocolForm ── StreamForm / EntryList ── EntryForm
@@ -138,7 +143,7 @@ Xray 状态显示来自 [xray-integration.md](./xray-integration.md) §2。非 `
 │                                                              │
 │  未保存: inbounds[1]                                          │
 ├──────────────────────────────────────────────────────────────┤
-│ Ctrl+V 校验  Ctrl+P 预览 JSON  Ctrl+S 保存  ? 帮助  Esc 返回  │
+│ F3 字段  Ctrl+V 校验  Ctrl+P 预览 JSON  Ctrl+S 保存  ? 帮助  Esc 返回 │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -250,6 +255,16 @@ Xray 状态显示来自 [xray-integration.md](./xray-integration.md) §2。非 `
 
 导入摘要必须显示注释数量与「注释会原样保留」的说明（见 [ADR-0005](../adr/0005-jsonc-ordered-value-tree.md)）；若实现降级为不保留注释，此处必须改为醒目提示。
 
+### 4.9 字段导航与强类型列表
+
+字段导航从 `domain.ConfigSpec` 出发，用 `FieldSpec` / `TypeSpec` 逐层展开当前工作副本；只展开 `Verified` 的强类型对象、列表与标量。`ShapeRaw` 字段显示为「原样 JSON · 用 F4 编辑」，不在本屏改写；未设置的对象仅在用户按 `n` 时创建，避免浏览改变三态。
+
+- `FieldNav`：按路径展示字段摘要，`Enter` 进入对象、列表或标量表单；`F1` 打开来自声明表的枚举选值，`F3` 打开字段说明，`Ctrl+N` 调用生成器，`p` 显隐凭据。
+- `FieldScalarForm`：只绑定一个字段，复用 `setScalarFromString` 写回；`Esc` 返回时提交，`F1` 与生成结果同步回当前输入缓冲，避免后续按键用旧缓冲覆盖。
+- `FieldList`：强类型对象列表，`Enter` 编辑条目，`n` 新增，`d` 删除确认，`J`/`K` 排序，`p` 显隐凭据。新增条目先编辑临时对象，首次实际写回后才追加，取消不留空条目。列表标签优先取已声明的 `email` / `user` / `method` / `id` / `password` 标量，凭据字段默认掩码。
+- `FieldInfo`：只读展示字段形状、必填、可选值、规则、版本边界与键名/约束出处；不重复未核实字段的语义猜测。
+- 生成器：类型在 app 层暴露为 `app.GenerateKind`，TUI 只调用 `SettingsServiceView.Generate`；app 层转交 `xray.Runner.Generate`，执行 `xray uuid` 或 `xray x25519` 并解析已登记的 `[reference.md](../reference.md)` 输出格式。错误只给出设置路径或手工填写建议，不输出生成值，凭据不进日志。见 [ADR-0014](../adr/0014-server-templates-and-field-navigation.md)。
+
 ## 5. 状态与数据流
 
 ```
@@ -290,5 +305,6 @@ tui.App（根模型，持有屏幕栈）
 | 校验跳转 | 从校验面板 `Enter` 到达正确字段 |
 | 缩放 | 80×24、120×40、200×60 三种尺寸下的结构断言：标题与关键内容可见、窄屏提示正确；不逐帧比对 ANSI 输出 |
 | 按键一致性 | 遍历所有屏幕，断言全局按键绑定一致 |
+| 字段导航 | 从总览逐层进入强类型对象、列表与标量；枚举/生成写回、三态保留、Raw 只读提示、列表增删改序与凭据掩码 |
 
 不引入 golden 机制（OQ-17 已关闭）：真实终端的逐帧表现由 [test.md](../test.md) §7 手工清单补足，避免大量 ANSI 噪声与基准维护成本。此前「三种尺寸 golden 输出 + `-update`」的要求随本次修订取消。
