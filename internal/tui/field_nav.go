@@ -414,6 +414,8 @@ func fieldShortRule(spec domain.FieldSpec) string {
 	parts := []string{}
 	if spec.Required {
 		parts = append(parts, "必填")
+	} else {
+		parts = append(parts, "可选")
 	}
 	if len(enumValues(spec)) > 0 {
 		parts = append(parts, "F1 选择已声明的取值")
@@ -457,6 +459,15 @@ func (f *fieldScalarForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			return f, cmd
 		}
 		switch key.String() {
+		case keyEnter:
+			if enterOnLastField(f.form, f.fields, key) {
+				if err := f.commit(); err != nil {
+					f.app.message = err.Error()
+					return f, nil
+				}
+				f.app.pop()
+				return f, nil
+			}
 		case keyProtocols:
 			ptr := f.values[f.entry.spec.Name]
 			choices := enumFieldChoices(f.entry.spec, *ptr)
@@ -536,6 +547,8 @@ func (s *fieldInfoScreen) View(width int) string {
 	fmt.Fprintf(&b, "字段：%s\n形状：%s\n", s.spec.Name, s.spec.Shape)
 	if s.spec.Required {
 		b.WriteString("必填：是\n")
+	} else if s.spec.Verified {
+		b.WriteString("必填：否（可选）\n")
 	}
 	if s.spec.Secret {
 		b.WriteString("凭据：列表默认掩码\n")

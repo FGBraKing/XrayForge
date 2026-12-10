@@ -373,6 +373,15 @@ func (s *entryFormScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			return s, cmd
 		}
 		switch key.String() {
+		case keyEnter:
+			if enterOnLastField(s.form, s.formFields, key) {
+				if err := s.commit(); err != nil {
+					s.app.message = err.Error()
+					return s, nil
+				}
+				s.app.pop()
+				return s, nil
+			}
 		case keyProtocols:
 			name := focusedFieldKey(s.form)
 			ptr := s.values[name]

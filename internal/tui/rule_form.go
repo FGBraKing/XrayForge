@@ -65,8 +65,7 @@ func newRoutingRuleForm(a *App, index int) *routingRuleForm {
 		value := existing[def.name]
 		v := value
 		if def.multiline || def.json {
-			input := huh.NewText().Key(def.name).Title(def.title).Value(&v).Lines(3)
-			fields = append(fields, input)
+			fields = append(fields, multilineText(def.name, def.title, &v, 3))
 		} else {
 			input := huh.NewInput().Key(def.name).Title(def.title).Value(&v)
 			if def.suggestions && len(tags) > 0 {
@@ -80,7 +79,7 @@ func newRoutingRuleForm(a *App, index int) *routingRuleForm {
 		Description("需要编辑未暴露字段时，从规则列表按 e 打开完整 JSON；脚本语法由 Xray 原生校验检查。"))
 	s.fields = fields
 	s.form = huh.NewForm(huh.NewGroup(fields...).Title("routing.rules[" + strconv.Itoa(index) + "]")).
-		WithShowHelp(false).WithShowErrors(true)
+		WithShowHelp(false).WithShowErrors(true).WithKeyMap(textNewlineKeyMap())
 	_ = s.form.Init()
 	return s
 }
@@ -92,6 +91,14 @@ func (s *routingRuleForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		if handled, cmd := wrapFormTab(s.form, s.fields, key); handled {
 			return s, cmd
+		}
+		if key.String() == keyEnter && enterOnLastField(s.form, s.fields, key) {
+			if err := s.commit(); err != nil {
+				s.app.message = err.Error()
+				return s, nil
+			}
+			s.app.pop()
+			return s, nil
 		}
 		if key.String() == keyBack {
 			if err := s.commit(); err != nil {

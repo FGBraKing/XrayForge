@@ -16,13 +16,7 @@ func wrapFormTab(form *huh.Form, fields []huh.Field, key tea.KeyPressMsg) (bool,
 	if form == nil || key.String() != keyTab {
 		return false, nil
 	}
-	// huh 的 Note 默认 Skip()，不会被焦点选中；末字段须按可聚焦字段判断。
-	focusable := make([]huh.Field, 0, len(fields))
-	for _, field := range fields {
-		if !field.Skip() {
-			focusable = append(focusable, field)
-		}
-	}
+	focusable := focusableFields(fields)
 	if len(focusable) < 2 || form.GetFocusedField() != focusable[len(focusable)-1] {
 		return false, nil
 	}
@@ -31,6 +25,69 @@ func wrapFormTab(form *huh.Form, fields []huh.Field, key tea.KeyPressMsg) (bool,
 		cmds = append(cmds, form.PrevField())
 	}
 	return true, tea.Batch(cmds...)
+}
+
+// focusableFields 过滤掉 huh.Note 等 Skip 字段，只保留可获得焦点的字段。
+func focusableFields(fields []huh.Field) []huh.Field {
+	focusable := make([]huh.Field, 0, len(fields))
+	for _, field := range fields {
+		if !field.Skip() {
+			focusable = append(focusable, field)
+		}
+	}
+	return focusable
+}
+
+// lastFocusableField 返回最后一个可获得焦点的字段；没有时返回 nil。
+func lastFocusableField(fields []huh.Field) huh.Field {
+	focusable := focusableFields(fields)
+	if len(focusable) == 0 {
+		return nil
+	}
+	return focusable[len(focusable)-1]
+}
+
+// enterOnLastField 判断 Enter 是否落在最后一个可聚焦的单行字段上。
+// 此时按「应用并返回」处理，避免 huh 完成表单后渲染空白视图。
+// 多行 Text 的 Enter 用于换行，不在此拦截。
+func enterOnLastField(form *huh.Form, fields []huh.Field, key tea.KeyPressMsg) bool {
+	if form == nil || key.String() != keyEnter {
+		return false
+	}
+	focused := form.GetFocusedField()
+	if focused == nil || focused.Skip() {
+		return false
+	}
+	if _, isText := focused.(*huh.Text); isText {
+		return false
+	}
+	return focused == lastFocusableField(fields)
+}
+
+// refreshFormView 触发 huh 重建字段视图。huh 的 Group 会把字段渲染结果缓存进
+// viewport，只在 Update 时重建；仅改 Accessor 绑定不会刷新已渲染内容。
+func refreshFormView(form *huh.Form) {
+	if form == nil {
+		return
+	}
+	_, _ = form.Update(tea.KeyPressMsg{})
+}
+
+// textNewlineKeyMap 返回多行 Text 的键位：Enter 换行、Tab 切换字段。
+// 必须在 huh.NewForm 之后用 Form.WithKeyMap 应用；NewForm 会用默认键位覆盖
+// 字段级 WithKeyMap。
+func textNewlineKeyMap() *huh.KeyMap {
+	km := huh.NewDefaultKeyMap()
+	km.Text.NewLine.SetKeys("enter", "alt+enter", "ctrl+j")
+	km.Text.Next.SetKeys("tab")
+	// Submit 留空：末字段按 Tab 不再提交表单，避免单字段表单出现空白视图。
+	km.Text.Submit.SetKeys()
+	return km
+}
+
+// multilineText 返回多行输入；Enter 换行由表单键位（textNewlineKeyMap）提供。
+func multilineText(key, title string, value *string, lines int) huh.Field {
+	return huh.NewText().Key(key).Title(title).Value(value).Lines(lines)
 }
 
 // inboundForm 是 protocolForm 的兼容包装，供既有测试与跳转逻辑使用。
@@ -94,11 +151,15 @@ func setOptionalString(target *domain.Optional[string], text string) {
 	target.Set(text)
 }
 
+// fieldTitle 在字段名后标注必填 / 可选，未核实字段保留原徽标。
 func fieldTitle(spec domain.FieldSpec) string {
-	if spec.Verified {
-		return spec.Name
+	if !spec.Verified {
+		return spec.Name + "（未核实）"
 	}
-	return spec.Name + "（未核实）"
+	if spec.Required {
+		return spec.Name + "（必填）"
+	}
+	return spec.Name + "（可选）"
 }
 
 // fieldDescription 只展示已核实的 Xray 默认值，不替未核实字段补猜默认行为。

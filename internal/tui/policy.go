@@ -127,6 +127,14 @@ func (s *policyLevelForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		if handled, cmd := wrapFormTab(s.form, s.fields, key); handled {
 			return s, cmd
 		}
+		if key.String() == keyEnter && enterOnLastField(s.form, s.fields, key) {
+			if err := s.commit(); err != nil {
+				s.app.message = err.Error()
+				return s, nil
+			}
+			s.app.pop()
+			return s, nil
+		}
 		if key.String() == keyBack {
 			if err := s.commit(); err != nil {
 				s.app.message = err.Error()

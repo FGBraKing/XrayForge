@@ -78,6 +78,10 @@ func (s *settingsScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			return s, cmd
 		}
 		switch key.String() {
+		case keyEnter:
+			if enterOnLastField(s.form, s.fields, key) {
+				return s, s.save()
+			}
 		case keyBack:
 			s.app.pop()
 			return s, nil

@@ -395,6 +395,14 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 				f.app.push(newEntryListScreenAt(f.app, f, f.lists, index))
 				return f, nil
 			}
+			if enterOnLastField(f.form, f.fields, key) {
+				if err := f.commit(); err != nil {
+					f.app.message = err.Error()
+					return f, nil
+				}
+				f.app.pop()
+				return f, nil
+			}
 		case keyBack:
 			if err := f.commit(); err != nil {
 				f.app.message = err.Error()

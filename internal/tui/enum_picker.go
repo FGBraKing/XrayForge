@@ -73,6 +73,7 @@ func syncFocusedInput(form *huh.Form, key string, value *string) {
 	}
 	if input, ok := focused.(*huh.Input); ok {
 		input.Accessor(huh.NewPointerAccessor(value))
+		refreshFormView(form)
 	}
 }
 

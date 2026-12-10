@@ -54,7 +54,7 @@ func newDNSServerForm(a *App, index int) *dnsServerForm {
 	for _, def := range defs {
 		v := existing[def.name]
 		if def.multiline {
-			fields = append(fields, huh.NewText().Key(def.name).Title(def.title).Value(&v).Lines(3))
+			fields = append(fields, multilineText(def.name, def.title, &v, 3))
 		} else {
 			fields = append(fields, huh.NewInput().Key(def.name).Title(def.title).Value(&v))
 		}
@@ -62,7 +62,7 @@ func newDNSServerForm(a *App, index int) *dnsServerForm {
 	}
 	s.fields = fields
 	s.form = huh.NewForm(huh.NewGroup(fields...).Title("dns.servers[" + strconv.Itoa(index) + "]")).
-		WithShowHelp(false).WithShowErrors(true)
+		WithShowHelp(false).WithShowErrors(true).WithKeyMap(textNewlineKeyMap())
 	_ = s.form.Init()
 	return s
 }
@@ -74,6 +74,14 @@ func (s *dnsServerForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		if handled, cmd := wrapFormTab(s.form, s.fields, key); handled {
 			return s, cmd
+		}
+		if key.String() == keyEnter && enterOnLastField(s.form, s.fields, key) {
+			if err := s.commit(); err != nil {
+				s.app.message = err.Error()
+				return s, nil
+			}
+			s.app.pop()
+			return s, nil
 		}
 		if key.String() == keyBack {
 			if err := s.commit(); err != nil {

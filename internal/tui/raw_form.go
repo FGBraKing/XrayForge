@@ -64,20 +64,20 @@ func newSegmentForm(a *App, title string, target any, spec *domain.TypeSpec, raw
 		}
 		value := a.session.RawFieldJSON(target, field.GoName)
 		multiline := true
-		title := fieldTitle(field) + "（JSON；留空删除）"
+		title := fieldTitle(field) + " · JSON（留空删除）"
 		if field.Shape == domain.ShapeScalar {
 			multiline = false
 			if field.GoName == "Script" {
 				value = reflect.ValueOf(target).Elem().FieldByName(field.GoName).String()
 				multiline = true
-				title = fieldTitle(field) + "（多行脚本；语法由 Xray 原生校验）"
+				title = fieldTitle(field) + " · 多行脚本（语法由 Xray 原生校验）"
 			}
 		}
 		s.raw = append(s.raw, rawField{name: field.Name, goName: field.GoName, multiline: multiline})
 		s.initial[field.Name] = value
 		s.values[field.Name] = &value
 		if multiline {
-			fields = append(fields, huh.NewText().Key(field.Name).Title(title).Value(&value).Lines(5))
+			fields = append(fields, multilineText(field.Name, title, &value, 5))
 		} else {
 			fields = append(fields, huh.NewInput().Key(field.Name).Title(title).Value(&value))
 		}
@@ -86,7 +86,8 @@ func newSegmentForm(a *App, title string, target any, spec *domain.TypeSpec, raw
 	if len(fields) == 0 {
 		return s
 	}
-	s.form = huh.NewForm(huh.NewGroup(fields...).Title(title)).WithShowHelp(false).WithShowErrors(true)
+	s.form = huh.NewForm(huh.NewGroup(fields...).Title(title)).
+		WithShowHelp(false).WithShowErrors(true).WithKeyMap(textNewlineKeyMap())
 	_ = s.form.Init()
 	return s
 }
@@ -149,6 +150,16 @@ func (s *segmentForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			s.app.message = "当前字段没有可选值"
 		}
 		return s, nil
+	}
+	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyEnter {
+		if enterOnLastField(s.form, s.fields, key) {
+			if err := s.commit(); err != nil {
+				s.app.message = err.Error()
+				return s, nil
+			}
+			s.app.pop()
+			return s, nil
+		}
 	}
 	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
 		if err := s.commit(); err != nil {
