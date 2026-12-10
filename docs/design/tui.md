@@ -30,7 +30,7 @@ Textual 自带的屏幕栈、焦点管理、模态与控件，在 Bubble Tea 里
 | 按键 | 作用 | 适用 |
 |---|---|---|
 | `↑` `↓` `←` `→` | 移动焦点 / 选择 | 全局 |
-| `Enter` | 进入 / 确认 / 编辑当前项 | 全局 |
+| `Enter` | 进入 / 下一项；表单最后一个可聚焦字段上等同应用并返回 | 全局 |
 | `Tab` / `Shift+Tab` | 表单字段间移动；末字段按 `Tab` 循环回第一字段 | 表单 |
 | `Esc` | 取消当前输入；无输入时返回上级 | 全局 |
 | `n` | 新建配置（空白 / 模板）或添加条目 | 配置库 / 条目列表 |
@@ -202,7 +202,8 @@ Xray 状态显示来自 [xray-integration.md](./xray-integration.md) §2。非 `
 - **`null` 只读**：导入时是 `null` 的字段显示为 `null（保留）`，首版不提供写 `null` 的入口（OQ-11 已关闭：确认不提供）。清空该字段即回到 `unset`。
 - 字段下方以灰字显示 Xray 的默认值，仅当该默认值 `Verified=true`。
 - **`Verified=false` 的字段带 `未核实` 徽标**：可以编辑、可以往返，但不会有必填/取值校验，界面要让用户知道这一点。
-- `F1` 是上下文相关的字段选值键：协议字段列出 `domain.ProtocolNames` 并区分「支持（有表单）」与「Xray 清单存在，未支持」；有 `FieldSpec.Enum` 的标量字段列出已声明取值，过滤 `RemovedEnum` 与 `ShapeRaw`。`↑↓/j/k` 移动、`Enter` 选中、`Esc` 返回且不丢草稿。选中协议后空白新条目载入默认 settings，已有 `Raw` 原样保留；清单数据来自声明表同一登记处，默认 settings 来自 `app.ProtocolDefault`。写回复用各表单 `*string` 绑定与原 `commit()`，并把新值同步回 `huh.Input` 的内部缓冲，避免后续按键用旧缓冲覆盖；选值屏收到文字输入时提示返回后编辑，不静默丢键。不改 Raw 的其他键。
+- `F1` 是上下文相关的字段选值键：协议字段列出 `domain.ProtocolNames` 并区分「支持（有表单）」与「Xray 清单存在，未支持」；有 `FieldSpec.Enum` 的标量字段列出已声明取值，过滤 `RemovedEnum` 与 `ShapeRaw`。`↑↓/j/k` 移动、`Enter` 选中、`Esc` 返回且不丢草稿。选中协议后空白新条目载入默认 settings，已有 `Raw` 原样保留；清单数据来自声明表同一登记处，默认 settings 来自 `app.ProtocolDefault`。写回复用各表单 `*string` 绑定与原 `commit()`，并把新值同步回 `huh.Input` 的内部缓冲与已渲染视图，避免后续按键用旧缓冲覆盖或页面停留在旧值；选值屏收到文字输入时提示返回后编辑，不静默丢键。不改 Raw 的其他键。
+- 字段标题带 `（必填）` / `（可选）` 标注；`Verified=false` 的字段保留 `（未核实）` 徽标。多行 Text 的 `Enter` 用于换行，`Tab` 切换字段；单行表单在最后一个可聚焦字段按 `Enter` 等同应用并返回，避免提交 `huh` 表单后出现空白视图。
 - 已展开的列表字段（`users`、`clients`、`accounts`）在表单里以可聚焦的条目入口出现，显示条目数与 `Enter` / `Ctrl+G` 提示，不生成标量绑定；`Enter` 打开当前聚焦的列表，`Ctrl+G` 打开按声明表驱动的条目列表总入口，支持 `n` 新增、`d` 删除、`J`/`K` 排序、`Tab`/`Shift+Tab` 双向循环切换列表、`p` 显示/隐藏凭据、`Enter` 逐条编辑。列表改动直接写入工作副本，`Esc`/`Ctrl+S` 返回时协议表单重建以刷新条目数。入口字段不参与提交，避免把提示文字写进配置。
 - 底部提示行常驻显示当前屏幕操作提示；有消息时消息另起一行追加，不替换操作提示。
 - 未展开的列表字段不占主表单步骤；原值不丢，按 `F4` 查看/编辑完整 settings JSON。
@@ -264,6 +265,27 @@ Xray 状态显示来自 [xray-integration.md](./xray-integration.md) §2。非 `
 - `FieldList`：强类型对象列表，`Enter` 编辑条目，`n` 新增，`d` 删除确认，`J`/`K` 排序，`p` 显隐凭据。新增条目先编辑临时对象，首次实际写回后才追加，取消不留空条目。列表标签优先取已声明的 `email` / `user` / `method` / `id` / `password` 标量，凭据字段默认掩码。
 - `FieldInfo`：只读展示字段形状、必填、可选值、规则、版本边界与键名/约束出处；不重复未核实字段的语义猜测。
 - 生成器：类型在 app 层暴露为 `app.GenerateKind`，TUI 只调用 `SettingsServiceView.Generate`；app 层转交 `xray.Runner.Generate`，执行 `xray uuid` 或 `xray x25519` 并解析已登记的 `[reference.md](../reference.md)` 输出格式。错误只给出设置路径或手工填写建议，不输出生成值，凭据不进日志。见 [ADR-0014](../adr/0014-server-templates-and-field-navigation.md)。
+
+### 4.10 传输设置
+
+`Ctrl+T` 打开 `streamSettings` 编辑器。字段按用途分组展示，并默认只显示与当前 `network` / `security` 兼容的字段，避免二十个平铺字段难以辨认：
+
+```
+streamSettings · inbounds[0]  network=ws security=tls
+
+› network          基础  ws  F1 选值
+  security         基础  tls  F1 选值
+  tlsSettings      安全  {"serverName":"example.com"}
+  wsSettings       传输  {"path":"/ws"}
+  sockopt          高级  未设置 · Enter 编辑 JSON
+```
+
+- `↑` / `↓` 或 `j` / `k` 移动，`Tab` / `Shift+Tab` 循环切换字段；`Enter` 编辑：标量字段打开单字段表单，`ShapeRaw` 字段打开 JSON 编辑器。
+- 默认视图只保留兼容字段与 `sockopt`；底部显示被隐藏的数量。按 `a` 切换全量视图，不兼容字段前标注原因（如 `[仅 network=grpc 时生效]`），已填写的值不会因切换或改选项被删除。
+- 兼容判定只依据 `reference/` 对齐版本源码：`method` 覆盖 `network`；`raw`/`tcp`、`xhttp`/`splithttp`、`kcp`/`mkcp`、`ws`/`websocket` 为别名；`security=reality` 时 `realitySettings` 保持可见，`network` 不受支持时在标题下给出警告（见 [transport_internet.go](../../reference/Xray-core-latest/infra/conf/transport_internet.go) L18-L48、L82-L152）。
+- 标量字段支持 `F1` 选值；选中后立即刷新列表与表单视图，不依赖后续按键触发重绘。
+- `tlsSettings`、`realitySettings`、各传输设置与 `sockopt` 等 Raw 子对象 `Enter` 后进入「键 / 类型 / 当前值」列表：`string` / `number` / `bool` 按单行输入编辑，`object` / `array` / `null` 打开该键的 JSON 编辑器；`n` 新增键，`d` 删除键（需确认），`e` 或 `F4` 打开完整 JSON 兜底。只改写目标键，其余键的顺序、注释与未知键保持不变；空子对象在首次写入时才创建。见 [ADR-0015](../adr/0015-raw-object-structured-editing.md)。
+- JSON 编辑器按终端高度铺满可视区，随窗口缩放调整，底部显示总行数；内容超出可视区时提示 `PgUp` / `PgDn` 滚动。`Enter` 只换行，`Ctrl+S` 保存并校验语法，`Esc` 返回；`streamSettings` 为空时只在用户实际写入后创建，浏览不改变三态。
 
 ## 5. 状态与数据流
 
