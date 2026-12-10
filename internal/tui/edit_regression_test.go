@@ -80,3 +80,37 @@ func TestJSONEditEnterKeepsViewAndAddsNewline(t *testing.T) {
 		t.Fatalf("Enter 未插入换行：%q", screen.value)
 	}
 }
+
+// JSON 编辑器按窗口高度铺满，随缩放调整，并在内容超出可视区时提示滚动。
+func TestJSONEditorLayoutFillsWindow(t *testing.T) {
+	a := testApp(t)
+	initial := strings.Repeat("{\"a\":1},\n", 60)
+	screen := newJSONEditScreen(a, "streamSettings.tlsSettings", initial, func(string) error { return nil })
+	if want := jsonEditorLines(a.height); screen.lines != want {
+		t.Fatalf("初始行数 = %d，期望 %d", screen.lines, want)
+	}
+	if hint := stripANSI(screen.lineHint()); !strings.Contains(hint, "共 61 行") || !strings.Contains(hint, "PgUp/PgDn") {
+		t.Fatalf("行数提示 = %q", hint)
+	}
+
+	a.push(screen)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 44})
+	if want := jsonEditorLines(44); screen.lines != want {
+		t.Fatalf("缩放后行数 = %d，期望 %d", screen.lines, want)
+	}
+	if view := stripANSI(screen.View(120)); !strings.Contains(view, "共 61 行") {
+		t.Fatalf("视图缺少行数提示：\n%s", view)
+	}
+}
+
+func TestJSONEditorLinesBounds(t *testing.T) {
+	if got := jsonEditorLines(0); got != 12 {
+		t.Errorf("未知高度 = %d，期望 12", got)
+	}
+	if got := jsonEditorLines(6); got != jsonEditorMinLines {
+		t.Errorf("小窗口 = %d，期望 %d", got, jsonEditorMinLines)
+	}
+	if got := jsonEditorLines(30); got != 21 {
+		t.Errorf("高度 30 = %d，期望 21", got)
+	}
+}
