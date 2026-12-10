@@ -66,3 +66,17 @@ func TestFieldTitleMarksRequiredAndOptional(t *testing.T) {
 		t.Fatalf("未核实字段标题 = %q", got)
 	}
 }
+
+// 整体 JSON 编辑里 Enter 只换行，不应触发表单提交导致空白视图。
+func TestJSONEditEnterKeepsViewAndAddsNewline(t *testing.T) {
+	a := testApp(t)
+	screen := newJSONEditScreen(a, "streamSettings.tlsSettings", "{}", func(string) error { return nil })
+	a.push(screen)
+	updateAppWithCmds(a, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if view := stripANSI(screen.View(100)); strings.TrimSpace(view) == "" {
+		t.Fatal("Enter 后 JSON 编辑视图为空（表单被提交）")
+	}
+	if !strings.Contains(screen.value, "\n") {
+		t.Fatalf("Enter 未插入换行：%q", screen.value)
+	}
+}

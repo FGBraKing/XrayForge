@@ -85,9 +85,23 @@ func textNewlineKeyMap() *huh.KeyMap {
 	return km
 }
 
+// standaloneTextKeyMap 用于整体 JSON 编辑：Enter 只换行，不触发表单提交。
+func standaloneTextKeyMap() *huh.KeyMap {
+	km := huh.NewDefaultKeyMap()
+	km.Text.NewLine.SetKeys("enter", "alt+enter", "ctrl+j")
+	km.Text.Next.SetKeys()
+	km.Text.Submit.SetKeys()
+	return km
+}
+
 // multilineText 返回多行输入；Enter 换行由表单键位（textNewlineKeyMap）提供。
 func multilineText(key, title string, value *string, lines int) huh.Field {
 	return huh.NewText().Key(key).Title(title).Value(value).Lines(lines)
+}
+
+// standaloneText 返回独立多行 JSON 输入；Enter 换行由 standaloneTextKeyMap 提供。
+func standaloneText(key, title string, value *string) huh.Field {
+	return huh.NewText().Key(key).Title(title).Value(value)
 }
 
 // inboundForm 是 protocolForm 的兼容包装，供既有测试与跳转逻辑使用。
