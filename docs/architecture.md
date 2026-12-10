@@ -134,10 +134,13 @@ XrayForge/
 │   ├── app/
 │   │   ├── session.go             # AppSession：当前配置、工作副本、脏标记
 │   │   ├── config_service.go · settings_service.go · validation_service.go
+│   │   ├── templates.go           # 内置模板声明与创建入口
+│   │   ├── templates/             # go:embed 的模板 JSONC（官方示例精选脱敏）
 │   │   └── errors.go              # UserError
 │   └── tui/
 │       ├── app.go                 # 根模型、屏幕栈、全局按键
 │       ├── keys.go                # 按键模型（唯一事实来源）
+│       ├── template.go            # 新建配置时的空白 / 模板选择屏
 │       ├── widgets/               # 标签选择器、端口列表、问题列表等
 │       └── screens/               # 各屏幕
 ├── internal/arch/arch_test.go     # 依赖方向与全局状态检查

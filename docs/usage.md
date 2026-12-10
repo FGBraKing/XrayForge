@@ -35,7 +35,7 @@ xrayforge --version       # 显示版本
 |---|---|
 | `↑` / `↓` 或 `k` / `j` | 移动光标 |
 | `Enter` | 打开当前配置 |
-| `n` | 新建空白配置（默认名「未命名配置」） |
+| `n` | 新建配置：先选空白配置或内置模板 |
 | `i` | 导入 JSON / JSONC 文件 |
 | `r` | 重命名当前配置（只改显示名，不改内容） |
 | `c` | 复制当前配置并要求新名称 |
@@ -48,7 +48,12 @@ xrayforge --version       # 显示版本
 
 ### 2.1 新建
 
-按 `n` 创建一份空配置，内容只包含空的 `inbounds` 与 `outbounds` 数组，不会自动写入 Xray 的默认值。随后在配置总览中逐段添加内容。
+按 `n` 打开新建选择屏，`↑` / `↓` 或 `j` / `k` 选择，`Enter` 创建，`Esc` 返回配置库且不创建任何配置：
+
+- **空白配置**：默认名「未命名配置」，内容只有空的 `inbounds` 与 `outbounds` 数组，不会自动写入 Xray 的默认值。
+- **内置模板**：从 `reference/Xray-examples` 精选并脱敏的整份配置，当前提供 VLESS over TLS、VMess over TCP、Trojan over TLS 三个客户端场景；配置名取模板名，之后可用 `r` 重命名。
+
+模板里的 `example.com`、`CHANGE_ME` 与全零 UUID 都是占位值，必须替换成自己的服务器信息； Trojan / VMess 的弃用警告来自 Xray 本身，不影响配置读取。模板生成后与手工配置完全等价：可逐段编辑、校验、保存和导出，返回条目列表后也可用 `u` 还原。来源样本与替换说明见 [ADR-0011](./adr/0011-builtin-config-templates.md)。
 
 ### 2.2 导入
 
@@ -108,6 +113,8 @@ xrayforge --version       # 显示版本
 | `c` | 复制当前 outbound（仅出站列表） |
 | `w` | 按使用场景引导生成条目（向导） |
 | `d` | 删除条目（需确认） |
+
+向导场景从官方示例整理而来：入站含 SOCKS、HTTP、VLESS、VMess、Trojan、Shadowsocks、端口转发；出站含 freedom、VLESS、SOCKS、VMess、Trojan、Shadowsocks、blackhole。生成后直接进入表单替换占位值；Trojan / VMess 入站还需用 `Ctrl+T` 配置传输与证书。
 | `J` / `K` | 下移 / 上移条目 |
 | `u` | 还原当前条目的未保存修改 |
 | `p` | 显示 / 隐藏凭据 |
@@ -242,7 +249,7 @@ DNS 列表显示每个 server 的 tag、`domains` 数量和引用它的 routing 
 | 场景 | 按键 |
 |---|---|
 | 全局 | `Ctrl+S` 保存，`Ctrl+V` 校验，`Ctrl+P` 预览，`Ctrl+E` 导出，`?` 帮助，`Ctrl+Q` 退出，`Esc` 返回 |
-| 配置库 | `Enter` 打开，`n` 新建，`i` 导入，`r` 重命名，`c` 复制，`d` 删除，`t` 回收站，`T` 清空回收站，`,` 设置 |
+| 配置库 | `Enter` 打开，`n` 新建（空白 / 模板），`i` 导入，`r` 重命名，`c` 复制，`d` 删除，`t` 回收站，`T` 清空回收站，`,` 设置 |
 | 列表 | `↑` / `↓` 或 `j` / `k` 移动，`Enter` 编辑，`n` 新增，`d` 删除，`J` / `K` 排序，`u` 还原，`w` 向导 |
 | 表单 | `Tab` / `Shift+Tab` 切换字段（末项 `Tab` 循环回首项），`Ctrl+G` 条目列表，`Ctrl+T` 传输设置，`Ctrl+K` 旧形态迁移，`Ctrl+B` 凭据显隐，`F1` 协议清单，`F4` 完整 JSON |
 | 预览 / 校验 | `/` 搜索，`PgUp` / `PgDn` 滚动，`r` 重新校验 |

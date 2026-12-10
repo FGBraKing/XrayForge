@@ -25,7 +25,7 @@ func newConfigListScreen(a *App) *configListScreen {
 
 func (s *configListScreen) Kind() screenKind { return screenConfigList }
 func (s *configListScreen) Footer() string {
-	return "Enter 打开  n 新建  i 导入  r 重命名  c 复制  d 删除  t 回收站  T 清空回收站  , 设置  ? 帮助  Ctrl+Q 退出"
+	return "Enter 打开  n 新建（空白/模板）  i 导入  r 重命名  c 复制  d 删除  t 回收站  T 清空回收站  , 设置  ? 帮助  Ctrl+Q 退出"
 }
 
 func (s *configListScreen) reload() {
@@ -62,16 +62,7 @@ func (s *configListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	case keyEnter:
 		s.openCurrent()
 	case "n":
-		if s.app.configs == nil {
-			s.message = "配置库未连接"
-			return s, nil
-		}
-		session, err := s.app.configs.Create("未命名配置")
-		if err != nil {
-			s.message = err.Error()
-			return s, nil
-		}
-		s.app.openSession(session)
+		s.app.push(newTemplateScreen(s.app))
 	case "i":
 		s.app.push(newPathInputScreen(s.app, pathImport))
 	case "r":

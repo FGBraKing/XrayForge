@@ -12,23 +12,34 @@ import (
 )
 
 type fakeConfigView struct {
-	items     []ConfigSummary
-	loaded    *app.Session
-	saved     int
-	deleted   string
-	emptied   bool
-	renamed   string
-	copied    string
-	exported  bool
-	confirm   bool
-	validated int
-	trash     []app.TrashItem
-	restored  string
+	items             []ConfigSummary
+	loaded            *app.Session
+	saved             int
+	deleted           string
+	emptied           bool
+	renamed           string
+	copied            string
+	exported          bool
+	confirm           bool
+	validated         int
+	trash             []app.TrashItem
+	restored          string
+	templates         []app.ConfigTemplate
+	createdTemplateID string
+	createErr         error
 }
 
 func (f *fakeConfigView) ListSummaries() ([]ConfigSummary, error) { return f.items, nil }
 func (f *fakeConfigView) Load(string) (*app.Session, error)       { return f.loaded, nil }
 func (f *fakeConfigView) Create(name string) (*app.Session, error) {
+	return testSessionNamed(name), nil
+}
+func (f *fakeConfigView) ListTemplates() []app.ConfigTemplate { return f.templates }
+func (f *fakeConfigView) CreateFromTemplate(name, templateID string) (*app.Session, error) {
+	if f.createErr != nil {
+		return nil, f.createErr
+	}
+	f.createdTemplateID = templateID
 	return testSessionNamed(name), nil
 }
 func (f *fakeConfigView) ImportPath(string) (*app.Session, error) { return f.loaded, nil }

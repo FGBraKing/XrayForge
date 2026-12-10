@@ -92,18 +92,7 @@ func (s *ConfigService) ImportAndStore(path, name string) (*Session, error) {
 }
 
 func (s *ConfigService) Create(name string) (*Session, error) {
-	text := []byte("{\n  \"inbounds\": [],\n  \"outbounds\": []\n}\n")
-	cfg, source, err := s.Parse(text)
-	if err != nil {
-		return nil, err
-	}
-	id, _, err := s.store.Create(name, text)
-	if err != nil {
-		return nil, &UserError{Path: "配置文件", Cause: err}
-	}
-	session := NewSession(id, cfg, source)
-	session.Dirty = false
-	return session, nil
+	return s.CreateFromTemplate(name, blankTemplateID)
 }
 
 func (s *ConfigService) Save(session *Session) error {

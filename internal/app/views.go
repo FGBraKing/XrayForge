@@ -60,6 +60,8 @@ type ConfigServiceView interface {
 	ListSummaries() ([]ConfigSummary, error)
 	Load(id string) (*Session, error)
 	Create(name string) (*Session, error)
+	ListTemplates() []ConfigTemplate
+	CreateFromTemplate(name, templateID string) (*Session, error)
 	ImportPath(path string) (*Session, error)
 	ImportAndStore(path, name string) (*Session, error)
 	Save(*Session) error

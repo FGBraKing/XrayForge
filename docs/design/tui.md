@@ -33,7 +33,7 @@ Textual 自带的屏幕栈、焦点管理、模态与控件，在 Bubble Tea 里
 | `Enter` | 进入 / 确认 / 编辑当前项 | 全局 |
 | `Tab` / `Shift+Tab` | 表单字段间移动；末字段按 `Tab` 循环回第一字段 | 表单 |
 | `Esc` | 取消当前输入；无输入时返回上级 | 全局 |
-| `n` | 新建 | 列表 |
+| `n` | 新建配置（空白 / 模板）或添加条目 | 配置库 / 条目列表 |
 | `c` | 复制当前出站 / 路由规则，插入到源条目之后 | 出站 / routing 列表 |
 | `t` | 选择 outboundTag / balancerTag，或打开回收站（配置库） | routing / 配置库 |
 | `R` | 查看 DNS server tag 关联的 routing 规则 | DNS 列表 |
@@ -117,6 +117,8 @@ ConfigList（配置列表）
 ```
 
 Xray 状态显示来自 [xray-integration.md](./xray-integration.md) §2。非 `Ready` 时显示为高亮警告，例如 `Xray: 未配置（按 , 设置）`。
+
+配置库 `n` 先进入模板选择屏：首项是空白配置，其后是 `app.ListTemplates()` 返回的内置模板；`Enter` 调用 `CreateFromTemplate` 并打开新会话，`Esc` 只返回列表不创建。模板声明留在 `app` 层，TUI 仅通过 `ConfigServiceView` 读取，不在表现层解析 JSONC。产物与手工配置共用同一工作副本与表单，来源与替换说明见 [ADR-0011](../adr/0011-builtin-config-templates.md)。
 
 ### 4.2 配置总览
 
