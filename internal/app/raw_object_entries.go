@@ -85,6 +85,15 @@ func (s *Session) SetRawNodeEntry(target any, goName string, path []RawPathStep,
 	return s.putRawNodeEntry(target, goName, path, entry, parsed)
 }
 
+// SetRawObjectEntryJSON 写入根对象的任意 JSON 值。
+func (s *Session) SetRawObjectEntryJSON(target any, goName, key, raw string) error {
+	parsed, err := jsonx.Parse([]byte(raw))
+	if err != nil {
+		return err
+	}
+	return s.putRawNodeEntry(target, goName, nil, RawObjectEntry{Key: key, Index: -1}, parsed)
+}
+
 // SetRawNodeEntryJSON 写入任意 JSON 值，供 object/array/null 与完整 JSON 编辑器使用。
 func (s *Session) SetRawNodeEntryJSON(target any, goName string, path []RawPathStep, entry RawObjectEntry, raw string) error {
 	parsed, err := jsonx.Parse([]byte(raw))
@@ -251,10 +260,11 @@ func (s *Session) putRawNodeEntry(target any, goName string, path []RawPathStep,
 	switch parent := node.(type) {
 	case *jsonx.Object:
 		index, ok := rawObjectKeyIndex(parent, entry.Key)
-		if !ok {
-			return errors.New("目标键不存在")
+		if ok {
+			parent.Keys[index].Value = value
+		} else {
+			parent.Keys = append(parent.Keys, jsonx.Key{Name: entry.Key, Value: value})
 		}
-		parent.Keys[index].Value = value
 	case *jsonx.Array:
 		if entry.Index < 0 || entry.Index >= len(parent.Items) {
 			return errors.New("目标下标不存在")

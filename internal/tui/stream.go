@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -19,14 +20,14 @@ type streamFieldGroup struct {
 
 func streamFieldGroups() []streamFieldGroup {
 	return []streamFieldGroup{
-		{name: "基础", fields: []string{"network", "security"}},
+		{name: "基础", fields: []string{"network", "security", "address", "port", "method"}},
 		{name: "安全", fields: []string{"tlsSettings", "realitySettings"}},
 		{name: "传输", fields: []string{
 			"rawSettings", "tcpSettings", "xhttpSettings", "splithttpSettings",
 			"kcpSettings", "grpcSettings", "wsSettings", "httpupgradeSettings",
 			"hysteriaSettings", "masqueSettings", "xdriveSettings",
 		}},
-		{name: "高级", fields: []string{"sockopt"}},
+		{name: "高级", fields: []string{"finalmask", "sockopt"}},
 	}
 }
 
@@ -180,8 +181,24 @@ func (s *streamScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	case keyEnter:
 		name := fields[s.cursor]
 		spec, _ := domain.StreamSettingsSpec.Field(name)
+		switch name {
+		case "address", "port":
+			s.app.push(newStreamValueForm(s.app, s.kind, s.index, name, s))
+			return s, nil
+		}
 		if spec.Shape != domain.ShapeRaw {
 			s.app.push(newStreamScalarForm(s.app, s.kind, s.index, name))
+			return s, nil
+		}
+		if name == "finalmask" {
+			initial := s.app.session.StreamRaw(s.kind, s.index, name)
+			if initial == "" {
+				initial = "{}"
+			}
+			s.app.push(newJSONEditScreen(s.app, "streamSettings."+name, initial,
+				func(raw string) error {
+					return s.app.session.SetStreamRaw(s.kind, s.index, name, raw)
+				}))
 			return s, nil
 		}
 		s.app.push(newRawObjectScreen(s.app, "streamSettings."+name,
@@ -239,7 +256,7 @@ func (s *streamScreen) fieldSummary(name string) string {
 		return ""
 	}
 	var text string
-	if spec.Shape == domain.ShapeRaw {
+	if name != "address" && name != "port" && spec.Shape == domain.ShapeRaw {
 		raw := s.app.session.StreamRaw(s.kind, s.index, name)
 		if raw == "" || compactJSON(raw) == "{}" {
 			text = hintStyle.Render("未设置 · Enter 编辑字段")
@@ -274,8 +291,47 @@ func (s *streamScreen) scalarValue(name string) string {
 		return ""
 	}
 	value := reflect.ValueOf(stream).Elem().FieldByName(spec.GoName)
+	if name == "address" {
+		rawAny, ok := optionalRawValue(value)
+		if !ok {
+			return ""
+		}
+		raw, ok := domain.AsRawValue(rawAny)
+		if !ok {
+			return ""
+		}
+		if text, ok := domain.RawText(raw); ok {
+			return text
+		}
+		return domain.RawJSON(raw)
+	}
+	if name == "port" {
+		if value.Uint() == 0 {
+			return ""
+		}
+		return strconv.FormatUint(value.Uint(), 10)
+	}
 	text, _ := optionalStringFromValue(value)
 	return text
+}
+
+// optionalRawValue 读取 Optional[jsonx.Value] 的已设置值。
+func optionalRawValue(v reflect.Value) (any, bool) {
+	if v.Kind() != reflect.Struct || !v.CanAddr() {
+		return nil, false
+	}
+	isSet := v.Addr().MethodByName("IsSet")
+	isNull := v.Addr().MethodByName("IsNull")
+	value := v.Addr().MethodByName("Value")
+	if !isSet.IsValid() || !isNull.IsValid() || !value.IsValid() ||
+		!isSet.Call(nil)[0].Bool() || isNull.Call(nil)[0].Bool() {
+		return nil, false
+	}
+	raw := value.Call(nil)[0]
+	if raw.IsNil() {
+		return nil, false
+	}
+	return raw.Interface(), true
 }
 
 func (s *streamScreen) applyScalar(name, text string) {

@@ -520,7 +520,7 @@ func (a *App) topCapturesText() bool {
 	case *inboundForm, *protocolForm, *scalarForm, *segmentForm, *routingRuleForm,
 		*dnsServerForm, *balancerForm, *policyLevelForm, *streamScalarForm, *entryFormScreen,
 		*fieldScalarForm, *jsonEditScreen, *pathInputScreen, *exportScreen, *settingsScreen,
-		*rawValueForm, *rawObjectAddScreen:
+		*rawValueForm, *rawObjectAddScreen, *streamValueForm:
 		return true
 	default:
 		return false
@@ -558,6 +558,11 @@ func (a *App) commitTopForm() bool {
 		}
 	case *rawObjectAddScreen:
 		if !form.commit() {
+			return false
+		}
+	case *streamValueForm:
+		if err := form.commit(); err != nil {
+			a.message = err.Error()
 			return false
 		}
 	}
