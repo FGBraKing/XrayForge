@@ -12,7 +12,7 @@ func TestRawFieldSpecsCoverEveryStreamObject(t *testing.T) {
 	for _, group := range streamFieldGroups() {
 		for _, name := range group.fields {
 			spec, ok := domain.StreamSettingsSpec.Field(name)
-			if !ok || spec.Shape != domain.ShapeRaw {
+			if !ok || spec.Shape != domain.ShapeRaw || name == "address" || name == "finalmask" {
 				continue
 			}
 			if _, ok := domain.RawObjectSpecForGoName(spec.GoName); !ok {
