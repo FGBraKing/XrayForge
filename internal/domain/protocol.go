@@ -18,84 +18,60 @@ type ProtocolInfo struct {
 // ProtocolInfoFor 返回 26.11.9 loader 中的协议信息。
 // 清单出处：infra/conf/xray.go:28-60。Supported 表示首版提供表单。
 func ProtocolInfoFor(kind ProtocolKind, name string) (ProtocolInfo, bool) {
+	for _, info := range protocolInfos(kind) {
+		if info.Name == name {
+			return info, true
+		}
+	}
+	return ProtocolInfo{}, false
+}
+
+// ProtocolNames 返回该方向登记的协议名，顺序与源码清单一致。
+// 与 ProtocolInfoFor 共用同一份清单，避免两处名单漂移。
+func ProtocolNames(kind ProtocolKind) []string {
+	infos := protocolInfos(kind)
+	names := make([]string, 0, len(infos))
+	for _, info := range infos {
+		names = append(names, info.Name)
+	}
+	return names
+}
+
+func protocolInfos(kind ProtocolKind) []ProtocolInfo {
 	if kind == ProtocolInbound {
-		return inboundInfo(name)
+		return []ProtocolInfo{
+			{Name: "tunnel", SettingsGo: "DokodemoConfig", Source: "infra/conf/xray.go:29", Supported: true},
+			{Name: "dokodemo-door", SettingsGo: "DokodemoConfig", Source: "infra/conf/xray.go:30", Supported: true},
+			{Name: "http", SettingsGo: "HTTPServerConfig", Source: "infra/conf/xray.go:31", Supported: true},
+			{Name: "shadowsocks", SettingsGo: "ShadowsocksServerConfig", Source: "infra/conf/xray.go:32", Supported: true},
+			{Name: "mixed", SettingsGo: "SocksServerConfig", Source: "infra/conf/xray.go:33", Supported: true},
+			{Name: "socks", SettingsGo: "SocksServerConfig", Source: "infra/conf/xray.go:34", Supported: true},
+			{Name: "vless", SettingsGo: "VLessInboundConfig", Source: "infra/conf/xray.go:35", Supported: true},
+			{Name: "vmess", SettingsGo: "VMessInboundConfig", Source: "infra/conf/xray.go:36", Supported: true},
+			{Name: "trojan", SettingsGo: "TrojanServerConfig", Source: "infra/conf/xray.go:37", Supported: true},
+			{Name: "wireguard", SettingsGo: "WireGuardConfig", Source: "infra/conf/xray.go:38"},
+			{Name: "hysteria", SettingsGo: "HysteriaServerConfig", Source: "infra/conf/xray.go:39"},
+			{Name: "masque", SettingsGo: "MasqueServerConfig", Source: "infra/conf/xray.go:40"},
+			{Name: "tun", SettingsGo: "TunConfig", Source: "infra/conf/xray.go:41"},
+		}
 	}
-	return outboundInfo(name)
-}
-
-func inboundInfo(name string) (ProtocolInfo, bool) {
-	info := ProtocolInfo{Name: name}
-	switch name {
-	case "socks":
-		info.SettingsGo, info.Source, info.Supported = "SocksServerConfig", "infra/conf/xray.go:34", true
-	case "mixed":
-		info.SettingsGo, info.Source, info.Supported = "SocksServerConfig", "infra/conf/xray.go:33", true
-	case "http":
-		info.SettingsGo, info.Source, info.Supported = "HTTPServerConfig", "infra/conf/xray.go:31", true
-	case "vless":
-		info.SettingsGo, info.Source, info.Supported = "VLessInboundConfig", "infra/conf/xray.go:35", true
-	case "trojan":
-		info.SettingsGo, info.Source, info.Supported = "TrojanServerConfig", "infra/conf/xray.go:37", true
-	case "dokodemo-door":
-		info.SettingsGo, info.Source, info.Supported = "DokodemoConfig", "infra/conf/xray.go:30", true
-	case "tunnel":
-		info.SettingsGo, info.Source, info.Supported = "DokodemoConfig", "infra/conf/xray.go:29", true
-	case "vmess":
-		info.SettingsGo, info.Source, info.Supported = "VMessInboundConfig", "infra/conf/xray.go:36", true
-	case "shadowsocks":
-		info.SettingsGo, info.Source, info.Supported = "ShadowsocksServerConfig", "infra/conf/xray.go:32", true
-	case "wireguard":
-		info.SettingsGo, info.Source = "WireGuardConfig", "infra/conf/xray.go:38"
-	case "hysteria":
-		info.SettingsGo, info.Source = "HysteriaServerConfig", "infra/conf/xray.go:39"
-	case "masque":
-		info.SettingsGo, info.Source = "MasqueServerConfig", "infra/conf/xray.go:40"
-	case "tun":
-		info.SettingsGo, info.Source = "TunConfig", "infra/conf/xray.go:41"
-	default:
-		return ProtocolInfo{}, false
+	return []ProtocolInfo{
+		{Name: "block", SettingsGo: "BlackholeConfig", Source: "infra/conf/xray.go:45", Supported: true},
+		{Name: "blackhole", SettingsGo: "BlackholeConfig", Source: "infra/conf/xray.go:46", Supported: true},
+		{Name: "loopback", SettingsGo: "LoopbackConfig", Source: "infra/conf/xray.go:47"},
+		{Name: "direct", SettingsGo: "FreedomConfig", Source: "infra/conf/xray.go:48", Supported: true},
+		{Name: "freedom", SettingsGo: "FreedomConfig", Source: "infra/conf/xray.go:49", Supported: true},
+		{Name: "http", SettingsGo: "HTTPClientConfig", Source: "infra/conf/xray.go:50", Supported: true},
+		{Name: "shadowsocks", SettingsGo: "ShadowsocksClientConfig", Source: "infra/conf/xray.go:51", Supported: true},
+		{Name: "socks", SettingsGo: "SocksClientConfig", Source: "infra/conf/xray.go:52", Supported: true},
+		{Name: "vless", SettingsGo: "VLessOutboundConfig", Source: "infra/conf/xray.go:53", Supported: true},
+		{Name: "vmess", SettingsGo: "VMessOutboundConfig", Source: "infra/conf/xray.go:54", Supported: true},
+		{Name: "trojan", SettingsGo: "TrojanClientConfig", Source: "infra/conf/xray.go:55", Supported: true},
+		{Name: "hysteria", SettingsGo: "HysteriaClientConfig", Source: "infra/conf/xray.go:56"},
+		{Name: "masque", SettingsGo: "MasqueClientConfig", Source: "infra/conf/xray.go:57"},
+		{Name: "dns", SettingsGo: "DNSOutboundConfig", Source: "infra/conf/xray.go:58"},
+		{Name: "wireguard", SettingsGo: "WireGuardConfig", Source: "infra/conf/xray.go:59"},
 	}
-	return info, true
-}
-
-func outboundInfo(name string) (ProtocolInfo, bool) {
-	info := ProtocolInfo{Name: name}
-	switch name {
-	case "freedom":
-		info.SettingsGo, info.Source, info.Supported = "FreedomConfig", "infra/conf/xray.go:49", true
-	case "direct":
-		info.SettingsGo, info.Source, info.Supported = "FreedomConfig", "infra/conf/xray.go:48", true
-	case "blackhole":
-		info.SettingsGo, info.Source, info.Supported = "BlackholeConfig", "infra/conf/xray.go:46", true
-	case "block":
-		info.SettingsGo, info.Source, info.Supported = "BlackholeConfig", "infra/conf/xray.go:45", true
-	case "socks":
-		info.SettingsGo, info.Source, info.Supported = "SocksClientConfig", "infra/conf/xray.go:52", true
-	case "http":
-		info.SettingsGo, info.Source, info.Supported = "HTTPClientConfig", "infra/conf/xray.go:50", true
-	case "vless":
-		info.SettingsGo, info.Source, info.Supported = "VLessOutboundConfig", "infra/conf/xray.go:53", true
-	case "trojan":
-		info.SettingsGo, info.Source, info.Supported = "TrojanClientConfig", "infra/conf/xray.go:55", true
-	case "vmess":
-		info.SettingsGo, info.Source, info.Supported = "VMessOutboundConfig", "infra/conf/xray.go:54", true
-	case "shadowsocks":
-		info.SettingsGo, info.Source, info.Supported = "ShadowsocksClientConfig", "infra/conf/xray.go:51", true
-	case "loopback":
-		info.SettingsGo, info.Source = "LoopbackConfig", "infra/conf/xray.go:47"
-	case "dns":
-		info.SettingsGo, info.Source = "DNSOutboundConfig", "infra/conf/xray.go:58"
-	case "wireguard":
-		info.SettingsGo, info.Source = "WireGuardConfig", "infra/conf/xray.go:59"
-	case "hysteria":
-		info.SettingsGo, info.Source = "HysteriaClientConfig", "infra/conf/xray.go:56"
-	case "masque":
-		info.SettingsGo, info.Source = "MasqueClientConfig", "infra/conf/xray.go:57"
-	default:
-		return ProtocolInfo{}, false
-	}
-	return info, true
 }
 
 func ProtocolExists(kind ProtocolKind, name string) bool {

@@ -43,7 +43,14 @@ type entryListScreen struct {
 }
 
 func newEntryListScreen(a *App, form *protocolForm, lists []entryListField) *entryListScreen {
-	return &entryListScreen{app: a, form: form, lists: lists}
+	return newEntryListScreenAt(a, form, lists, 0)
+}
+
+func newEntryListScreenAt(a *App, form *protocolForm, lists []entryListField, index int) *entryListScreen {
+	if index < 0 || index >= len(lists) {
+		index = 0
+	}
+	return &entryListScreen{app: a, form: form, lists: lists, fieldIndex: index}
 }
 
 func (s *entryListScreen) Kind() screenKind { return screenSegment }
@@ -132,8 +139,12 @@ func (s *entryListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		s.move(s.cursor, 1)
 	case "K":
 		s.move(s.cursor, -1)
-	case "Tab":
-		s.fieldIndex = (s.fieldIndex + 1) % len(s.lists)
+	case keyTab, keyShiftTab:
+		delta := 1
+		if name == keyShiftTab {
+			delta = -1
+		}
+		s.fieldIndex = (s.fieldIndex + delta + len(s.lists)) % len(s.lists)
 		s.cursor = 0
 		s.confirm = false
 	case keyEnter:
@@ -214,6 +225,7 @@ type entryFormScreen struct {
 	values       map[string]*string
 	initial      map[string]string
 	form         *huh.Form
+	formFields   []huh.Field
 	reveal       bool
 	pending      bool                  // 新增条目尚未挂载到列表；确认后才 append
 	secretInputs map[string]*huh.Input // 凭据字段引用，用于原地切换掩码而不重建表单
@@ -283,6 +295,7 @@ func (s *entryFormScreen) buildForm(override map[string]string) {
 	if len(fields) == 0 {
 		fields = append(fields, huh.NewNote().Title("该条目无已展开字段；未知键按 e 编辑 JSON"))
 	}
+	s.formFields = fields
 	s.form = huh.NewForm(huh.NewGroup(fields...).
 		Title(fmt.Sprintf("%s[%d]", s.list.field().spec.Name, s.index))).
 		WithShowHelp(false).WithShowErrors(true)
@@ -304,7 +317,19 @@ func (s *entryFormScreen) applyReveal() {
 
 func (s *entryFormScreen) Kind() screenKind { return screenForm }
 func (s *entryFormScreen) Footer() string {
-	return footerText(keyTab, keyReveal, keyBack, keySave)
+	keys := []string{keyTab, keyReveal, keyBack, keySave}
+	hasEnum, hasGenerator := false, false
+	for _, field := range s.fields {
+		hasEnum = hasEnum || len(enumValues(field)) > 0
+		hasGenerator = hasGenerator || generatorKind(field) != ""
+	}
+	if hasEnum {
+		keys = append([]string{keyProtocols}, keys...)
+	}
+	if hasGenerator {
+		keys = append([]string{keyGenerate}, keys...)
+	}
+	return footerText(keys...)
 }
 
 func (s *entryFormScreen) changed() bool {
@@ -349,7 +374,33 @@ func (s *entryFormScreen) commit() error {
 
 func (s *entryFormScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if handled, cmd := wrapFormTab(s.form, s.formFields, key); handled {
+			return s, cmd
+		}
 		switch key.String() {
+		case keyEnter:
+			if enterOnLastField(s.form, s.formFields, key) {
+				if err := s.commit(); err != nil {
+					s.app.message = err.Error()
+					return s, nil
+				}
+				s.app.pop()
+				return s, nil
+			}
+		case keyProtocols:
+			name := focusedFieldKey(s.form)
+			ptr := s.values[name]
+			result := func(value string) {
+				*ptr = value
+				syncFocusedInput(s.form, name, ptr)
+			}
+			if ptr == nil || !pushEnumPicker(s.app, name, name, s.spec, *ptr, result) {
+				s.app.message = "当前字段没有可选值"
+			}
+			return s, nil
+		case keyGenerate:
+			s.generateFocusedValue()
+			return s, nil
 		case keyReveal:
 			s.reveal = !s.reveal
 			s.applyReveal()
@@ -368,6 +419,35 @@ func (s *entryFormScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		s.form = updated
 	}
 	return s, cmd
+}
+
+// generateFocusedValue 用 Xray 生成当前聚焦字段的值。Xray 不可用时只给出提示，
+// 不改动字段，用户仍可手工输入。
+func (s *entryFormScreen) generateFocusedValue() {
+	name := focusedFieldKey(s.form)
+	ptr := s.values[name]
+	field, ok := s.spec.Field(name)
+	if ptr == nil || !ok {
+		s.app.message = "当前字段不支持生成；可手工填写"
+		return
+	}
+	kind := generatorKind(field)
+	if kind == "" {
+		s.app.message = "当前字段没有已核实的生成方式；可手工填写"
+		return
+	}
+	if s.app.settings == nil {
+		s.app.message = "尚未设置 Xray；按 , 配置路径，或手工填写 " + field.Name
+		return
+	}
+	value, err := s.app.settings.Generate(kind)
+	if err != nil {
+		s.app.message = err.Error()
+		return
+	}
+	*ptr = value
+	syncFocusedInput(s.form, name, ptr)
+	s.app.message = "已用 xray 生成 " + field.Name + "；按 Esc 返回时写回"
 }
 
 func (s *entryFormScreen) View(width int) string { return s.form.View() }

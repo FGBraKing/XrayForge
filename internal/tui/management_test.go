@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -12,23 +13,34 @@ import (
 )
 
 type fakeConfigView struct {
-	items     []ConfigSummary
-	loaded    *app.Session
-	saved     int
-	deleted   string
-	emptied   bool
-	renamed   string
-	copied    string
-	exported  bool
-	confirm   bool
-	validated int
-	trash     []app.TrashItem
-	restored  string
+	items             []ConfigSummary
+	loaded            *app.Session
+	saved             int
+	deleted           string
+	emptied           bool
+	renamed           string
+	copied            string
+	exported          bool
+	confirm           bool
+	validated         int
+	trash             []app.TrashItem
+	restored          string
+	templates         []app.ConfigTemplate
+	createdTemplateID string
+	createErr         error
 }
 
 func (f *fakeConfigView) ListSummaries() ([]ConfigSummary, error) { return f.items, nil }
 func (f *fakeConfigView) Load(string) (*app.Session, error)       { return f.loaded, nil }
 func (f *fakeConfigView) Create(name string) (*app.Session, error) {
+	return testSessionNamed(name), nil
+}
+func (f *fakeConfigView) ListTemplates() []app.ConfigTemplate { return f.templates }
+func (f *fakeConfigView) CreateFromTemplate(name, templateID string) (*app.Session, error) {
+	if f.createErr != nil {
+		return nil, f.createErr
+	}
+	f.createdTemplateID = templateID
 	return testSessionNamed(name), nil
 }
 func (f *fakeConfigView) ImportPath(string) (*app.Session, error) { return f.loaded, nil }
@@ -75,6 +87,17 @@ func (f *fakeSettingsView) PrepareSession(*app.Session)     {}
 func (f *fakeSettingsView) SaveView(v SettingsView) (XrayProbeView, error) {
 	f.saved = v
 	return XrayProbeView{Ready: true, Version: "26.11.9"}, nil
+}
+func (f *fakeSettingsView) Generate(kind app.GenerateKind) (string, error) {
+	switch kind {
+	case app.GenerateUUID:
+		return "11112222-3333-4444-5555-666677778888", nil
+	case app.GenerateX25519Private:
+		return "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", nil
+	case app.GenerateX25519Public:
+		return "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", nil
+	}
+	return "", fmt.Errorf("unsupported kind %q", kind)
 }
 
 func testSessionNamed(name string) *app.Session {

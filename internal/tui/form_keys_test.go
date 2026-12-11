@@ -163,3 +163,79 @@ func TestFormFocusesTextInput(t *testing.T) {
 		t.Fatal("nil 表单不应判定为文本输入")
 	}
 }
+
+func TestFormTabWrapsToFirstField(t *testing.T) {
+	a, form := openProtocolForm(t, `{"inbounds":[{"protocol":"socks","listen":"127.0.0.1","port":1080,
+		"settings":{"auth":"noauth"}}],"outbounds":[]}`)
+	var first, last = form.fields[0], form.fields[0]
+	for _, field := range form.fields {
+		if !field.Skip() {
+			last = field
+		}
+	}
+	for i := 0; i < len(form.fields) && form.form.GetFocusedField() != last; i++ {
+		pressTab(a)
+	}
+	if got := form.form.GetFocusedField(); got != last {
+		t.Fatalf("未到达末字段: %q", got.GetKey())
+	}
+	pressTab(a)
+	if got := form.form.GetFocusedField(); got != first {
+		t.Fatalf("末字段 Tab 未循环回首字段: %q", got.GetKey())
+	}
+}
+
+func TestProtocolFieldF1OpensProtocolList(t *testing.T) {
+	a, form := openProtocolForm(t, `{"inbounds":[{"protocol":"socks","listen":"127.0.0.1","port":1080,
+		"settings":{"auth":"noauth"}}],"outbounds":[]}`)
+	if !strings.Contains(form.View(100), "F1 查看支持的协议") {
+		t.Fatalf("协议字段缺少 F1 提示:\n%s", form.View(100))
+	}
+	for i := 0; i < 2; i++ {
+		pressTab(a)
+	}
+	if got := form.form.GetFocusedField().GetKey(); got != "protocol" {
+		t.Fatalf("焦点 = %q，期望 protocol", got)
+	}
+	updateAppWithCmds(a, tea.KeyPressMsg{Code: tea.KeyF1})
+	list, ok := a.stack[len(a.stack)-1].(*protocolListScreen)
+	if !ok {
+		t.Fatalf("F1 未打开协议清单: %T", a.stack[len(a.stack)-1])
+	}
+	view := list.View(100)
+	for _, want := range []string{"vless", "wireguard", "支持（有表单）", "Xray 清单存在，未支持"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("协议清单缺少 %q:\n%s", want, view)
+		}
+	}
+	pressKey(a, "esc")
+	if len(a.stack) != 2 || a.stack[len(a.stack)-1].Kind() != screenForm {
+		t.Fatalf("Esc 未返回协议表单: %s", a.breadcrumb())
+	}
+}
+
+func TestCtrlGWithoutListsKeepsFooterAndMessage(t *testing.T) {
+	session, err := (&app.ConfigService{}).ParseSession([]byte(`{"inbounds":[],"outbounds":[{"protocol":"freedom","settings":{}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := NewApp(session)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	a.openOutbound(0)
+	form := a.stack[len(a.stack)-1].(*protocolForm)
+	if len(form.lists) != 0 {
+		t.Fatalf("freedom 不应有可编辑列表: %d", len(form.lists))
+	}
+	pressCtrl(a, 'g')
+	if a.message != "该协议没有可编辑的条目列表" {
+		t.Fatalf("提示 = %q", a.message)
+	}
+	lines := normalizedLines(a.View().Content)
+	view := strings.Join(lines, "\n")
+	if !strings.Contains(view, form.Footer()) || !strings.Contains(view, "Ctrl+G 条目列表") {
+		t.Fatalf("消息替换了操作提示:\n%s", view)
+	}
+	if got := lines[len(lines)-1]; got != a.message {
+		t.Fatalf("末行 = %q，期望消息 %q", got, a.message)
+	}
+}

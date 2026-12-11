@@ -35,8 +35,15 @@ const (
 	screenConfirm
 	screenExport
 	screenJSONEdit
+	screenRawObject
 	screenSniffing
 	screenTrash
+	screenProtocols
+	screenTemplate
+	screenValuePicker
+	screenFieldNav
+	screenFieldList
+	screenFieldInfo
 )
 
 // App 是根模型，持有屏幕栈并统一拦截全局按键。
@@ -81,6 +88,16 @@ func screenLabel(kind screenKind) string {
 		return "streamSettings"
 	case screenSniffing:
 		return "sniffing"
+	case screenProtocols:
+		return "协议清单"
+	case screenValuePicker:
+		return "可选值"
+	case screenFieldNav:
+		return "字段导航"
+	case screenFieldList:
+		return "列表"
+	case screenFieldInfo:
+		return "字段说明"
 	case screenSettings:
 		return "设置"
 	case screenIssues:
@@ -93,12 +110,16 @@ func screenLabel(kind screenKind) string {
 		return "导出"
 	case screenJSONEdit:
 		return "JSON 编辑"
+	case screenRawObject:
+		return "子对象"
 	case screenTrash:
 		return "回收站"
 	case screenSegment:
 		return "段"
 	case screenForm:
 		return "表单"
+	case screenTemplate:
+		return "新建配置"
 	case screenPathInput, screenConfirm, screenExitConfirm:
 		return "确认"
 	default:
@@ -311,7 +332,7 @@ func (a *App) View() tea.View {
 	body := top.View(a.width)
 	footer := top.Footer()
 	if a.message != "" {
-		footer = a.message
+		footer += "\n" + a.message
 	}
 	header := titleStyle.Render("XrayForge " + app.Version)
 	if crumb := a.breadcrumb(); crumb != "" {
@@ -498,7 +519,8 @@ func (a *App) topCapturesText() bool {
 	switch a.stack[len(a.stack)-1].(type) {
 	case *inboundForm, *protocolForm, *scalarForm, *segmentForm, *routingRuleForm,
 		*dnsServerForm, *balancerForm, *policyLevelForm, *streamScalarForm, *entryFormScreen,
-		*jsonEditScreen, *pathInputScreen, *exportScreen, *settingsScreen:
+		*fieldScalarForm, *jsonEditScreen, *pathInputScreen, *exportScreen, *settingsScreen,
+		*rawValueForm, *rawObjectAddScreen, *streamValueForm:
 		return true
 	default:
 		return false
@@ -530,6 +552,19 @@ func (a *App) commitTopForm() bool {
 		err = form.commit()
 	case *entryFormScreen:
 		err = form.commit()
+	case *rawValueForm:
+		if !form.commit() {
+			return false
+		}
+	case *rawObjectAddScreen:
+		if !form.commit() {
+			return false
+		}
+	case *streamValueForm:
+		if err := form.commit(); err != nil {
+			a.message = err.Error()
+			return false
+		}
 	}
 	if err != nil {
 		a.message = err.Error()

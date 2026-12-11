@@ -154,7 +154,10 @@ func scalarConstraint(field domain.FieldSpec, fv reflect.Value, raw jsonx.Value,
 		fv = fv.Elem()
 	}
 
-	if len(field.Enum) > 0 && fv.Kind() == reflect.String {
+	// Enum 与 Pattern 同时存在时由 Pattern 判定合法性：
+	// decryption / encryption 既接受 none，也接受 xray vlessenc 生成的复杂形态，
+	// 此时枚举只是选值屏的可选集合，不能据此判错。
+	if len(field.Enum) > 0 && field.Pattern == "" && fv.Kind() == reflect.String {
 		value := fv.String()
 		if value != "" || !enumContains(field.Enum, "", field.EnumFold) {
 			matched := enumContains(field.Enum, value, field.EnumFold)
@@ -188,6 +191,25 @@ func scalarConstraint(field domain.FieldSpec, fv reflect.Value, raw jsonx.Value,
 				Severity: SeverityError, Code: "field.pattern", Path: path, Source: SourceField,
 				Message:    "不是有效的 Xray UUID：" + value,
 				Suggestion: "填写 32/36 位十六进制 UUID，或 1~30 字符的派生标识；不要填 31/33~35 字符的截断 UUID",
+			}, true
+		}
+	}
+
+	// VLESS decryption / encryption 的形态规则由 domain 统一实现，
+	// 与编辑层的输入校验共用同一份判定，避免两处漂移。
+	if (field.Pattern == "vless-decryption" || field.Pattern == "vless-encryption") && fv.Kind() == reflect.String {
+		value := fv.String()
+		var err error
+		if field.Pattern == "vless-decryption" {
+			err = domain.ValidateVLESSDecryption(value)
+		} else {
+			err = domain.ValidateVLESSEncryption(value)
+		}
+		if err != nil {
+			return Issue{
+				Severity: SeverityError, Code: "field.pattern", Path: path, Source: SourceField,
+				Message:    err.Error(),
+				Suggestion: "填写 none，或用 xray vlessenc 生成的参数（Ctrl+N 生成）",
 			}, true
 		}
 	}

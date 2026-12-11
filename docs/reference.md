@@ -65,6 +65,8 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 | `-test` 路径不调用 `server.Start()`，因此**不监听端口** | `main/run.go:95` |
 | `-test` 会先打印版本行，解析输出时不能把首行当错误 | `main/run.go:82` |
 | 非 test 路径启动失败退出 `-1`（255） | `main/run.go:97` |
+| `xray uuid` 无参数输出一行随机 UUIDv4；`-i <文本>` 输出 UUIDv5 | `main/commands/all/uuid.go:10-38` |
+| `xray x25519` 无参数输出三行 `PrivateKey:`、`Password (PublicKey):`、`Hash32:`，均为 `base64.RawURLEncoding`；`-i <私钥>` 从既有私钥派生 | `main/commands/all/x25519.go:8-31`、`main/commands/all/curve25519.go:12-35` |
 | `xray.location.config` / `XRAY_LOCATION_CONF` 指向的目录会被**并入**配置，与 `-c` 同时生效 | `main/run.go:172` |
 | `-format auto` 按扩展名判定；`.json` 与 `.jsonc` 都判为 json | `core/config.go:82`；`main/run.go` 的 `getRegepxByFormat` |
 

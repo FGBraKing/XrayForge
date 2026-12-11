@@ -362,6 +362,92 @@ XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./internal/app ./intern
 
 自动化对应：`TestDuplicateOutboundFromListOpensCloneAndWarnsBalancer`、`TestDeleteOutboundConfirmationListsReferences`、`TestRoutingTargetPickerSetsOutboundAndClearsBalancer`、`TestDuplicateRoutingRuleInsertsAfterSource`、`TestDNSListShowsTagDomainsAndReferenceCount`、`TestDNSRelatedRulesListsExactInboundTagReferences`、`TestNewRuleFromDNSInfoPrefillsInboundTagAndAppends`。真实 Xray 链路 `TestDNSFlowConfigPassesNativeValidation` 以 26.11.9 验证两个 VLESS outbound + roundRobin balancer + DNS tag 路由配置可接受（测试节点使用私网地址，避免公网明文 VLESS 的独立限制）。
 
+### 7.15 2026-12-11 编辑交互缺陷修复终端复验
+
+对应「编辑交互缺陷修复批次」。环境：`go build -o /tmp/xrayforge-tui-check ./cmd/xrayforge`；tmux 120×40；隔离 `HOME=/tmp/xf-smoke-home`；合成一份 VLESS 入站（含 1 个 `users` 条目）配置，无真实节点或凭据。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| `F1` 选值后立即刷新 | 通过 | 传输设置光标停在 `network`，`F1` 选择 `tcp` 后回到列表，无需再按键即显示 `network=tcp` 与行内 `tcp F1 选值` |
+| 传输设置结构 | 通过 | 屏幕按「基础 / 安全 / 传输 / 高级」分组展示 16 个字段与当前值；`Tab` / `Shift+Tab` 可循环切换 |
+| 传输单字段 `Enter` | 通过 | 在 `network` 按 `Enter` 进入单字段表单，再按 `Enter` 直接应用并返回列表，无空白页 |
+| 条目列表末字段 `Enter` | 通过 | VLESS `users[0]` 表单聚焦最后一个字段 `encryption` 输入 `none` 后按 `Enter`，返回 `settings.users` 列表并保留条目，无空白页 |
+| JSON 编辑器 `Enter` | 通过 | 打开 `streamSettings.tlsSettings`，按 `Enter` 只插入换行，编辑器视图保持可见 |
+| 必填 / 可选提示 | 通过 | 用户条目表单显示 `id（必填）`、`level（可选）`、`email（可选）` 等标题 |
+
+自动化对应：`TestValuePickerRefreshesRenderedForm`、`TestEntryFormEnterOnLastFieldAppliesAndReturns`、`TestJSONEditEnterKeepsViewAndAddsNewline`、`TestStreamScreenShowsGroupedFieldsAndTabSwitches`、`TestFieldTitleMarksRequiredAndOptional`。
+
+### 7.16 2026-12-11 传输兼容过滤、JSON 编辑器与子对象结构化终端复验
+
+对应 [reviews/2026-12-11-ui-compatibility-review.md](./reviews/2026-12-11-ui-compatibility-review.md) 的 B1～B3。环境：`go build -o /tmp/xf-b1/xrayforge ./cmd/xrayforge`；tmux 120×40；隔离 `HOME=/tmp/xf-b1/home`；合成一份 VLESS 入站，`streamSettings` 为 `network=ws`、`security=tls`，含 `tlsSettings` 与一个不生效的 `grpcSettings`，无真实节点或凭据。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| 传输设置兼容过滤 | 通过 | `Ctrl+T` 后标题为 `network=ws security=tls`，列表只有 `network`、`security`、`tlsSettings`、`wsSettings`、`sockopt`，底部显示「已隐藏 11 个不兼容字段」 |
+| `a` 展开全部字段 | 通过 | 按 `a` 后显示全部 16 个字段；`realitySettings` 标注 `[仅 security=reality 时生效]`，`grpcSettings` 标注 `[仅 network=grpc 时生效]`，底部显示「已显示全部字段（11 个不兼容）」；再按 `a` 恢复过滤 |
+| REALITY 网络限制提示 | 通过（自动化） | `security=reality` 且 `network=ws` 时标题下显示「security=reality 不支持 network=ws（仅 raw/tcp/xhttp/splithttp/grpc）」，且 `realitySettings` 仍可见；自动化 `TestStreamScreenWarnsRealityOnUnsupportedNetwork` |
+| 子对象字段级编辑 | 通过 | `tlsSettings` 按 `Enter` 后显示「streamSettings.tlsSettings  2 个键」与 `serverName string example.com`、`allowInsecure bool false`，不再直接展示整块 JSON |
+| 单键修改 | 通过 | 在 `serverName` 按 `Enter` 进入单值表单，改为 `other.example` 后按 `Enter` 返回列表并显示新值；未知键仍保留 |
+| 总览兼容计数 | 通过 | 返回总览后 `inbounds` 行显示 `⚠ 1` |
+| 校验兼容 warning | 通过 | `Ctrl+V` 显示「✗ 0 ⚠ 1」，问题行指出 `$.inbounds[0].streamSettings.grpcSettings` 在当前 `network=ws`、`security=tls` 下不生效，并提示原值不会自动删除 |
+| JSON 编辑器铺满与行数 | 通过 | 打开完整 JSON 后编辑区占满 120×40 屏幕，底部显示总行数；内容超出可视区时提示 `PgUp/PgDn` 滚动 |
+| 缩放后行数 | 通过（自动化） | `WindowSizeMsg` 44 行高后编辑区行数从 21 调整为 35；自动化 `TestJSONEditorLayoutFillsWindow` |
+| 退出 | 通过 | `Esc` 返回后关闭 tmux 会话，无遗留进程 |
+
+自动化对应：`TestStreamFieldCompatibilityMatrix`（24 组 network / security / 字段组合与别名）、`TestStreamProtocolAliases`（raw/tcp、xhttp/splithttp、kcp/mkcp、ws/websocket）、`TestStreamScreenFiltersIncompatibleFields`（默认过滤、`a` 展开与原因、再次按 `a` 恢复）、`TestStreamEffectiveNetworkFollowsMethod`（`method` 覆盖 `network`）、`TestStreamScreenWarnsRealityOnUnsupportedNetwork`、`TestStreamCompatibilityRulesBothExamples`、`TestStreamCompatibilityFollowsMethodOverride`、`TestStreamRealityNetworkRuleBothExamples`、`TestRawObjectEntriesPreserveOrderAndUnknownKeys`、`TestRawObjectEntryWritesKeepOtherKeys`、`TestRawObjectEntryValidation`、`TestRawObjectEntriesRejectNonObject`、`TestStreamRawFieldOpensStructuredEditor`、`TestRawObjectEditKeepsUnknownKeys`、`TestRawObjectFullJSONFallback`、`TestJSONEditorLayoutFillsWindow`、`TestJSONEditorLinesBounds`；既有 `TestStreamScreenShowsGroupedFieldsAndTabSwitches`、`TestJSONEditEnterKeepsViewAndAddsNewline`、`TestProtocolAndStreamNoopDoNotDirty` 继续通过。
+
+```bash
+go build ./... && go vet ./... && golangci-lint run ./...
+XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./... -count=1
+```
+
+当次实测：`go build ./...`、`go vet ./...` 通过，`golangci-lint run` 输出 `0 issues.`；`-race` 全量 11 个包全部 `ok`。
+
+
+### 7.17 2026-12-11 B4～B7 嵌套字段与入口终端复验
+
+对应 [reviews/2026-12-11-ui-compatibility-review.md](./reviews/2026-12-11-ui-compatibility-review.md) B4～B7。环境：`go build -o /tmp/xf-b47/xrayforge ./cmd/xrayforge`；tmux 120×40；隔离 `HOME=/tmp/xf-b47/home`；合成 VLESS + WS + TLS，`tlsSettings` 含 `serverName`、`alpn` 与 `certificates[0]`，无真实证书或凭据。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| 协议表单传输入口 | 通过 | 在协议表单多次 `Tab` 可聚焦「传输设置 streamSettings」，显示 `network=ws security=tls · Enter 打开`；自动化 `TestProtocolFormStreamEntryOpensStreamScreen` |
+| TLS 顶层结构化 | 通过 | `tlsSettings` 显示「3 项 · 字段已核实」以及 `serverName string example.com`、`alpn array`、`certificates array` |
+| 证书数组递归 | 通过 | `certificates` 进入数组，再 Enter 进入 `[0]`，标题为 `streamSettings.tlsSettings.certificates.[0]`，显示 `certificateFile` / `keyFile`；`h` 可逐级返回 |
+| 地址 / 端口 / method | 通过（自动化） | `address`、`port` 使用专用表单并写回 `Optional` / `uint16`，`method` 保持枚举；`TestStreamAddressAndPortStructuredEditing` 覆盖写入与越界端口拒绝 |
+| JSON 即时语法状态 | 通过 | 在节点按 `e` 后底部显示「语法：JSON/JSONC 可解析」与行数；`TestJSONEditorSyntaxStatus` 覆盖非法内容 |
+| 真实 Xray 校验 | 通过 | `XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test ./internal/app -run TestStructuredStreamObjectPassesNativeValidation -v`：PASS；结构化写入 TLS `serverName`/`alpn`、WS `path`、sockopt `domainStrategy` 后 26.11.9 无 `xray.config_rejected` |
+| 退出与清理 | 通过 | 放弃未保存修改退出，tmux 会话结束，临时目录删除 |
+
+自动化对应：`TestRawFieldSpecsCoverEveryStreamObject`、`TestRawNestedCertificateArrayEditing`、`TestRawStringArrayEditsElementAsText`、`TestRawFinalMaskAndQuicParamsEditing`、`TestRawSecretAndUnknownFieldDisplay`、`TestStreamAddressAndPortStructuredEditing`、`TestProtocolFormStreamEntryOpensStreamScreen`、`TestJSONEditorSyntaxStatus`、`TestStructuredStreamObjectPassesNativeValidation`。
+
+```bash
+gofmt -l internal cmd
+go build ./...
+go vet ./...
+golangci-lint run ./...
+XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./... -count=1
+```
+
+当次实测：`gofmt -l internal cmd` 无输出；`go build`、`go vet` 通过；`golangci-lint run` 输出 `0 issues.`；`-race` 全量 11 个包全部 `ok`。
+
+### 7.18 2026-12-11 值规则、互斥提示与 F5 块预览终端复验
+
+对应本轮 6 项修复诉求。环境：`go build -o /tmp/xrf ./cmd/xrayforge`；tmux 120×40；隔离 `HOME=/tmp/xf2/home`；`XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray`。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| 模板屏指针窗口化 | 通过 | 连续按 `j` / `↓` 时选中项始终在可视区，底部显示「第 N/M 项」；`TestTemplatePickerKeepsSelectionInViewport` |
+| F5 块预览 | 通过 | 编辑 inbounds 时按 `F5` 显示该块 6 键，结构体值折叠为「… 1 个键」/「… 2 个键」，不嵌套；`TestBlockPreviewFoldsNestedValues` |
+| 端口非法值拒绝 | 通过 | 端口填 `44a` 被拒，提示「port: 字符串形式的端口必须是 0..65535 的整数：44a；填写数字、逗号分隔的端口或端口区间」，配置文件未被污染 |
+| 监听地址非法值拒绝 | 通过 | 监听地址填 `0.0.0.0abc` 被拒，提示含「监听地址 … 不是合法形态」及下一步，配置文件未被污染 |
+| decryption 枚举与生成 | 通过 | `F1` 选值屏含「none」与「用 Xray 生成」；生成后写入 `mlkem768x25519plus.native.600s.…`，原生 `xray run -test` 报 Configuration OK |
+| 互斥提示 | 通过 | `realitySettings` 新增 `serverName` 被拒，提示「serverName 与已存在的 serverNames 互斥；请先删除或修改 serverNames」，已有值未被静默删除 |
+| 传输屏键位总览 | 通过 | 传输屏底部列出各兼容子对象已核实的键名与数量（如「TLS（19 键）：allowInsecure certificates …」） |
+
+自动化对应：`internal/domain/value_rules_test.go`、`internal/domain/exclusive_test.go`、`internal/tui/value_validation_test.go`、`internal/tui/block_preview_test.go`、`internal/tui/exclusive_test.go`。
+
+当次实测：`go build ./...` 通过；`go test ./...` 全绿；`go test -race ./...` 全绿；覆盖率 domain 62.4%、tui 64.4%、validation 87.8%（门槛 domain ≥55%、tui ≥50%、其余 ≥70%）。
+
 ## 8. 文档一致性检查
 
 文档层面的漂移已由 `internal/arch/doc_test.go` 工具化，随 `go test ./internal/arch/...` 执行；这是 DEBT-06 的偿还证据，本地门禁即当前唯一门禁：

@@ -52,7 +52,11 @@ type FieldSpec struct {
 	Min         *float64
 	Max         *float64
 	// Pattern 目前支持 "xray-uuid"（common/uuid.ParseString 的宽松规则）。
-	Pattern   string
+	Pattern string
+	// Value 是标量值的形态；空串表示不做形态校验。
+	Value ValueShape
+	// Exclusive 列出与本字段互斥的同层键名；两键同时出现时界面提示冲突。
+	Exclusive []string
 	Condition *Condition
 	Secret    bool
 	Since     string
@@ -64,6 +68,28 @@ type FieldSpec struct {
 	ConstraintSource string
 	Verified         bool
 	Default          string
+}
+
+// Rule 汇总本字段的值规则，供编辑与校验共用。
+// Min / Max 只在没有登记 Value 形态时带入：登记了形态的字段由形态自身表达范围，
+// 避免把「校验层的数值下限」误当成「文本层不可为 0」——例如端口的 Min=1
+// 表示「填了就要 ≥1」，而 0 在声明表里是未设置的零值。
+// EnumFallback 字段不把 Enum 计入规则：未知取值在 Xray 侧是静默回退而非错误，
+// 由校验层给 warning；这里放行与之一致。
+func (f FieldSpec) Rule() ValueRule {
+	rule := ValueRule{
+		Kind:     f.Value,
+		EnumFold: f.EnumFold,
+		Pattern:  f.Pattern,
+	}
+	if f.Value == "" {
+		rule.Min = f.Min
+		rule.Max = f.Max
+	}
+	if !f.EnumFallback {
+		rule.Enum = f.Enum
+	}
+	return rule
 }
 
 // TypeSpec 是一个结构体类型的不可变声明表。
@@ -99,6 +125,7 @@ func (s *TypeSpec) Field(name string) (FieldSpec, bool) {
 func cloneField(f FieldSpec) FieldSpec {
 	f.Enum = append([]string(nil), f.Enum...)
 	f.RemovedEnum = append([]string(nil), f.RemovedEnum...)
+	f.Exclusive = append([]string(nil), f.Exclusive...)
 	if f.Min != nil {
 		v := *f.Min
 		f.Min = &v

@@ -27,7 +27,7 @@ func (s *overviewScreen) Footer() string {
 	if s.app.session == nil {
 		return "Ctrl+Q 退出"
 	}
-	return "Enter 进入  Ctrl+V 校验  Ctrl+P JSON  Ctrl+S 保存  Esc 配置库  ? 帮助"
+	return "Enter 进入  F3 字段  Ctrl+V 校验  Ctrl+P JSON  Ctrl+S 保存  Esc 配置库  ? 帮助"
 }
 
 func (s *overviewScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
@@ -62,6 +62,10 @@ func (s *overviewScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		case "stats":
 			s.app.session.SetStatsEnabled(s.app.session.StatsState() == "—")
 			s.app.message = "stats 是空对象开关；统计项请在 policy 中配置，API services 添加 statsservice"
+		}
+	case keyFieldNav:
+		if nav := newRootFieldNavScreen(s.app); nav != nil {
+			s.app.push(nav)
 		}
 	case keyBack:
 		if s.app.configs != nil {

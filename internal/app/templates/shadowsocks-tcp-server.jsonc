@@ -1,0 +1,26 @@
+{
+    "log": {
+        "loglevel": "warning"
+    },
+    "inbounds": [
+        {
+            "protocol": "shadowsocks",
+            "listen": "0.0.0.0",
+            "port": 8388,
+            "settings": {
+                "method": "chacha20-ietf-poly1305",
+                "password": "CHANGE_ME"
+            },
+            "streamSettings": {
+                "network": "tcp"
+            },
+            "tag": "proxy"
+        }
+    ],
+    "outbounds": [
+        {
+            "protocol": "freedom",
+            "tag": "direct"
+        }
+    ]
+}

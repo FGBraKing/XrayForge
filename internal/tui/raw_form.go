@@ -29,6 +29,7 @@ type segmentForm struct {
 	initial  map[string]string
 	onCommit func()
 	form     *huh.Form
+	fields   []huh.Field
 }
 
 func newSegmentForm(a *App, title string, target any, spec *domain.TypeSpec, rawNames []string, extraTargets ...any) *segmentForm {
@@ -63,38 +64,102 @@ func newSegmentForm(a *App, title string, target any, spec *domain.TypeSpec, raw
 		}
 		value := a.session.RawFieldJSON(target, field.GoName)
 		multiline := true
-		title := fieldTitle(field) + "（JSON；留空删除）"
+		title := fieldTitle(field) + " · JSON（留空删除）"
 		if field.Shape == domain.ShapeScalar {
 			multiline = false
 			if field.GoName == "Script" {
 				value = reflect.ValueOf(target).Elem().FieldByName(field.GoName).String()
 				multiline = true
-				title = fieldTitle(field) + "（多行脚本；语法由 Xray 原生校验）"
+				title = fieldTitle(field) + " · 多行脚本（语法由 Xray 原生校验）"
 			}
 		}
 		s.raw = append(s.raw, rawField{name: field.Name, goName: field.GoName, multiline: multiline})
 		s.initial[field.Name] = value
 		s.values[field.Name] = &value
 		if multiline {
-			fields = append(fields, huh.NewText().Key(field.Name).Title(title).Value(&value).Lines(5))
+			fields = append(fields, multilineText(field.Name, title, &value, 5))
 		} else {
 			fields = append(fields, huh.NewInput().Key(field.Name).Title(title).Value(&value))
 		}
 	}
+	s.fields = fields
 	if len(fields) == 0 {
 		return s
 	}
-	s.form = huh.NewForm(huh.NewGroup(fields...).Title(title)).WithShowHelp(false).WithShowErrors(true)
+	s.form = huh.NewForm(huh.NewGroup(fields...).Title(title)).
+		WithShowHelp(false).WithShowErrors(true).WithKeyMap(textNewlineKeyMap())
 	_ = s.form.Init()
 	return s
 }
 
 func (s *segmentForm) Kind() screenKind { return screenForm }
-func (s *segmentForm) Footer() string   { return "Tab 切换字段  Esc 返回（保留修改）" }
+func (s *segmentForm) Footer() string {
+	footer := "Tab 切换字段  Esc 返回（保留修改）"
+	if specHasEnum(s.spec) {
+		footer += "  F1 选择可选值"
+	}
+	for _, child := range s.extra {
+		if specHasEnum(child.spec) {
+			footer += "  F1 选择可选值"
+			break
+		}
+	}
+	return footer
+}
+
+func (s *segmentForm) specFor(name string) *domain.TypeSpec {
+	if _, ok := s.spec.Field(name); ok {
+		return s.spec
+	}
+	for _, child := range s.extra {
+		if _, ok := child.spec.Field(name); ok {
+			return child.spec
+		}
+	}
+	return nil
+}
 
 func (s *segmentForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if s.form == nil {
 		return s, nil
+	}
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if handled, cmd := wrapFormTab(s.form, s.fields, key); handled {
+			return s, cmd
+		}
+	}
+	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyProtocols {
+		name := focusedFieldKey(s.form)
+		ptr := s.values[name]
+		if ptr == nil {
+			ptr = s.scalar.values[name]
+		}
+		if ptr == nil {
+			for _, child := range s.extra {
+				if child.values[name] != nil {
+					ptr = child.values[name]
+					break
+				}
+			}
+		}
+		result := func(value string) {
+			*ptr = value
+			syncFocusedInput(s.form, name, ptr)
+		}
+		if ptr == nil || !pushEnumPicker(s.app, name, name, s.specFor(name), *ptr, result) {
+			s.app.message = "当前字段没有可选值"
+		}
+		return s, nil
+	}
+	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyEnter {
+		if enterOnLastField(s.form, s.fields, key) {
+			if err := s.commit(); err != nil {
+				s.app.message = err.Error()
+				return s, nil
+			}
+			s.app.pop()
+			return s, nil
+		}
 	}
 	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
 		if err := s.commit(); err != nil {

@@ -2,9 +2,11 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -49,10 +51,16 @@ func TestProtocolFormExposesTypedLists(t *testing.T) {
 		t.Fatal("标量字段仍应生成输入框")
 	}
 	view := form.View(100)
-	for _, want := range []string{"users", "clients", "fallbacks", "Ctrl+G"} {
+	for _, want := range []string{"users", "clients", "Ctrl+G"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("表单未显示 %q:\n%s", want, view)
 		}
+	}
+	if strings.Contains(view, "fallbacks") {
+		t.Errorf("未展开字段不应占主表单步骤:\n%s", view)
+	}
+	if !strings.Contains(form.Footer(), "F2") {
+		t.Error("底部提示应提供 F2 未支持字段入口")
 	}
 	_ = a
 }
@@ -227,9 +235,17 @@ func TestEntryListEmptyAndTabSwitch(t *testing.T) {
 	if !strings.Contains(list.View(100), "空；按 n 新增") {
 		t.Fatalf("空列表未提示:\n%s", list.View(100))
 	}
-	pressKey(a, "Tab")
+	updateAppWithCmds(a, keyMsg("tab"))
 	if list.fieldIndex != 1 || !strings.Contains(list.View(100), "2/2") {
 		t.Fatalf("Tab 未切换列表: %d\n%s", list.fieldIndex, list.View(100))
+	}
+	updateAppWithCmds(a, keyMsg("tab"))
+	if list.fieldIndex != 0 {
+		t.Fatalf("末项 Tab 未循环回首项: %d", list.fieldIndex)
+	}
+	updateAppWithCmds(a, keyMsg("shift+tab"))
+	if list.fieldIndex != 1 {
+		t.Fatalf("Shift+Tab 未反向循环: %d", list.fieldIndex)
 	}
 	if list.label(0) != "********************************" {
 		t.Fatalf("clients 标签不符: %q", list.label(0))
@@ -428,4 +444,160 @@ func TestEntryFormTabSwitchesFocusedField(t *testing.T) {
 	if got := entry.form.GetFocusedField().GetKey(); got != "level" {
 		t.Fatalf("Shift+Tab 后焦点 = %q，期望 level", got)
 	}
+	var last = entry.formFields[0]
+	for _, field := range entry.formFields {
+		if !field.Skip() {
+			last = field
+		}
+	}
+	for i := 0; i < len(entry.formFields) && entry.form.GetFocusedField() != last; i++ {
+		updateEntryFormWithCmds(entry, keyMsg("tab"))
+	}
+	if got := entry.form.GetFocusedField(); got != last {
+		t.Fatalf("回到末字段失败: %q", got.GetKey())
+	}
+	updateEntryFormWithCmds(entry, keyMsg("tab"))
+	if got := entry.form.GetFocusedField().GetKey(); got != "id" {
+		t.Fatalf("末字段 Tab 未循环回首字段: %q", got)
+	}
+}
+
+var generatedUUIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+
+func TestEntryFormGenerateUUIDWithRealXray(t *testing.T) {
+	bin := os.Getenv("XRAYFORGE_TEST_XRAY")
+	if bin == "" {
+		t.Skip("未设置 XRAYFORGE_TEST_XRAY，跳过真实二进制生成")
+	}
+	cfg := `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
+		"settings":{"decryption":"none","users":[{"id":"` + testUUIDA + `"}]}}],"outbounds":[]}`
+	a, _ := openProtocolForm(t, cfg)
+	a.SetSettingsService(app.NewSettingsService(nil, xray.NewRunner(bin)))
+	pressCtrl(a, 'g')
+	pressKey(a, "enter")
+	entry := a.stack[len(a.stack)-1].(*entryFormScreen)
+	pressCtrl(a, 'n')
+	generated := *entry.values["id"]
+	if generated == testUUIDA || !generatedUUIDPattern.MatchString(generated) {
+		t.Fatalf("真实 xray 生成的 id = %q", generated)
+	}
+	pressKey(a, "esc")
+	if got := a.session.Working.Inbounds[0].Settings.VLESS.Users[0].ID; got != generated {
+		t.Fatalf("Esc 提交后 id = %q，期望 %q", got, generated)
+	}
+	text, err := a.session.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := xray.NewRunner(bin).Check(context.Background(), text); !res.OK {
+		t.Fatalf("生成 id 的配置未通过 xray run -test: %#v", res)
+	}
+}
+
+type failingSettingsView struct{ fakeSettingsView }
+
+func (f *failingSettingsView) Generate(app.GenerateKind) (string, error) {
+	return "", &app.UserError{
+		Path:  "值生成",
+		Cause: errors.New("xray 无法执行"),
+		Hint:  "检查 , 中的 Xray 路径与执行权限；也可手工填写该字段",
+	}
+}
+
+func TestEntryFormGeneratesUUIDFromXray(t *testing.T) {
+	const generated = "11112222-3333-4444-5555-666677778888"
+	tests := []struct {
+		name    string
+		cfg     string
+		current func(*app.Session) string
+	}{
+		{
+			name: "vless users",
+			cfg: `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
+				"settings":{"decryption":"none","users":[{"id":"` + testUUIDA + `"}]}}],"outbounds":[]}`,
+			current: func(s *app.Session) string {
+				return s.Working.Inbounds[0].Settings.VLESS.Users[0].ID
+			},
+		},
+		{
+			name: "vmess users",
+			cfg: `{"inbounds":[{"protocol":"vmess","listen":"127.0.0.1","port":443,
+				"settings":{"users":[{"id":"` + testUUIDA + `"}]}}],"outbounds":[]}`,
+			current: func(s *app.Session) string {
+				return s.Working.Inbounds[0].Settings.VMess.Users[0].ID
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			a, _ := openProtocolForm(t, tc.cfg)
+			a.SetSettingsService(&fakeSettingsView{})
+			if got := tc.current(a.session); got != testUUIDA {
+				t.Fatalf("初始 id = %q", got)
+			}
+			pressCtrl(a, 'g')
+			pressKey(a, "enter")
+			entry, ok := a.stack[len(a.stack)-1].(*entryFormScreen)
+			if !ok {
+				t.Fatalf("未打开条目表单: %T", a.stack[len(a.stack)-1])
+			}
+			if !strings.Contains(entry.Footer(), "Ctrl+N") {
+				t.Errorf("条目表单底部缺少生成键: %q", entry.Footer())
+			}
+			if got := focusedFieldKey(entry.form); got != "id" {
+				t.Fatalf("初始焦点 = %q，期望 id", got)
+			}
+			pressCtrl(a, 'n')
+			if got := *entry.values["id"]; got != generated {
+				t.Fatalf("生成后 id = %q，期望 %q", got, generated)
+			}
+			if !strings.Contains(a.message, "xray") {
+				t.Errorf("生成提示 = %q", a.message)
+			}
+			pressKey(a, "esc")
+			if got := tc.current(a.session); got != generated {
+				t.Fatalf("Esc 提交后 id = %q，期望 %q（huh 缓冲未同步）", got, generated)
+			}
+		})
+	}
+}
+
+func TestEntryFormGenerateUnavailableKeepsManualEdit(t *testing.T) {
+	cfg := `{"inbounds":[{"protocol":"vless","listen":"127.0.0.1","port":443,
+		"settings":{"decryption":"none","users":[{"id":"` + testUUIDA + `"}]}}],"outbounds":[]}`
+	t.Run("未配置 Xray", func(t *testing.T) {
+		a, _ := openProtocolForm(t, cfg)
+		pressCtrl(a, 'g')
+		pressKey(a, "enter")
+		entry := a.stack[len(a.stack)-1].(*entryFormScreen)
+		pressCtrl(a, 'n')
+		if got := *entry.values["id"]; got != testUUIDA {
+			t.Fatalf("未配置 Xray 时不应改动 id: %q", got)
+		}
+		if !strings.Contains(a.message, "按 , 配置路径") {
+			t.Errorf("提示 = %q", a.message)
+		}
+		pressKey(a, "p")
+		if got := *entry.values["id"]; !strings.Contains(got, "p") {
+			t.Errorf("手工输入仍应可用: %q", got)
+		}
+	})
+	t.Run("路径不可用", func(t *testing.T) {
+		a, _ := openProtocolForm(t, cfg)
+		a.SetSettingsService(&failingSettingsView{})
+		pressCtrl(a, 'g')
+		pressKey(a, "enter")
+		entry := a.stack[len(a.stack)-1].(*entryFormScreen)
+		pressCtrl(a, 'n')
+		if got := *entry.values["id"]; got != testUUIDA {
+			t.Fatalf("生成失败不应改动 id: %q", got)
+		}
+		if !strings.Contains(a.message, "手工填写") {
+			t.Errorf("提示 = %q", a.message)
+		}
+		pressKey(a, "esc")
+		if got := a.session.Working.Inbounds[0].Settings.VLESS.Users[0].ID; got != testUUIDA {
+			t.Fatalf("Esc 提交后 id = %q", got)
+		}
+	})
 }

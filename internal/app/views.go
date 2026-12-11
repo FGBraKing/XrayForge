@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"XrayForge/internal/validation"
+	"XrayForge/internal/xray"
 )
 
 //go:embed version.txt
@@ -60,6 +61,8 @@ type ConfigServiceView interface {
 	ListSummaries() ([]ConfigSummary, error)
 	Load(id string) (*Session, error)
 	Create(name string) (*Session, error)
+	ListTemplates() []ConfigTemplate
+	CreateFromTemplate(name, templateID string) (*Session, error)
 	ImportPath(path string) (*Session, error)
 	ImportAndStore(path, name string) (*Session, error)
 	Save(*Session) error
@@ -73,10 +76,24 @@ type ConfigServiceView interface {
 	RecordValidation(id string, issues []validation.Issue) error
 }
 
+// GenerateKind 是应用向表现层暴露的生成类型；具体实现仍由 xray 包承载。
+type GenerateKind string
+
+const (
+	GenerateUUID          = GenerateKind(xray.GenerateUUID)
+	GenerateX25519Private = GenerateKind(xray.GenerateX25519Private)
+	GenerateX25519Public  = GenerateKind(xray.GenerateX25519Public)
+	// GenerateVLESSDecryption 生成 VLESS 入站 decryption 参数（xray vlessenc）。
+	GenerateVLESSDecryption = GenerateKind(xray.GenerateVLESSDecryption)
+	// GenerateVLESSEncryption 生成 VLESS 出站 encryption 参数（xray vlessenc）。
+	GenerateVLESSEncryption = GenerateKind(xray.GenerateVLESSEncryption)
+)
+
 // SettingsServiceView 是 TUI 所需的设置能力。
 type SettingsServiceView interface {
 	LoadView() (SettingsView, error)
 	SaveView(SettingsView) (XrayProbeView, error)
 	SuggestBinary() string
 	PrepareSession(*Session)
+	Generate(GenerateKind) (string, error)
 }

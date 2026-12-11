@@ -8,6 +8,7 @@ import (
 type settingsScreen struct {
 	app    *App
 	form   *huh.Form
+	fields []huh.Field
 	values map[string]*string
 	status string
 }
@@ -38,6 +39,7 @@ func newSettingsScreen(a *App) *settingsScreen {
 		s.values[item.key] = &v
 		fields = append(fields, huh.NewInput().Key(item.key).Title(item.title).Value(&v))
 	}
+	s.fields = fields
 	s.form = huh.NewForm(huh.NewGroup(fields...).Title("Xray 集成")).WithShowHelp(false).WithShowErrors(true)
 	_ = s.form.Init()
 	return s
@@ -72,7 +74,14 @@ func (s *settingsScreen) save() tea.Cmd {
 
 func (s *settingsScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if handled, cmd := wrapFormTab(s.form, s.fields, key); handled {
+			return s, cmd
+		}
 		switch key.String() {
+		case keyEnter:
+			if enterOnLastField(s.form, s.fields, key) {
+				return s, s.save()
+			}
 		case keyBack:
 			s.app.pop()
 			return s, nil

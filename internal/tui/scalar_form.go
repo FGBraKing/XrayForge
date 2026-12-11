@@ -53,10 +53,42 @@ func newScalarForm(a *App, title string, target any, spec *domain.TypeSpec, excl
 }
 
 func (s *scalarForm) Kind() screenKind { return screenForm }
-func (s *scalarForm) Footer() string   { return footerForm }
+func (s *scalarForm) Footer() string {
+	if specHasEnum(s.spec) {
+		return footerText(keyProtocols, keyTab, keyBack, keySave)
+	}
+	return footerForm
+}
 func (s *scalarForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if s.form == nil {
 		return s, nil
+	}
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if handled, cmd := wrapFormTab(s.form, s.fields, key); handled {
+			return s, cmd
+		}
+	}
+	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyProtocols {
+		name := focusedFieldKey(s.form)
+		ptr := s.values[name]
+		result := func(value string) {
+			*ptr = value
+			syncFocusedInput(s.form, name, ptr)
+		}
+		if ptr == nil || !pushEnumPicker(s.app, name, name, s.spec, *ptr, result) {
+			s.app.message = "当前字段没有可选值"
+		}
+		return s, nil
+	}
+	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyEnter {
+		if enterOnLastField(s.form, s.fields, key) {
+			if err := s.commit(); err != nil {
+				s.app.message = err.Error()
+				return s, nil
+			}
+			s.app.pop()
+			return s, nil
+		}
 	}
 	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == keyBack {
 		if err := s.commit(); err != nil {

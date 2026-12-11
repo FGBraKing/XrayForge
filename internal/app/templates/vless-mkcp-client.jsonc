@@ -1,0 +1,39 @@
+{
+    "log": {
+        "loglevel": "warning"
+    },
+    "inbounds": [
+        {
+            "port": 1080,
+            "listen": "127.0.0.1",
+            "protocol": "socks",
+            "settings": {
+                "udp": true
+            }
+        }
+    ],
+    "outbounds": [
+        {
+            "protocol": "vless",
+            "settings": {
+                "address": "127.0.0.1",
+                "port": 1234,
+                "id": "00000000-0000-0000-0000-000000000000",
+                "encryption": "none"
+            },
+            "streamSettings": {
+                "network": "kcp",
+                "finalmask": {
+                    "udp": [
+                        {
+                            "type": "mkcp-legacy",
+                            "settings": {
+                                "value": "CHANGE_ME"
+                            }
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

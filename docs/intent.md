@@ -103,7 +103,7 @@ XrayForge 是一个运行在终端里的 **Xray-core 配置构建器与管理器
 | Q3 | `env`、`metrics`、`fakeDns`、`observatory` 等顶层段首版是否提供结构化编辑 | 不提供，只保证原样保留 | [design/config-spec.md](./design/config-spec.md) |
 | Q4 | `routing.script`、`dns.script` 等脚本字段如何编辑 | 只提供多行文本编辑，不做语法检查 | [design/tui.md](./design/tui.md) §4.5 |
 | Q5 | 受管配置的存放位置 | 应用数据目录，导入时复制，原文件不动 | [design/storage.md](./design/storage.md) |
-| Q6 | 是否提供「模板」与版本间迁移 | 不进入首版任何里程碑 | [roadmap.md](./roadmap.md) |
+| Q6 | 是否提供「模板」与版本间迁移 | 原裁决：不进入首版任何里程碑。2026-12-10 业主裁决推翻模板部分：内置整份配置模板与条目级场景模板；版本间迁移仍未排期 | [ADR-0011](./adr/0011-builtin-config-templates.md)、[roadmap.md](./roadmap.md) |
 | Q7 | 导入带注释的配置后，注释是否保留 | **保留**，按原位写回；缩进与空白行不保证 | [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md) |
 | Q8 | 键名大小写不一致如何处理 | 精确匹配优先、大小写不敏感兜底，并保留原始拼写 | [ADR-0005](./adr/0005-jsonc-ordered-value-tree.md) |
 | Q9 | 字段声明放在哪里 | 声明表是键名与约束的唯一事实来源，结构体不参与编解码 | [ADR-0006](./adr/0006-field-spec-single-source.md) |

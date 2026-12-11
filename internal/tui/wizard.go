@@ -31,6 +31,9 @@ func inboundScenarios() []wizardScenario {
 		{"SOCKS 代理入站", "socks", `{"auth":"noauth","udp":true}`, "127.0.0.1", "1080", "本机 SOCKS5 代理，无认证、允许 UDP"},
 		{"HTTP 代理入站", "http", `{}`, "127.0.0.1", "1081", "本机 HTTP 代理，无认证"},
 		{"VLESS 入站", "vless", `{"decryption":"none","clients":[]}`, "0.0.0.0", "443", "VLESS 入站；生成后在条目列表添加客户端"},
+		{"VMess 入站", "vmess", `{"clients":[{"id":"00000000-0000-0000-0000-000000000000"}]}`, "0.0.0.0", "443", "VMess 入站；生成后替换客户端 UUID 并配置传输与 TLS"},
+		{"Trojan 入站", "trojan", `{"clients":[{"password":"CHANGE_ME"}]}`, "0.0.0.0", "443", "Trojan 入站；生成后替换密码，并用 Ctrl+T 配置证书"},
+		{"Shadowsocks 入站", "shadowsocks", `{"method":"chacha20-ietf-poly1305","password":"CHANGE_ME"}`, "0.0.0.0", "8388", "Shadowsocks 入站；生成后替换密码"},
 		{"端口转发", "dokodemo-door", `{"address":"127.0.0.1","port":80,"network":"tcp,udp"}`, "0.0.0.0", "8080", "把本机端口转发到目标地址"},
 	}
 }
@@ -40,6 +43,9 @@ func outboundScenarios() []wizardScenario {
 		{"直连出站", "freedom", `{}`, "", "", "直接连接目标地址，使用默认出站"},
 		{"VLESS 出站", "vless", `{"address":"example.com","port":443,"id":"","encryption":"none","flow":""}`, "", "", "连接 VLESS 服务端；生成后填写服务器地址与 UUID"},
 		{"SOCKS 代理出站", "socks", `{"address":"127.0.0.1","port":1080,"version":"5"}`, "", "", "通过上游 SOCKS5 代理连接"},
+		{"VMess 出站", "vmess", `{"address":"example.com","port":443,"id":"00000000-0000-0000-0000-000000000000"}`, "", "", "连接 VMess 服务端；生成后替换地址与 UUID"},
+		{"Trojan 出站", "trojan", `{"address":"example.com","port":443,"password":"CHANGE_ME"}`, "", "", "连接 Trojan 服务端；生成后替换地址与密码"},
+		{"Shadowsocks 出站", "shadowsocks", `{"address":"example.com","port":8388,"method":"chacha20-ietf-poly1305","password":"CHANGE_ME"}`, "", "", "连接 Shadowsocks 服务端；生成后替换地址与密码"},
 		{"黑洞出站", "blackhole", `{"response":"none"}`, "", "", "丢弃所有流量"},
 	}
 }
