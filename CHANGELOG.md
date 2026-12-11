@@ -8,7 +8,7 @@
 
 ## [0.2.1] - 2026-12-11
 
-> 发布候选：已在 `dev` 冻结；待合入 `main`、打 tag 并推送。
+> 2026-12-11 发布记录：发布点 annotated tag `v0.2.1` 指向 `df8f66b`（`dev` → `main` 的 `--no-ff` 合并提交），`main`、`dev` 与 tag 已推送。复核快照与后续主线说明见 [roadmap.md](./docs/roadmap.md) §2。
 
 ### 新增
 

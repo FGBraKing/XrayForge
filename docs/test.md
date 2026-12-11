@@ -118,6 +118,18 @@ go test -race ./...
 8. 首次推送后复核：临时构建执行 `xrayforge --version` 输出 `xrayforge 0.2.0`；`git ls-remote --heads --tags origin` 显示 `refs/heads/main` = `8269e12`、`refs/heads/dev` = `770abae`、`refs/tags/v0.2.0^{}` = `8269e12`；`git merge-base --is-ancestor 8269e12 origin/main` 成立。该组值是首次推送后的快照，后续文档提交不改变 tag 指向。
 9. 本轮临时实施计划 Markdown 已在发布前删除；仓库在 `docs/plans/` 下仅跟踪固定说明文件 `README.md`。按业主要求，本次未触发或等待远端 CI。
 
+**0.2.1 执行记录（2026-12-11）**
+
+1. `internal/app/version.txt` 为 `0.2.1`；`go test ./internal/app -run TestVersion` 与临时构建 `xrayforge --version` 均通过（输出 `xrayforge 0.2.1`）。
+2. 发布前 CHANGELOG / roadmap 明确记录候选位于 `dev`、尚未合入 / 打 tag / push；推送后的状态改记到 [roadmap.md](./roadmap.md) §2 与 CHANGELOG 的 0.2.1 节，且本轮 `dev` 上用户可见变化全部随 tag 发布，「未发布」小节无遗留内容。
+3. `go build ./...`、`go vet ./...` 通过；`gofmt -l internal cmd` 无输出；`golangci-lint fmt --diff` 无差异；`golangci-lint run` 为 `0 issues`；`XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./... -count=1` 的 11 个包全部 `ok`：cmd/xrayforge 2.021s、app 3.531s、arch 1.978s、domain 1.362s、jsonx 1.418s、logging 1.334s、serialization 1.507s、storage 1.688s、tui 5.022s、validation 1.631s、xray 2.990s。文档链接守护 `TestNoFormalDocLinksIntoPlans` / `TestRelativeDocLinksResolve` 通过（正式文档 54 份、链接 595 条）。
+4. 发布前视觉与终端验收见本轮批次记录 §7.15～§7.18；关键屏快照包含在上述全量测试中。
+5. `git merge --no-ff dev` 在 `main` 生成合并提交 `df8f66b`，两个父提交为 `d954231`（原 `main`）与 `f9d7859`（`dev`）。
+6. annotated tag `v0.2.1` 的对象为 `d7ec71d`，指向 `df8f66b`；`git tag --points-at main` 输出 `v0.2.1`。
+7. 获业主明确授权后依次执行 `git push origin main`、`git push origin dev`、`git push origin v0.2.1`，均以退出码 0 完成：`main` 从 `d954231` 快进到 `df8f66b`，`dev` 从 `b36941a` 快进到 `f9d7859`，远端新建 `v0.2.1`。
+8. 首次推送后复核：临时构建执行 `xrayforge --version` 输出 `xrayforge 0.2.1`；`git ls-remote --heads --tags origin` 显示 `refs/heads/main` = `df8f66b`、`refs/heads/dev` = `f9d7859`、`refs/tags/v0.2.1^{}` = `df8f66b`；`git merge-base --is-ancestor df8f66b origin/main` 成立。该组值是首次推送后的快照，后续发布记录合回不改变 tag 指向。
+9. 本轮无临时实施计划 Markdown 需删除（`docs/plans/` 下仅跟踪固定说明 `README.md`）。按业主要求，本次未触发或等待远端 CI。
+
 ## 7. 手工验证清单
 
 自动化测试不能覆盖的部分，每个里程碑结束时人工走查并在完成报告中记录结果：
