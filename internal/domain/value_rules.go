@@ -71,9 +71,7 @@ func ValidateValue(field string, rule ValueRule, text string) error {
 	if len(rule.Enum) > 0 && rule.Pattern == "" {
 		if !enumValueAllowed(rule, text) {
 			allowed := make([]string, 0, len(rule.Enum))
-			for _, value := range rule.Enum {
-				allowed = append(allowed, value)
-			}
+			allowed = append(allowed, rule.Enum...)
 			return &ValueError{
 				Field:  field,
 				Reason: "取值 " + text + " 不受支持",

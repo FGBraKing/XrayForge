@@ -219,9 +219,6 @@ func NewRawNumber(raw string) jsonx.Value { return &jsonx.Number{Raw: raw} }
 // newRawString 构造内部校验用的字符串 Raw。
 func newRawString(value string) jsonx.Value { return NewRawString(value) }
 
-// newRawNumber 构造内部校验用的数字 Raw。
-func newRawNumber(raw string) jsonx.Value { return NewRawNumber(raw) }
-
 // jsonParseOK 判定文本能否解析为 JSON 值树。
 func jsonParseOK(text string) bool {
 	_, err := jsonx.Parse([]byte(text))
