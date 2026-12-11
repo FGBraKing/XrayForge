@@ -130,6 +130,33 @@ type NativeResult struct {
 
 读取声明表，逐字段执行。对通用值类型（`PortList` 等）校验其解析视图；解析失败即报错，原始值保留不动。条件依赖来自声明表的 `Condition`（见 [domain-model.md](./domain-model.md) §3.2），每条注明源码出处。
 
+#### 4.2.1 值规则
+
+字段的值约束由 `domain.ValueRule` 表达，声明表是唯一来源：
+
+| 组成 | 含义 |
+|---|---|
+| `Kind` | 值形态：`int` / `port` / `port-list` / `ip` / `ipv4` / `domain` / `hex` / `hex-list` / `duration` / `base64` / `json` / `listen` |
+| `Enum` | 全部合法取值；有 `Pattern` 时只作选值屏的可选集合，不据此判错 |
+| `Min` / `Max` | 数值范围；只在未登记 `Kind` 时从 `FieldSpec` 带入 |
+| `Pattern` | 命名规则：`xray-uuid` / `vless-decryption` / `vless-encryption` |
+
+`domain.ValidateValue` 是唯一实现，编辑层（输入即校验）与校验层（本节）共用，避免两处漂移。校验层在 `Enum` 与 `Pattern` 同时存在时以 `Pattern` 判定：`decryption` / `encryption` 既接受 `none`，也接受 `xray vlessenc` 生成的复杂形态。
+
+`listen` 按 Xray 的 `Address` 语义校验（`infra/conf/xray.go:136-151`）：接受 IP 字面量、`localhost` 与 Unix socket 路径（绝对路径或 `@` 开头）；其他域名会被上游拒绝（`unable to listen on domain address`）。
+
+#### 4.2.2 互斥关系
+
+部分键在 Xray 侧是硬报错，声明表用 `Exclusive` 登记，界面在两键并存时标注冲突并阻止新增冲突值（**不删除任何已有数据**）：
+
+| 对象 | 互斥对 | 上游出处 |
+|---|---|---|
+| `realitySettings` | `serverName` ↔ `serverNames` | `transport_security.go:188-190` |
+| `realitySettings` | `shortId` ↔ `shortIds` | `transport_security.go:199-201` |
+| `masqueSettings` | `warp` ↔ `user` / `pass` | `transport_method.go:822-826` |
+
+「优先级覆盖」不是互斥，不得登记为互斥：`target` 覆盖 `dest`、`password` 覆盖 `publicKey`（`transport_security.go:59-60,191-193`），两者同时填写是合法的，只是前者生效。
+
 26.11.9 实测/源码确认的例外：
 
 - `inbound.settings` 可省略、为 `null` 或 `{}`，Xray 以空对象载入，**不是必填**。

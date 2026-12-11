@@ -430,6 +430,24 @@ XRAYFORGE_TEST_XRAY=/opt/homebrew/bin/xray go test -race ./... -count=1
 
 当次实测：`gofmt -l internal cmd` 无输出；`go build`、`go vet` 通过；`golangci-lint run` 输出 `0 issues.`；`-race` 全量 11 个包全部 `ok`。
 
+### 7.18 2026-12-11 值规则、互斥提示与 F5 块预览终端复验
+
+对应本轮 6 项修复诉求。环境：`go build -o /tmp/xrf ./cmd/xrayforge`；tmux 120×40；隔离 `HOME=/tmp/xf2/home`；`XRAYFORGE_XRAY_BINARY=/opt/homebrew/bin/xray`。
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| 模板屏指针窗口化 | 通过 | 连续按 `j` / `↓` 时选中项始终在可视区，底部显示「第 N/M 项」；`TestTemplatePickerKeepsSelectionInViewport` |
+| F5 块预览 | 通过 | 编辑 inbounds 时按 `F5` 显示该块 6 键，结构体值折叠为「… 1 个键」/「… 2 个键」，不嵌套；`TestBlockPreviewFoldsNestedValues` |
+| 端口非法值拒绝 | 通过 | 端口填 `44a` 被拒，提示「port: 字符串形式的端口必须是 0..65535 的整数：44a；填写数字、逗号分隔的端口或端口区间」，配置文件未被污染 |
+| 监听地址非法值拒绝 | 通过 | 监听地址填 `0.0.0.0abc` 被拒，提示含「监听地址 … 不是合法形态」及下一步，配置文件未被污染 |
+| decryption 枚举与生成 | 通过 | `F1` 选值屏含「none」与「用 Xray 生成」；生成后写入 `mlkem768x25519plus.native.600s.…`，原生 `xray run -test` 报 Configuration OK |
+| 互斥提示 | 通过 | `realitySettings` 新增 `serverName` 被拒，提示「serverName 与已存在的 serverNames 互斥；请先删除或修改 serverNames」，已有值未被静默删除 |
+| 传输屏键位总览 | 通过 | 传输屏底部列出各兼容子对象已核实的键名与数量（如「TLS（19 键）：allowInsecure certificates …」） |
+
+自动化对应：`internal/domain/value_rules_test.go`、`internal/domain/exclusive_test.go`、`internal/tui/value_validation_test.go`、`internal/tui/block_preview_test.go`、`internal/tui/exclusive_test.go`。
+
+当次实测：`go build ./...` 通过；`go test ./...` 全绿；`go test -race ./...` 全绿；覆盖率 domain 62.4%、tui 64.4%、validation 87.8%（门槛 domain ≥55%、tui ≥50%、其余 ≥70%）。
+
 ## 8. 文档一致性检查
 
 文档层面的漂移已由 `internal/arch/doc_test.go` 工具化，随 `go test ./internal/arch/...` 执行；这是 DEBT-06 的偿还证据，本地门禁即当前唯一门禁：

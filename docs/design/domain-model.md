@@ -74,6 +74,8 @@ var inboundSpec = MustRegister[Inbound]("Inbound", []FieldSpec{
 | `Shape` | 结构形状：标量 / 对象 / 列表 / 协议 settings / 透传 | 设计约定 |
 | `Required` | 是否必填 | 源码 Build 逻辑，规范整理时核实 |
 | `Enum` / `Min` / `Max` / `Pattern` | 取值约束 | 规范整理时核实 |
+| `Value` | 标量值的形态（`ValueShape`：端口 / 端口列表 / IP / 域名 / 十六进制 / base64 / 时长 / 监听地址 …），空串表示不做形态校验 | 规范整理时核实 |
+| `Exclusive` | 与本字段互斥的同层键名；两键同时存在即冲突，界面提示而不自动清空 | 规范整理时核实（须对应上游硬报错） |
 | `Condition` | 条件依赖（见 §3.2） | 规范整理时核实 |
 | `Secret` | 是否凭据字段 | 规范整理时核实 |
 | `Since` / `Until` | 版本范围，首版留空 | — |
@@ -83,6 +85,8 @@ var inboundSpec = MustRegister[Inbound]("Inbound", []FieldSpec{
 | `Verified` | 是否已核实 | 规范整理时填写 |
 
 **约束只在 `Verified=true` 时参与校验。** 未核实的字段可以编辑、可以往返，但不产生「必填缺失」「取值非法」类的错误——避免把猜测当成规则。
+
+`Value` 形态规则与 `Exclusive` 互斥声明登记在已核实字段上（无未核实字段携带它们）。它们由 `FieldSpec.Rule()` 汇总成统一的 `ValueRule`，编辑层输入即校验与 `validation` 层规则校验共用 `domain.ValidateValue` 这一处实现，见 [validation.md](./validation.md) §4.2。
 
 ### 3.2 条件依赖
 
