@@ -318,11 +318,16 @@ func (s *entryFormScreen) applyReveal() {
 func (s *entryFormScreen) Kind() screenKind { return screenForm }
 func (s *entryFormScreen) Footer() string {
 	keys := []string{keyTab, keyReveal, keyBack, keySave}
+	hasEnum, hasGenerator := false, false
 	for _, field := range s.fields {
-		if len(enumValues(field)) > 0 {
-			keys = append([]string{keyProtocols}, keys...)
-			break
-		}
+		hasEnum = hasEnum || len(enumValues(field)) > 0
+		hasGenerator = hasGenerator || generatorKind(field) != ""
+	}
+	if hasEnum {
+		keys = append([]string{keyProtocols}, keys...)
+	}
+	if hasGenerator {
+		keys = append([]string{keyGenerate}, keys...)
 	}
 	return footerText(keys...)
 }
@@ -393,6 +398,9 @@ func (s *entryFormScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 				s.app.message = "当前字段没有可选值"
 			}
 			return s, nil
+		case keyGenerate:
+			s.generateFocusedValue()
+			return s, nil
 		case keyReveal:
 			s.reveal = !s.reveal
 			s.applyReveal()
@@ -411,6 +419,35 @@ func (s *entryFormScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		s.form = updated
 	}
 	return s, cmd
+}
+
+// generateFocusedValue 用 Xray 生成当前聚焦字段的值。Xray 不可用时只给出提示，
+// 不改动字段，用户仍可手工输入。
+func (s *entryFormScreen) generateFocusedValue() {
+	name := focusedFieldKey(s.form)
+	ptr := s.values[name]
+	field, ok := s.spec.Field(name)
+	if ptr == nil || !ok {
+		s.app.message = "当前字段不支持生成；可手工填写"
+		return
+	}
+	kind := generatorKind(field)
+	if kind == "" {
+		s.app.message = "当前字段没有已核实的生成方式；可手工填写"
+		return
+	}
+	if s.app.settings == nil {
+		s.app.message = "尚未设置 Xray；按 , 配置路径，或手工填写 " + field.Name
+		return
+	}
+	value, err := s.app.settings.Generate(kind)
+	if err != nil {
+		s.app.message = err.Error()
+		return
+	}
+	*ptr = value
+	syncFocusedInput(s.form, name, ptr)
+	s.app.message = "已用 xray 生成 " + field.Name + "；按 Esc 返回时写回"
 }
 
 func (s *entryFormScreen) View(width int) string { return s.form.View() }

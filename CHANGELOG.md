@@ -22,6 +22,7 @@
 - `decryption` / `encryption` 提供枚举与 Xray 生成入口：值可选用 `F1` 选择，也可「用 Xray 生成」由本机 `xray vlessenc` 产出成对密钥。
 - 传输设置（`Ctrl+T`）底部新增键位总览：列出各兼容子对象已核实的键名与数量，便于预先知道该子对象支持哪些键值。
 - 互斥关系提示：`serverName` / `serverNames`、`shortId` / `shortIds`、`warp` 与 `user` / `pass` 等上游硬报错的互斥键，在输入时提示冲突并拒绝新增，不自动清空已有值。
+- VLESS / VMess 的 `users` / `clients` 条目表单支持 `Ctrl+N` 调用本机 Xray 生成 id（`xray uuid`）：生成值写入当前聚焦字段，在 `Esc` 返回时提交。Xray 未配置或命令不可用时只给出设置提示、不改动原值，仍可手工填写。
 
 ### 变更
 

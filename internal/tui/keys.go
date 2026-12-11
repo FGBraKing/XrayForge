@@ -62,7 +62,7 @@ func keyHints() []keyHint {
 		{keyProtocols, "F1", "选择当前聚焦字段的可选值（协议 / 枚举）", "可选值", "表单"},
 		{keyUnknown, "F2", "查看未支持字段（只读）", "未支持字段", "协议表单"},
 		{keyFieldNav, "F3", "逐层浏览并编辑配置字段", "字段导航", "总览 / 字段"},
-		{keyGenerate, "Ctrl+N", "用 Xray 生成 UUID / X25519 值", "生成值", "字段"},
+		{keyGenerate, "Ctrl+N", "用 Xray 生成当前聚焦字段的 UUID / X25519 值", "生成值", "字段 / 条目表单"},
 		{keyReveal, "Ctrl+B", "显示/隐藏凭据", "凭据显隐", "条目表单"},
 		{keyLevels, "Ctrl+L", "编辑 policy 级别", "级别", "policy 表单"},
 		{keySettings, ",", "Xray 设置", "设置", "配置库"},

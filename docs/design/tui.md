@@ -51,7 +51,7 @@ Textual 自带的屏幕栈、焦点管理、模态与控件，在 Bubble Tea 里
 | `F1` | 选择当前聚焦字段的可选值（协议 / `FieldSpec.Enum`） | 表单 |
 | `F2` | 查看未支持字段（只读） | 协议表单 |
 | `F3` | 打开字段导航；在字段屏查看规则说明与出处 | 总览 / 字段 |
-| `Ctrl+N` | 用本机 Xray 生成 UUID / X25519 值并写入字段 | 字段 |
+| `Ctrl+N` | 用本机 Xray 生成 UUID / X25519 值并写入当前聚焦字段 | 字段 / 条目表单 |
 | `p` | 显示 / 隐藏凭据 | 条目 / 字段列表 |
 | `e` | 编辑当前条目的完整 JSON | routing / DNS / balancer 等段列表 |
 | `Ctrl+L` | 编辑 policy 级别 | policy 表单 |
@@ -207,6 +207,7 @@ Xray 状态显示来自 [xray-integration.md](./xray-integration.md) §2。非 `
 - 字段标题带 `（必填）` / `（可选）` 标注；`Verified=false` 的字段保留 `（未核实）` 徽标。多行 Text 的 `Enter` 用于换行，`Tab` 切换字段；单行表单在最后一个可聚焦字段按 `Enter` 等同应用并返回，避免提交 `huh` 表单后出现空白视图。
 - **值规则与输入即校验**：字段的值约束由 `domain.ValueRule` 表达（形态 + 枚举 + 范围 + 命名 Pattern），声明表是唯一来源。写入前调用 `domain.ValidateValue`，非法值当场被拒、**不写回**，并在表单底部给出「位置 + 原因 + 下一步」。可枚举的字段用 `F1` 选值；自由编辑的字段按形态校验（如 `port` 拒绝字母、`listen` 只接受 IP 字面量 / `localhost` / Unix socket 路径）。规则实现集中在 `domain`，编辑层与校验层共用，避免两处漂移。
 - 已展开的列表字段（`users`、`clients`、`accounts`）在表单里以可聚焦的条目入口出现，显示条目数与 `Enter` / `Ctrl+G` 提示，不生成标量绑定；`Enter` 打开当前聚焦的列表，`Ctrl+G` 打开按声明表驱动的条目列表总入口，支持 `n` 新增、`d` 删除、`J`/`K` 排序、`Tab`/`Shift+Tab` 双向循环切换列表、`p` 显示/隐藏凭据、`Enter` 逐条编辑。列表改动直接写入工作副本，`Esc`/`Ctrl+S` 返回时协议表单重建以刷新条目数。入口字段不参与提交，避免把提示文字写进配置。
+- 条目表单中 `Pattern: xray-uuid` 的字段（VLESS / VMess 的 `id`）按 `Ctrl+N` 调用本机 Xray 生成，写回当前聚焦输入缓冲并在 `Esc` 返回时提交；Xray 未配置或命令不可用时给出提示、不改动字段，仍可手工填写。
 - 底部提示行常驻显示当前屏幕操作提示；有消息时消息另起一行追加，不替换操作提示。
 - 未展开的列表字段不占主表单步骤；原值不丢，按 `F4` 查看/编辑完整 settings JSON。
 - 未知字段不显示在主表单里，底部提示提供 `F2` 只读查看器；`F2` 与 `F4` 都不占表单步骤。
@@ -283,7 +284,7 @@ inbound[0] · 块预览  6 个键（结构体与数组已折叠）
 - `FieldScalarForm`：只绑定一个字段，复用 `setScalarFromString` 写回；`Esc` 返回时提交，`F1` 与生成结果同步回当前输入缓冲，避免后续按键用旧缓冲覆盖。
 - `FieldList`：强类型对象列表，`Enter` 编辑条目，`n` 新增，`d` 删除确认，`J`/`K` 排序，`p` 显隐凭据。新增条目先编辑临时对象，首次实际写回后才追加，取消不留空条目。列表标签优先取已声明的 `email` / `user` / `method` / `id` / `password` 标量，凭据字段默认掩码。
 - `FieldInfo`：只读展示字段形状、必填、可选值、规则、版本边界与键名/约束出处；不重复未核实字段的语义猜测。
-- 生成器：类型在 app 层暴露为 `app.GenerateKind`，TUI 只调用 `SettingsServiceView.Generate`；app 层转交 `xray.Runner.Generate`，执行 `xray uuid` 或 `xray x25519` 并解析已登记的 `[reference.md](../reference.md)` 输出格式。错误只给出设置路径或手工填写建议，不输出生成值，凭据不进日志。见 [ADR-0014](../adr/0014-server-templates-and-field-navigation.md)。
+- 生成器：类型在 app 层暴露为 `app.GenerateKind`，TUI 只调用 `SettingsServiceView.Generate`；app 层转交 `xray.Runner.Generate`，执行 `xray uuid` 或 `xray x25519` 并解析已登记的 `[reference.md](../reference.md)` 输出格式。错误只给出设置路径或手工填写建议，不输出生成值，凭据不进日志。同一入口也用于条目表单的聚焦字段（见 §4.4）。见 [ADR-0014](../adr/0014-server-templates-and-field-navigation.md)。
 
 ### 4.10 传输设置
 
