@@ -81,6 +81,8 @@ type valueChoice struct {
 	value   string
 	hint    string
 	enabled bool
+	// generate 标记该项不是取值本身，而是「用 Xray 生成」的动作。
+	generate bool
 }
 
 // valuePickerScreen 是 F1 的通用选值列表；Esc 只返回，不修改任何绑定。
@@ -119,6 +121,21 @@ func enumFieldChoices(field domain.FieldSpec, current string) []valueChoice {
 	}
 	return choices
 }
+
+// enumFieldChoicesWithGenerate 在可选值之外追加「用 Xray 生成」项。
+// 用于取值既有枚举、又有复杂形态的字段（如 VLESS 的 decryption / encryption）：
+// none 是常用取值，其余形态由 xray vlessenc 生成。
+func enumFieldChoicesWithGenerate(field domain.FieldSpec, current string) []valueChoice {
+	choices := enumFieldChoices(field, current)
+	if len(choices) == 0 || generatorKind(field) == "" {
+		return choices
+	}
+	return append(choices, valueChoice{value: generateChoiceValue, hint: "用 Xray 生成", enabled: true, generate: true})
+}
+
+// generateChoiceValue 是选值屏中代表「生成」动作的哨兵值。
+// 真实取值不可能等于它，因此不会与枚举值冲突。
+const generateChoiceValue = "\x00generate"
 
 // pushEnumPicker 在 spec 的字段有可选值时压入选值屏，返回是否成功压入。
 func pushEnumPicker(a *App, title, fieldName string, spec *domain.TypeSpec, current string, onSelect func(string)) bool {
@@ -188,6 +205,9 @@ func (s *valuePickerScreen) View(width int) string {
 			marker = "› "
 		}
 		line := marker + sectionColumn(choice.value, 28)
+		if choice.generate {
+			line = marker + sectionColumn("用 Xray 生成", 28)
+		}
 		if choice.hint != "" {
 			line += hintStyle.Render(choice.hint)
 		}

@@ -128,8 +128,10 @@ func (s *rawObjectScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		s.activateCurrent()
 	case "n":
 		kind, _ := s.app.session.RawNodeKind(s.readTarget(), s.goName, s.path)
-		s.app.push(newRawObjectAddScreen(s.app, s.nodeTitle(), s.writeTarget, s.goName,
-			appendPath(nil, s.path...), kind == "array", s.reload))
+		add := newRawObjectAddScreen(s.app, s.nodeTitle(), s.writeTarget, s.goName,
+			appendPath(nil, s.path...), kind == "array", s.reload)
+		add.validate = s.validateNewKey
+		s.app.push(add)
 	case "d":
 		s.deleteCurrent()
 	case "e", keyJSON:
@@ -149,6 +151,75 @@ func (s *rawObjectScreen) leaveNode() {
 	s.pathLabels = s.pathLabels[:len(s.pathLabels)-1]
 	s.cursor = 0
 	s.reload()
+}
+
+// validateNewKey 校验新增键是否与当前节点中已存在的键互斥。
+// 互斥只阻止新增冲突值，不删除任何已有数据。
+func (s *rawObjectScreen) validateNewKey(key string) error {
+	if key == "" {
+		return nil
+	}
+	spec, ok := s.currentSpec()
+	if !ok {
+		return nil
+	}
+	present := make(map[string]bool, len(s.entries))
+	for _, item := range s.entries {
+		if item.Key != "" {
+			present[item.Key] = true
+		}
+	}
+	other, conflict := domain.FindRawExclusive(spec, key, present)
+	if !conflict {
+		return nil
+	}
+	return fmt.Errorf("%s 与已存在的 %s 互斥；请先删除或修改 %s", key, other, other)
+}
+
+// exclusiveConflict 判断待写入的键是否与当前节点中已存在的键互斥。
+// 互斥关系取自声明表；已存在的值不会被自动删除，只阻止新增冲突值。
+func (s *rawObjectScreen) exclusiveConflict(entry app.RawObjectEntry) (string, bool) {
+	if entry.Key == "" {
+		return "", false
+	}
+	spec, ok := s.currentSpec()
+	if !ok {
+		return "", false
+	}
+	present := make(map[string]bool, len(s.entries))
+	for _, item := range s.entries {
+		if item.Key != "" && item.Key != entry.Key {
+			present[item.Key] = true
+		}
+	}
+	return domain.FindRawExclusive(spec, entry.Key, present)
+}
+
+// conflictingPeer 返回与 entry 互斥且同时存在的另一个键。
+// 只有两键并存才算冲突：只有 serverNames 而没有 serverName 时并不冲突。
+func (s *rawObjectScreen) conflictingPeer(entry app.RawObjectEntry) (string, bool) {
+	if entry.Key == "" {
+		return "", false
+	}
+	spec, ok := s.currentSpec()
+	if !ok {
+		return "", false
+	}
+	present := make(map[string]bool, len(s.entries))
+	for _, item := range s.entries {
+		if item.Key != "" {
+			present[item.Key] = true
+		}
+	}
+	peer, conflict := domain.FindRawExclusive(spec, entry.Key, present)
+	if !conflict {
+		return "", false
+	}
+	// FindRawExclusive 会排除自身；确认对方确实也在列表中。
+	if !present[peer] {
+		return "", false
+	}
+	return peer, true
 }
 
 // currentSpec 返回当前节点所属对象的字段声明；数组元素继承父键声明。
@@ -269,10 +340,18 @@ func (s *rawObjectScreen) activateCurrent() {
 	if entry.Kind == "string" || entry.Kind == "number" || entry.Kind == "bool" {
 		secret := known && spec.Secret
 		description := ""
+		rule := domain.ValueRule{}
 		if known {
 			description = spec.Description
+			rule = spec.Rule()
 		}
-		s.app.push(newRawValueForm(s.app, title, entry, secret, description, func(value string) error {
+		// 互斥键已存在时拒绝写入，界面提示冲突且不静默删除已有值。
+		if other, conflict := s.exclusiveConflict(entry); conflict {
+			s.app.message = fmt.Sprintf("%s 与已存在的 %s 互斥；请先删除或修改 %s",
+				entry.Key, other, other)
+			return
+		}
+		s.app.push(newRawValueForm(s.app, title, entry, secret, description, rule, func(value string) error {
 			if err := s.app.session.SetRawNodeEntry(s.writeTarget(), s.goName, path, entry, value); err != nil {
 				return err
 			}
@@ -365,6 +444,11 @@ func (s *rawObjectScreen) View(width int) string {
 			value = compactText(value)
 		}
 		line := marker + sectionColumn(name, 28) + sectionColumn(kind, 8) + value
+		// 互斥冲突在行内标注：冲突项不删除，只提示并阻止再写入冲突值。
+		if other, conflict := s.conflictingPeer(entry); conflict {
+			line = marker + sectionColumn(name, 28) + sectionColumn("⚠ 冲突", 8) +
+				warnStyle.Render("与 "+other+" 互斥") + " " + value
+		}
 		b.WriteString(line + "\n")
 		if i == s.cursor && known && field.Description != "" {
 			b.WriteString("    " + hintStyle.Render(field.Description) + "\n")
@@ -397,15 +481,17 @@ type rawValueForm struct {
 	initial     string
 	secret      bool
 	description string
-	save        func(string) error
-	form        *huh.Form
-	fields      []huh.Field
-	message     string
+	// rule 是该键的值规则；写入前据此校验，非法值当场拒绝且不写回。
+	rule    domain.ValueRule
+	save    func(string) error
+	form    *huh.Form
+	fields  []huh.Field
+	message string
 }
 
-func newRawValueForm(a *App, title string, entry app.RawObjectEntry, secret bool, description string, save func(string) error) *rawValueForm {
+func newRawValueForm(a *App, title string, entry app.RawObjectEntry, secret bool, description string, rule domain.ValueRule, save func(string) error) *rawValueForm {
 	s := &rawValueForm{app: a, title: title, kind: entry.Kind, value: entry.Value, initial: entry.Value,
-		secret: secret, description: description, save: save}
+		secret: secret, description: description, rule: rule, save: save}
 	input := huh.NewInput().Key("value").Title(title + "（" + rawKindLabel(entry.Kind) + "）").
 		Description(description + "  Enter 应用；Esc 也应用并返回").Value(&s.value)
 	if secret {
@@ -472,6 +558,10 @@ func (s *rawValueForm) commit() bool {
 	if s.value == s.initial {
 		return true
 	}
+	if err := domain.ValidateValue(s.title, s.rule, s.value); err != nil {
+		s.message = err.Error()
+		return false
+	}
 	if err := s.save(s.value); err != nil {
 		s.message = err.Error()
 		return false
@@ -501,6 +591,9 @@ type rawObjectAddScreen struct {
 	fields      []huh.Field
 	onDone      func()
 	message     string
+	// validate 在写入前校验新键；返回错误时拒绝写入。
+	// 用于互斥键：已存在互斥键时拒绝新增，但不会删除已有值。
+	validate func(key string) error
 }
 
 func newRawObjectAddScreen(a *App, title string, writeTarget func() any, goName string, path []app.RawPathStep, array bool, onDone func()) *rawObjectAddScreen {
@@ -562,6 +655,12 @@ func (s *rawObjectAddScreen) commit() bool {
 	key := s.key
 	if s.array {
 		key = ""
+	}
+	if s.validate != nil {
+		if err := s.validate(key); err != nil {
+			s.message = err.Error()
+			return false
+		}
 	}
 	if err := s.app.session.AddRawNodeEntry(s.writeTarget(), s.goName, s.path, key, s.value); err != nil {
 		s.message = err.Error()

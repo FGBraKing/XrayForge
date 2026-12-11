@@ -229,6 +229,37 @@ func (s *streamScreen) View(width int) string {
 	if s.app.session.ExistingStreamSettings(s.kind, s.index) == nil {
 		b.WriteString("\n" + hintStyle.Render("streamSettings 未设置；编辑任一字段后创建") + "\n")
 	}
+	b.WriteString("\n" + s.keyOverview())
+	return b.String()
+}
+
+// keyOverview 列出当前兼容传输下各子对象已核实的键名与数量。
+// 目的是让用户在进入子对象前就知道「这个配置支持哪些键」，
+// 而不是逐个 Enter 进去才发现。键名来自声明表，未登记的键仍原样保留。
+func (s *streamScreen) keyOverview() string {
+	fields := s.visibleFields()
+	var b strings.Builder
+	for _, name := range fields {
+		spec, ok := domain.StreamSettingsSpec.Field(name)
+		if !ok || spec.Shape != domain.ShapeRaw {
+			continue
+		}
+		object, ok := domain.RawObjectSpecForGoName(spec.GoName)
+		if !ok {
+			continue
+		}
+		keys := make([]string, 0, len(object.Fields))
+		for _, field := range object.Fields {
+			keys = append(keys, field.Name)
+		}
+		if len(keys) == 0 {
+			continue
+		}
+		fmt.Fprintf(&b, "%s %s：%s\n",
+			hintStyle.Render(object.Title),
+			hintStyle.Render(fmt.Sprintf("（%d 键）", len(keys))),
+			hintStyle.Render(strings.Join(keys, " ")))
+	}
 	return b.String()
 }
 
@@ -410,7 +441,9 @@ func (s *streamScalarForm) Footer() string {
 func (s *streamScalarForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		if key.String() == keyEnter && enterOnLastField(s.form, s.fields, key) {
-			s.commit()
+			if !s.commit() {
+				return s, nil
+			}
 			s.app.pop()
 			return s, nil
 		}
@@ -427,7 +460,9 @@ func (s *streamScalarForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			return s, nil
 		}
 		if key.String() == keyBack {
-			s.commit()
+			if !s.commit() {
+				return s, nil
+			}
 			s.app.pop()
 			return s, nil
 		}
@@ -440,14 +475,21 @@ func (s *streamScalarForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 }
 
 // commit 只在用户实际创建或修改 streamSettings 时写回，避免空表单直接返回置脏。
-func (s *streamScalarForm) commit() {
+// 返回 false 表示值非法且未写回，调用方应留在表单上并显示原因。
+func (s *streamScalarForm) commit() bool {
 	if stream := s.app.session.ExistingStreamSettings(s.kind, s.index); stream == nil && s.value == "" {
-		return
+		return true
+	}
+	// 写入前按声明表校验；非法值不写回，错误显示在表单底部。
+	if err := domain.ValidateValue("streamSettings."+s.field.Name, s.field.Rule(), s.value); err != nil {
+		s.app.message = err.Error()
+		return false
 	}
 	stream := s.app.session.StreamSettings(s.kind, s.index)
 	field := reflect.ValueOf(stream).Elem().FieldByName(s.field.GoName)
 	setOptionalStringReflect(field, s.value)
 	s.app.session.MarkDirty()
+	return true
 }
 
 func (s *streamScalarForm) View(width int) string { return s.form.View() }

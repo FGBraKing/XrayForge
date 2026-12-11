@@ -185,7 +185,45 @@ func fieldDescription(spec domain.FieldSpec) string {
 	if len(enumValues(spec)) > 0 {
 		parts = append(parts, "按 F1 选择可选值")
 	}
+	if hint := valueRuleHint(spec.Rule()); hint != "" {
+		parts = append(parts, hint)
+	}
 	return strings.Join(parts, "；")
+}
+
+// valueRuleHint 把值形态翻译成一行用户可读的约束提示。
+func valueRuleHint(rule domain.ValueRule) string {
+	switch rule.Kind {
+	case domain.ValuePort:
+		return "必须是 0..65535 的整数"
+	case domain.ValuePortList:
+		return "填数字、逗号分隔的端口或端口区间"
+	case domain.ValueInt:
+		return "必须是整数"
+	case domain.ValueNumber:
+		return "必须是数字"
+	case domain.ValueBool:
+		return "填 true 或 false"
+	case domain.ValueIP:
+		return "必须是 IPv4 或 IPv6 字面量"
+	case domain.ValueIPv4:
+		return "必须是点分十进制 IPv4"
+	case domain.ValueDomain:
+		return "必须是域名或主机名"
+	case domain.ValueHex:
+		return "必须是十六进制字符串"
+	case domain.ValueHexList:
+		return "必须是逗号分隔的十六进制串"
+	case domain.ValueDuration:
+		return "必须带单位，如 30s"
+	case domain.ValueBase64:
+		return "必须是 base64 字符串"
+	case domain.ValueJSON:
+		return "必须是合法 JSON"
+	case domain.ValueListen:
+		return "填 IP、localhost 或 Unix socket 路径"
+	}
+	return ""
 }
 
 // unknownFieldKeys 从协议 settings 的 Base.Extra 读取未知键，全程只读。

@@ -39,7 +39,30 @@ func newTemplateScreen(a *App) *templateScreen {
 }
 
 func (s *templateScreen) Kind() screenKind { return screenTemplate }
-func (s *templateScreen) Footer() string   { return "↑↓/j k 选择  Enter 新建  Esc 返回" }
+func (s *templateScreen) Footer() string {
+	footer := "↑↓/j k 选择  Enter 新建  Esc 返回"
+	if len(s.choices) > s.visibleChoices() {
+		footer += fmt.Sprintf("  第 %d/%d 项", s.cursor+1, len(s.choices))
+	}
+	return footer
+}
+
+// visibleChoices 返回当前终端高度下能完整显示的模板条数。
+// 每条模板占两行（名称 + 说明），标题与空行占两行，因此按剩余行数折半并至少保留一条。
+func (s *templateScreen) visibleChoices() int {
+	lines := s.app.listLimit() - 2
+	if lines < 1 {
+		lines = 1
+	}
+	visible := lines / 2
+	if visible < 1 {
+		visible = 1
+	}
+	if visible > len(s.choices) {
+		visible = len(s.choices)
+	}
+	return visible
+}
 
 func (s *templateScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	key, ok := msg.(tea.KeyPressMsg)
@@ -60,7 +83,22 @@ func (s *templateScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	case keyBack:
 		s.app.pop()
 	}
+	s.clampCursor()
 	return s, nil
+}
+
+// clampCursor 保证光标始终落在可选项范围内，避免列表变化后越界。
+func (s *templateScreen) clampCursor() {
+	if len(s.choices) == 0 {
+		s.cursor = 0
+		return
+	}
+	if s.cursor < 0 {
+		s.cursor = 0
+	}
+	if s.cursor > len(s.choices)-1 {
+		s.cursor = len(s.choices) - 1
+	}
 }
 
 func (s *templateScreen) createCurrent() {
@@ -85,7 +123,11 @@ func (s *templateScreen) View(width int) string {
 	var b strings.Builder
 	b.WriteString(titleStyle.Render("新建配置"))
 	b.WriteString("\n\n")
-	for i, choice := range s.choices {
+	// 模板项占两行（名称 + 说明），窗口按行数折算为条目数，
+	// 否则指针会随列表增长滚出终端可视区。
+	start, end := listWindow(s.cursor, len(s.choices), s.visibleChoices())
+	for i := start; i < end; i++ {
+		choice := s.choices[i]
 		marker := "  "
 		if i == s.cursor {
 			marker = "› "

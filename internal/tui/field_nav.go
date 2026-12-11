@@ -307,6 +307,10 @@ func generatorKind(spec domain.FieldSpec) app.GenerateKind {
 		return app.GenerateX25519Private
 	case "publickey":
 		return app.GenerateX25519Public
+	case "decryption":
+		return app.GenerateVLESSDecryption
+	case "encryption":
+		return app.GenerateVLESSEncryption
 	}
 	return ""
 }

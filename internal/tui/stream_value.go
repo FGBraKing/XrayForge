@@ -97,6 +97,11 @@ func (s *streamValueForm) commit() error {
 			field.SetUint(0)
 			break
 		}
+		// 端口必须是 0..65535 的整数，不接受字母或端口区间。
+		if err := domain.ValidateValue("streamSettings.port",
+			domain.ValueRule{Kind: domain.ValuePort}, s.value); err != nil {
+			return err
+		}
 		port, err := strconv.ParseUint(s.value, 10, 16)
 		if err != nil {
 			return fmt.Errorf("port 必须是 0..65535 的整数：%w", err)

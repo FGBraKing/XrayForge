@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"XrayForge/internal/app"
@@ -49,6 +51,37 @@ func TestTemplatePickerCreatesBlankAndTemplate(t *testing.T) {
 	}
 	if a2.session == nil || a2.session.ID != "测试模板" {
 		t.Fatalf("模板配置未打开: %+v", a2.session)
+	}
+}
+
+func TestTemplatePickerKeepsSelectionInViewport(t *testing.T) {
+	fake := &fakeConfigView{}
+	for i := 0; i < 40; i++ {
+		fake.templates = append(fake.templates, app.ConfigTemplate{
+			ID:          fmt.Sprintf("tpl-%d", i),
+			Name:        fmt.Sprintf("模板 %d", i),
+			Description: "来自官方样本",
+		})
+	}
+	a := NewEmptyApp()
+	a.SetConfigService(fake)
+	pressKey(a, "n")
+	screen, ok := a.stack[len(a.stack)-1].(*templateScreen)
+	if !ok {
+		t.Fatalf("按 n 未进入模板选择屏: %T", a.stack[len(a.stack)-1])
+	}
+	for i := 0; i < 60; i++ {
+		pressKey(a, "j")
+	}
+	if screen.cursor != len(screen.choices)-1 {
+		t.Fatalf("连续按 j 后光标应停在最后一项，实际 %d", screen.cursor)
+	}
+	view := screen.View(120)
+	if !containsText(view, "模板 39") {
+		t.Fatalf("选中项应始终在可视区: %s", view)
+	}
+	if lines := strings.Count(view, "\n"); lines > a.listLimit() {
+		t.Fatalf("模板列表渲染 %d 行，超出可视上限 %d", lines, a.listLimit())
 	}
 }
 

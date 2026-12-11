@@ -7,36 +7,37 @@ import (
 
 // 按键定义的唯一事实来源。帮助面板与底部提示从这里生成。
 const (
-	keyQuit       = "ctrl+q"
-	keySave       = "ctrl+s"
-	keyValidate   = "ctrl+v"
-	keyPreview    = "ctrl+p"
-	keyExport     = "ctrl+e"
-	keyStream     = "ctrl+t"
-	keyEntryList  = "ctrl+g"
-	keyMigrate    = "ctrl+k"
-	keyReveal     = "ctrl+b"
-	keyJSON       = "f4"
-	keyProtocols  = "f1"
-	keyUnknown    = "f2"
-	keyLevels     = "ctrl+l"
-	keySettings   = ","
-	keyHelp       = "?"
-	keyBack       = "esc"
-	keyRestore    = "u"
-	keyEnter      = "enter"
-	keyTab        = "tab"
-	keyShiftTab   = "shift+tab"
-	keyRevealList = "p"
-	keyUp         = "up"
-	keyDown       = "down"
-	keyRevalidate = "r"
-	keyGenerate   = "ctrl+n"
-	keyFieldNav   = "f3"
-	keySearch     = "/"
-	keyShowAll    = "a"
-	keyPageUp     = "pgup"
-	keyPageDown   = "pgdown"
+	keyQuit         = "ctrl+q"
+	keySave         = "ctrl+s"
+	keyValidate     = "ctrl+v"
+	keyPreview      = "ctrl+p"
+	keyExport       = "ctrl+e"
+	keyStream       = "ctrl+t"
+	keyEntryList    = "ctrl+g"
+	keyMigrate      = "ctrl+k"
+	keyReveal       = "ctrl+b"
+	keyJSON         = "f4"
+	keyBlockPreview = "f5"
+	keyProtocols    = "f1"
+	keyUnknown      = "f2"
+	keyLevels       = "ctrl+l"
+	keySettings     = ","
+	keyHelp         = "?"
+	keyBack         = "esc"
+	keyRestore      = "u"
+	keyEnter        = "enter"
+	keyTab          = "tab"
+	keyShiftTab     = "shift+tab"
+	keyRevealList   = "p"
+	keyUp           = "up"
+	keyDown         = "down"
+	keyRevalidate   = "r"
+	keyGenerate     = "ctrl+n"
+	keyFieldNav     = "f3"
+	keySearch       = "/"
+	keyShowAll      = "a"
+	keyPageUp       = "pgup"
+	keyPageDown     = "pgdown"
 )
 
 // keyHint 是按键在帮助面板与底部提示中的展示信息。
@@ -91,6 +92,9 @@ func keyHints() []keyHint {
 		{keySearch, "/", "搜索预览内容", "搜索", "JSON 预览"},
 		{keyPageUp, "PgUp", "向上滚动预览", "上翻", "JSON 预览"},
 		{keyPageDown, "PgDn", "向下滚动预览", "下翻", "JSON 预览"},
+		// F5 放在最后：帮助面板是按可用高度裁剪的定长窗口，
+		// 末尾新增一行只会扩大可滚动范围，不会把既有条目挤出窗口。
+		{keyBlockPreview, "F5", "预览当前块的键值（结构体折叠）", "块预览", "块预览"},
 	}
 }
 

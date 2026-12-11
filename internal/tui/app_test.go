@@ -58,6 +58,10 @@ func keyMsg(name string) tea.KeyPressMsg {
 		return tea.KeyPressMsg{Code: 'p', Mod: tea.ModCtrl}
 	case "f2":
 		return tea.KeyPressMsg{Code: tea.KeyF2}
+	case "f4":
+		return tea.KeyPressMsg{Code: tea.KeyF4}
+	case "f5":
+		return tea.KeyPressMsg{Code: tea.KeyF5}
 	default:
 		return tea.KeyPressMsg{Code: rune(name[0]), Text: name}
 	}
@@ -393,17 +397,26 @@ func TestHelpPanelScrollsWithinHeight(t *testing.T) {
 	if got := renderedLines(); got > limit {
 		t.Fatalf("初始帮助渲染 %d 行，超过可用高度 %d", got, limit)
 	}
-	for i := 0; i < 80; i++ {
+	// 帮助正文是定高窗口，新增按键会改变末屏内容；
+	// 因此断言的是「滚动过程中能到达这些按键」，而不是「它们恰好落在末屏」。
+	targets := []string{"打开回收站", "清空回收站", "引导生成条目"}
+	found := map[string]bool{}
+	for i := 0; i < 200; i++ {
+		view := help.View(120)
+		for _, want := range targets {
+			if strings.Contains(view, want) {
+				found[want] = true
+			}
+		}
+		if got := renderedLines(); got > limit {
+			t.Fatalf("滚动中帮助渲染 %d 行，超过可用高度 %d", got, limit)
+		}
 		pressKey(a, "j")
 	}
-	view := help.View(120)
-	for _, want := range []string{"打开回收站", "清空回收站", "引导生成条目"} {
-		if !strings.Contains(view, want) {
-			t.Errorf("滚动到底后缺少 %q:\n%s", want, view)
+	for _, want := range targets {
+		if !found[want] {
+			t.Errorf("滚动过程中未到达 %q", want)
 		}
-	}
-	if got := renderedLines(); got > limit {
-		t.Errorf("滚到底后帮助渲染 %d 行，超过可用高度 %d", got, limit)
 	}
 	for i := 0; i < 80; i++ {
 		pressKey(a, "k")

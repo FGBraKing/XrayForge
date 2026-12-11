@@ -83,6 +83,10 @@ const (
 	GenerateUUID          = GenerateKind(xray.GenerateUUID)
 	GenerateX25519Private = GenerateKind(xray.GenerateX25519Private)
 	GenerateX25519Public  = GenerateKind(xray.GenerateX25519Public)
+	// GenerateVLESSDecryption 生成 VLESS 入站 decryption 参数（xray vlessenc）。
+	GenerateVLESSDecryption = GenerateKind(xray.GenerateVLESSDecryption)
+	// GenerateVLESSEncryption 生成 VLESS 出站 encryption 参数（xray vlessenc）。
+	GenerateVLESSEncryption = GenerateKind(xray.GenerateVLESSEncryption)
 )
 
 // SettingsServiceView 是 TUI 所需的设置能力。

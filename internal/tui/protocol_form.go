@@ -29,9 +29,71 @@ type protocolForm struct {
 	listKeys    map[string]int
 }
 
+// openBlockPreview 打开当前条目的块预览屏。
+// 预览展示条目的键值；结构体与数组折叠为摘要，不嵌套展开。
+func (f *protocolForm) openBlockPreview() {
+	entries, err := f.app.session.BlockPreview(f.kind, f.index)
+	if err != nil {
+		f.app.message = err.Error()
+		return
+	}
+	title := fmt.Sprintf("%s[%d] · 块预览", kindName(f.kind), f.index)
+	f.app.push(newBlockPreviewScreen(f.app, title, entries))
+}
+
+// generateFocusedValue 用 Xray 生成当前聚焦 settings 字段的值。
+// decryption / encryption 的复杂形态由 xray vlessenc 生成，
+// 生成值先写进输入框，由用户确认后再随表单提交。
+func (f *protocolForm) generateFocusedValue() {
+	name := focusedFieldKey(f.form)
+	if !strings.HasPrefix(name, "settings.") {
+		f.app.message = "当前字段不支持生成"
+		return
+	}
+	fieldName := strings.TrimPrefix(name, "settings.")
+	var settings any
+	if f.kind == domain.ProtocolInbound {
+		settings = inboundProtocolSettings(f.app.session.Working.Inbounds[f.index])
+	} else {
+		settings = outboundProtocolSettings(f.app.session.Working.Outbounds[f.index])
+	}
+	spec, _ := protocolFormSpec(f.kind, f.protocol(), settings)
+	if spec == nil {
+		f.app.message = "当前协议没有可生成的字段"
+		return
+	}
+	field, ok := spec.Field(fieldName)
+	if !ok {
+		f.app.message = "当前字段不支持生成"
+		return
+	}
+	kind := generatorKind(field)
+	if kind == "" {
+		f.app.message = "该字段没有已核实的生成方式；可手工填写"
+		return
+	}
+	if f.app.settings == nil {
+		f.app.message = "当前字段不支持生成；按 , 设置 Xray 二进制后重试"
+		return
+	}
+	value, err := f.app.settings.Generate(kind)
+	if err != nil {
+		f.app.message = err.Error()
+		return
+	}
+	ptr := f.values[name]
+	if ptr == nil {
+		f.app.message = "当前字段不支持生成"
+		return
+	}
+	*ptr = value
+	syncFocusedInput(f.form, name, ptr)
+	f.app.message = "已用 xray 生成并写入 " + fieldName + "；按 Esc 返回时写回字段"
+}
+
 func (f *protocolForm) Kind() screenKind { return screenForm }
 func (f *protocolForm) Footer() string {
-	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  F4 settings JSON  Ctrl+K 迁移  F1 可选值  " + footerText(keyUnknown) + "  Ctrl+S 应用"
+	return "Tab 切换  Esc 返回（保留）  Ctrl+G 条目列表  Ctrl+T 传输  F4 settings JSON  F5 块预览  Ctrl+K 迁移  F1 可选值  " + footerText(keyUnknown) + "  Ctrl+S 应用"
 }
 
 func (f *protocolForm) item() (protocol, tag string) {
@@ -199,6 +261,9 @@ func (f *protocolForm) commit() error {
 	if err := f.commitSettings(); err != nil {
 		return err
 	}
+	if err := f.validateTopLevel(); err != nil {
+		return err
+	}
 	if !f.formValuesChanged() && newProtocol == oldProtocol {
 		return nil
 	}
@@ -239,6 +304,27 @@ func (f *protocolForm) commitTopLevel() {
 	}
 }
 
+// validateTopLevel 校验顶层自由编辑字段；不合法时返回错误且不写回。
+// listen 与 port 的规则来自 InboundSpec 声明表，校验与写回共用同一来源。
+func (f *protocolForm) validateTopLevel() error {
+	if f.kind != domain.ProtocolInbound {
+		return nil
+	}
+	inboundSpec, _ := domain.InboundSpec.Field("listen")
+	if v := f.values["listen"]; v != nil {
+		if err := domain.ValidateValue("listen", inboundSpec.Rule(), *v); err != nil {
+			return err
+		}
+	}
+	portSpec, _ := domain.InboundSpec.Field("port")
+	if v := f.values["port"]; v != nil {
+		if err := domain.ValidateValue("port", portSpec.Rule(), *v); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (f *protocolForm) changeProtocol(newProtocol string) {
 	// 旧 settings 已由 commitSettings 写回；协议切换时完整保留 Raw 并重建强类型视图。
 	if f.kind == domain.ProtocolInbound {
@@ -274,6 +360,9 @@ func (f *protocolForm) commitSettings() error {
 		ptr := f.values["settings."+field.Name]
 		if ptr == nil {
 			continue
+		}
+		if err := domain.ValidateValue("settings."+field.Name, field.Rule(), *ptr); err != nil {
+			return err
 		}
 		fv := value.FieldByName(field.GoName)
 		if err := setScalarFromString(fv, *ptr); err != nil {
@@ -360,18 +449,27 @@ func (f *protocolForm) openFocusedValuePicker() bool {
 		return true
 	}
 	title := fieldName
+	var field domain.FieldSpec
 	if spec != nil {
-		if field, ok := spec.Field(fieldName); ok {
-			title = fieldTitle(field)
+		if found, ok := spec.Field(fieldName); ok {
+			field = found
+			title = fieldTitle(found)
 		}
 	}
 	result := func(value string) {
+		if value == generateChoiceValue {
+			f.generateFocusedValue()
+			return
+		}
 		*ptr = value
 		syncFocusedInput(f.form, key, ptr)
 	}
-	if !pushEnumPicker(f.app, title, fieldName, spec, *ptr, result) {
+	choices := enumFieldChoicesWithGenerate(field, *ptr)
+	if len(choices) == 0 {
 		f.app.message = "当前字段没有可选值"
+		return true
 	}
+	f.app.push(newValuePicker(f.app, title, choices, *ptr, result))
 	return true
 }
 
@@ -466,6 +564,16 @@ func (f *protocolForm) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			f.app.push(newJSONEditScreen(f.app, "settings", initial, func(raw string) error {
 				return f.app.session.SetProtocolSettingsJSON(f.kind, f.index, raw)
 			}))
+			return f, nil
+		case keyBlockPreview:
+			if err := f.commit(); err != nil {
+				f.app.message = err.Error()
+				return f, nil
+			}
+			f.openBlockPreview()
+			return f, nil
+		case keyGenerate:
+			f.generateFocusedValue()
 			return f, nil
 		case keyUnknown:
 			f.app.push(newUnknownFieldsScreen(f.app, f.unknown))

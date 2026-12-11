@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -35,7 +36,7 @@ func (s *itemListScreen) Kind() screenKind {
 }
 
 func (s *itemListScreen) Footer() string {
-	return "Enter 编辑  n 添加  c 复制  w 向导  d 删除  J/K 排序  u 还原  Esc 返回"
+	return "Enter 编辑  n 添加  c 复制  w 向导  d 删除  J/K 排序  u 还原  F5 块预览  Esc 返回"
 }
 
 func (s *itemListScreen) count() int {
@@ -192,8 +193,25 @@ func (s *itemListScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		}
 	case keyRestore:
 		s.restore(s.cursor)
+	case keyBlockPreview:
+		s.openBlockPreview()
 	}
 	return s, nil
+}
+
+// openBlockPreview 预览光标所在条目的键值；结构体与数组折叠为摘要。
+func (s *itemListScreen) openBlockPreview() {
+	if s.cursor < 0 || s.cursor >= s.count() {
+		s.app.message = "没有可预览的条目"
+		return
+	}
+	entries, err := s.app.session.BlockPreview(s.kind, s.cursor)
+	if err != nil {
+		s.app.message = err.Error()
+		return
+	}
+	title := fmt.Sprintf("%s[%d] · 块预览", kindName(s.kind), s.cursor)
+	s.app.push(newBlockPreviewScreen(s.app, title, entries))
 }
 
 func (s *itemListScreen) View(width int) string {
