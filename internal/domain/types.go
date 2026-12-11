@@ -9,7 +9,7 @@ import (
 	"XrayForge/internal/jsonx"
 )
 
-// ValueKind 是通用值类型的合法形态。
+// ValueKind 是通用值类型的合法形态（保留给后续的形态分派）。
 type ValueKind uint8
 
 const (
@@ -213,9 +213,31 @@ func RawJSON(v jsonx.Value) string {
 // NewRawString 构造可写回的字符串 Raw。
 func NewRawString(value string) jsonx.Value { return &jsonx.String{Decoded: value} }
 
+// NewRawNumber 构造可写回的数字 Raw；raw 保留原始字面量。
+func NewRawNumber(raw string) jsonx.Value { return &jsonx.Number{Raw: raw} }
+
+// newRawString 构造内部校验用的字符串 Raw。
+func newRawString(value string) jsonx.Value { return NewRawString(value) }
+
+// newRawNumber 构造内部校验用的数字 Raw。
+func newRawNumber(raw string) jsonx.Value { return NewRawNumber(raw) }
+
+// jsonParseOK 判定文本能否解析为 JSON 值树。
+func jsonParseOK(text string) bool {
+	_, err := jsonx.Parse([]byte(text))
+	return err == nil
+}
+
 type ValueError struct {
 	Field  string
 	Reason string
+	// Next 是面向用户的下一步建议；为空表示不额外提示。
+	Next string
 }
 
-func (e *ValueError) Error() string { return e.Field + ": " + e.Reason }
+func (e *ValueError) Error() string {
+	if e.Next == "" {
+		return e.Field + ": " + e.Reason
+	}
+	return e.Field + ": " + e.Reason + "；" + e.Next
+}

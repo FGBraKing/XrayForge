@@ -245,7 +245,7 @@ func registerCoreSettings() {
 	})
 	SocksOutboundSpec = MustRegister[SocksOutboundSettings]("SocksOutboundSettings", []FieldSpec{
 		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/socks.go:71,79-81；nil 时 Build 会 panic，必须显式提供", Verified: true},
-		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/socks.go:72；0 会被服务端拒绝，M3 按语义必填提示", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Value: ValuePort, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/socks.go:72；0 会被服务端拒绝，M3 按语义必填提示", Verified: true},
 		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/socks.go:73", Verified: true},
 		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/socks.go:74", Verified: true},
 		{Name: "user", GoName: "Username", Shape: ShapeScalar, Source: "infra/conf/socks.go:75,83-94", Verified: true},
@@ -253,7 +253,7 @@ func registerCoreSettings() {
 	})
 	HTTPOutboundSpec = MustRegister[HTTPOutboundSettings]("HTTPOutboundSettings", []FieldSpec{
 		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/http.go:53,62-65；nil 时 Build 会 panic", Verified: true},
-		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/http.go:54", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Value: ValuePort, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/http.go:54", Verified: true},
 		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/http.go:55", Verified: true},
 		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/http.go:56", Verified: true},
 		{Name: "user", GoName: "Username", Shape: ShapeScalar, Source: "infra/conf/http.go:57", Verified: true},
@@ -262,20 +262,21 @@ func registerCoreSettings() {
 	})
 	TrojanOutboundSpec = MustRegister[TrojanOutboundSettings]("TrojanOutboundSettings", []FieldSpec{
 		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/trojan.go:22,35-37", Verified: true},
-		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/trojan.go:23,38-40", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Value: ValuePort, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/trojan.go:23,38-40", Verified: true},
 		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/trojan.go:24", Verified: true},
 		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/trojan.go:25", Verified: true},
 		{Name: "password", GoName: "Password", Shape: ShapeScalar, Required: true, Secret: true, Source: "infra/conf/trojan.go:26,41-43", Verified: true},
 	})
 	VLESSOutboundSpec = MustRegister[VLESSOutboundSettings]("VLESSOutboundSettings", []FieldSpec{
 		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/vless.go:219,282-284", Verified: true},
-		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/vless.go:220,297-300；源码未检查 0，但 0 不是可用远端端口", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Value: ValuePort, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/vless.go:220,297-300；源码未检查 0，但 0 不是可用远端端口", Verified: true},
 		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/vless.go:221", Verified: true},
 		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/vless.go:222", Verified: true},
 		{Name: "id", GoName: "ID", Shape: ShapeScalar, Required: true, Pattern: "xray-uuid", Secret: true, Source: "infra/conf/vless.go:223,285-288；common/uuid/uuid.go:67-104", Verified: true},
 		{Name: "flow", GoName: "Flow", Shape: ShapeScalar, Enum: []string{"", "xtls-rprx-vision", "xtls-rprx-vision-udp443"}, Source: "infra/conf/vless.go:224,290-295", Verified: true},
 		{Name: "seed", GoName: "Seed", Shape: ShapeScalar, Secret: true, Source: "infra/conf/vless.go:225；Build 中未使用", Verified: true},
-		{Name: "encryption", GoName: "Encryption", Shape: ShapeScalar, Required: true, Source: "infra/conf/vless.go:226,321-363；空值会报错，通常填 none", Verified: true},
+		{Name: "encryption", GoName: "Encryption", Shape: ShapeScalar, Required: true, Enum: []string{"none"}, Pattern: "vless-encryption", Source: "infra/conf/vless.go:226,321-363；空值会报错，通常填 none", Verified: true,
+			ConstraintSource: "infra/conf/vless.go:282-295,307-386；none 或 mlkem768x25519plus.<mode>.<rtt>.<key>，复杂形态用 xray vlessenc 生成"},
 		{Name: "multiplex", GoName: "Multiplex", Shape: ShapeRaw, Source: "infra/conf/vless.go:227", ConstraintSource: "infra/conf/vless.go:240-244,246-257；proxy/vless/multiplex/client.go:21-33；concurrency/xudpConcurrency 为 int16 且非负，xudpProxyUDP443 取 reject/allow/skip（空默认 reject），双 0 时不启用", Since: "26.11.9", Verified: true},
 		{Name: "reverse", GoName: "Reverse", Shape: ShapeRaw, Source: "infra/conf/vless.go:228", ConstraintSource: "infra/conf/vless.go:218-221,223-237；tag 必填，sniffing 为可选 SniffingConfig", Verified: true},
 		{Name: "testpre", GoName: "Testpre", Shape: ShapeScalar, Source: "infra/conf/vless.go:229", Verified: true},
@@ -295,7 +296,7 @@ func registerCoreSettings() {
 	})
 	VMessOutboundSpec = MustRegister[VMessOutboundSettings]("VMessOutboundSettings", []FieldSpec{
 		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/vmess.go:106,126-128", Verified: true},
-		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/vmess.go:107", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Value: ValuePort, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/vmess.go:107", Verified: true},
 		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/vmess.go:108", Verified: true},
 		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/vmess.go:109", Verified: true},
 		{Name: "id", GoName: "ID", Shape: ShapeScalar, Required: true, Pattern: "xray-uuid", Secret: true, Source: "infra/conf/vmess.go:110,129-132；common/uuid/uuid.go:67-104", Verified: true},
@@ -322,7 +323,7 @@ func registerCoreSettings() {
 	})
 	ShadowsocksOutboundSpec = MustRegister[ShadowsocksOutboundSettings]("ShadowsocksOutboundSettings", []FieldSpec{
 		{Name: "address", GoName: "Address", Shape: ShapeRaw, Required: true, Source: "infra/conf/shadowsocks.go:182,192-194", Verified: true},
-		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/shadowsocks.go:183,195-197", Verified: true},
+		{Name: "port", GoName: "Port", Shape: ShapeScalar, Required: true, Value: ValuePort, Min: numberPtr(1), Max: numberPtr(65535), Source: "infra/conf/shadowsocks.go:183,195-197", Verified: true},
 		{Name: "level", GoName: "Level", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:184", Verified: true},
 		{Name: "email", GoName: "Email", Shape: ShapeScalar, Source: "infra/conf/shadowsocks.go:185", Verified: true},
 		{Name: "method", GoName: "Cipher", Shape: ShapeScalar, Required: true, Enum: shadowsocksMethods(), EnumFold: true, Source: "infra/conf/shadowsocks.go:186", ConstraintSource: "infra/conf/shadowsocks.go:15-28,185,202-215；2022 方法见 proxy/shadowsocks_2022/shadowsocks_2022.go:171-173", Verified: true},

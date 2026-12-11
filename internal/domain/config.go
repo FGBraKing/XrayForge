@@ -151,8 +151,10 @@ func init() {
 		{Name: "stats", GoName: "Stats", Shape: ShapeRaw, Source: "infra/conf/xray.go:462", ConstraintSource: "infra/conf/xray.go:433-438：空对象，未知键原样保留", Verified: true},
 	})
 	InboundSpec = MustRegister[Inbound]("Inbound", []FieldSpec{
-		{Name: "listen", GoName: "Listen", Shape: ShapeScalar, Source: "infra/conf/xray.go:113", Verified: true},
-		{Name: "port", GoName: "Port", Shape: ShapeRaw, Source: "infra/conf/xray.go:112", Verified: true},
+		{Name: "listen", GoName: "Listen", Shape: ShapeScalar, Value: ValueListen, Source: "infra/conf/xray.go:113", Verified: true,
+			ConstraintSource: "infra/conf/xray.go:136-151；接受 IP 字面量、localhost 与 Unix socket 路径（绝对路径或 @ 开头），其他域名会报 unable to listen on domain address"},
+		{Name: "port", GoName: "Port", Shape: ShapeRaw, Value: ValuePortList, Source: "infra/conf/xray.go:112", Verified: true,
+			ConstraintSource: "infra/conf/common.go:246-278；接受数字、逗号分隔的数字或端口区间字符串，不接受数组"},
 		{Name: "protocol", GoName: "Protocol", Shape: ShapeScalar, Required: true, Source: "infra/conf/xray.go:111", Verified: true},
 		{Name: "settings", GoName: "Settings", Shape: ShapeSettings, Source: "infra/conf/xray.go:114", Verified: true},
 		{Name: "streamSettings", GoName: "Stream", Shape: ShapeObject, Source: "infra/conf/xray.go:116", Verified: true},
@@ -201,7 +203,8 @@ func init() {
 	VLESSInboundSpec = MustRegister[VLESSInboundSettings]("VLESSInboundSettings", []FieldSpec{
 		{Name: "users", GoName: "Users", Shape: ShapeArray, Source: "infra/conf/vless.go:35,47-71；元素结构见 VLESSUserSpec", Verified: true},
 		{Name: "clients", GoName: "Clients", Shape: ShapeArray, Source: "infra/conf/vless.go:36,47-49；非 null 时覆盖 users", Verified: true},
-		{Name: "decryption", GoName: "Decryption", Shape: ShapeScalar, Required: true, Source: "infra/conf/vless.go:37,151-155", Verified: true},
+		{Name: "decryption", GoName: "Decryption", Shape: ShapeScalar, Required: true, Enum: []string{"none"}, Pattern: "vless-decryption", Source: "infra/conf/vless.go:37,151-155", Verified: true,
+			ConstraintSource: "infra/conf/vless.go:107-119,307-386；none 或 mlkem768x25519plus.<mode>.<seconds>.<key>，复杂形态用 xray vlessenc 生成"},
 		{Name: "fallbacks", GoName: "Fallbacks", Shape: ShapeArray, Source: "infra/conf/vless.go:38", ConstraintSource: "infra/conf/vless.go:25-32；元素键 name/alpn/path/type/dest/xver，dest 为原始 JSON，xver 为 uint64", Verified: true},
 		{Name: "flow", GoName: "Flow", Shape: ShapeScalar, Enum: []string{"", "xtls-rprx-vision"}, Source: "infra/conf/vless.go:39,51-55；入站不支持 -udp443", Verified: true},
 		{Name: "testseed", GoName: "Testseed", Shape: ShapeArray, Source: "infra/conf/vless.go:40", ConstraintSource: "infra/conf/vless.go:40,81-83；元素为 uint32，作为用户 testseed 少于 4 项时的回退值", Verified: true},

@@ -18,6 +18,10 @@ const (
 	GenerateUUID          GenerateKind = "uuid"
 	GenerateX25519Private GenerateKind = "x25519-private"
 	GenerateX25519Public  GenerateKind = "x25519-public"
+	// GenerateVLESSDecryption 生成 VLESS 入站 decryption 参数。
+	GenerateVLESSDecryption GenerateKind = "vlessenc-decryption"
+	// GenerateVLESSEncryption 生成 VLESS 出站 encryption 参数。
+	GenerateVLESSEncryption GenerateKind = "vlessenc-encryption"
 )
 
 var (
@@ -25,6 +29,10 @@ var (
 	privateLine     = regexp.MustCompile(`(?m)^PrivateKey:\s*(\S+)\s*$`)
 	publicLine      = regexp.MustCompile(`(?m)^Password \(PublicKey\):\s*(\S+)\s*$`)
 	x25519Pattern   = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
+	// decryptionLine 与 encryptionLine 匹配 xray vlessenc 的成对输出。
+	// 事实出处：main/commands/all/vlessenc.go:28-36（26.11.9）。
+	decryptionLine = regexp.MustCompile(`"decryption":\s*"([^"]+)"`)
+	encryptionLine = regexp.MustCompile(`"encryption":\s*"([^"]+)"`)
 )
 
 // Generate 调用 xray 的值生成子命令并返回单个值。错误文本不含生成值。
@@ -40,7 +48,13 @@ func (r *Runner) Generate(ctx context.Context, kind GenerateKind) (string, error
 	if kind == GenerateUUID {
 		args = []string{"uuid"}
 	}
-	if kind != GenerateUUID && kind != GenerateX25519Private && kind != GenerateX25519Public {
+	if kind == GenerateVLESSDecryption || kind == GenerateVLESSEncryption {
+		args = []string{"vlessenc"}
+	}
+	switch kind {
+	case GenerateUUID, GenerateX25519Private, GenerateX25519Public,
+		GenerateVLESSDecryption, GenerateVLESSEncryption:
+	default:
 		return "", errors.New("不支持的生成类型：" + string(kind))
 	}
 	timeout := r.Timeout
@@ -92,6 +106,18 @@ func (r *Runner) Generate(ctx context.Context, kind GenerateKind) (string, error
 		match := publicLine.FindStringSubmatch(text)
 		if len(match) != 2 || !x25519Pattern.MatchString(match[1]) {
 			return "", errors.New("xray x25519 公钥输出格式无法识别")
+		}
+		return match[1], nil
+	case GenerateVLESSDecryption:
+		match := decryptionLine.FindStringSubmatch(text)
+		if len(match) != 2 {
+			return "", errors.New("xray vlessenc 输出格式无法识别")
+		}
+		return match[1], nil
+	case GenerateVLESSEncryption:
+		match := encryptionLine.FindStringSubmatch(text)
+		if len(match) != 2 {
+			return "", errors.New("xray vlessenc 输出格式无法识别")
 		}
 		return match[1], nil
 	}
