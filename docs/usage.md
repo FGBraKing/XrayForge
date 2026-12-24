@@ -237,7 +237,7 @@ DNS 列表显示每个 server 的 tag、`domains` 数量和引用它的 routing 
 | `r` | 重新校验 |
 | `Esc` | 返回 |
 
-原生校验不可用时，面板会显示原因，而不是显示「通过」。Xray 二进制版本与 26.11.9 不一致时，字段与语义类 error 会降级为 warning；规则见 [version-compatibility.md](./version-compatibility.md)。
+原生校验不可用时，面板会显示原因，而不是显示「通过」。Xray 二进制版本与 26.12.22 不一致时，字段与语义类 error 会降级为 warning；规则见 [version-compatibility.md](./version-compatibility.md)。
 
 ## 7. 预览、保存与导出
 

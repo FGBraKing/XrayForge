@@ -6,6 +6,20 @@
 
 首个源码版本 `0.1.0`（2026-12-07 定版）。
 
+## [0.3.0] - 2026-12-24
+
+> 开发版本，尚未定版发布；当前在 `dev` 分支推进。
+
+### 变更
+
+- 对齐版本由 Xray-core `26.11.9` 升级为 `26.12.22`（`v26.12.22`，commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`），声明表出处、版本提示与文档基线同步更新。使用 26.11.9 及更早二进制时，字段与语义类 error 按既定策略降级为 warning。
+- 26.12.22 起 VLESS `settings.multiplex` 的键名改为 `maxInnerConns` / `xudpMaxInnerConns`，新增 `maxReuseTimes` / `xudpMaxReuseTimes`；旧 `vnext` / `servers` 出站形态已被上游彻底拒绝，须经 `Ctrl+K` 迁移为扁平设置（见 [docs/reference.md](docs/reference.md) §1.1）。
+- 开源合规：新增 `LICENSE`（Apache-2.0）、`NOTICE`（上游 `XTLS/Xray-examples` CC BY-SA 4.0 署名与修改说明）、`CONTRIBUTING.md`、`SECURITY.md`，`README.md` 补充快速开始与许可章节；3 份 REALITY 客户端模板中的非占位公钥替换为占位值。
+
+### 修复
+
+- 修复 `TestMoveToTrashMovesBothAndPurgeGroups` 在真实日期偏离固定时钟后误报的问题（回收站过期清理测试改为相对固定时钟计算时间）。
+
 ## [0.2.1] - 2026-12-11
 
 > 2026-12-11 发布记录：发布点 annotated tag `v0.2.1` 指向 `df8f66b`（`dev` → `main` 的 `--no-ff` 合并提交），`main`、`dev` 与 tag 已推送。复核快照与后续主线说明见 [roadmap.md](./docs/roadmap.md) §2。

@@ -29,7 +29,7 @@
 ## 2. 引用与标注
 
 - 文档之间用相对链接。
-- 引用 Xray-core 事实时写相对对应版本源码快照的路径加行号（如对齐版本 26.11.9 的 `infra/conf/xray.go:463`），目录名不作为契约；事实本身登记在 [reference.md](../reference.md)。
+- 引用 Xray-core 事实时写相对对应版本源码快照的路径加行号（如对齐版本 26.12.22 的 `infra/conf/xray.go:463`），目录名不作为契约；事实本身登记在 [reference.md](../reference.md)。
 - 开放问题不写「待定」「待核实」了事：先在 [oq.md](../oq.md) 登记并取 ID，文档中只引用 `OQ-n`。
 - 里程碑工作项的核实清单（如字段级规范）只在 [design/config-spec.md](../design/config-spec.md) §3 展开，oq.md 只登记一条指向它的条目。
 

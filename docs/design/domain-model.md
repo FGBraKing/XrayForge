@@ -81,7 +81,7 @@ var inboundSpec = MustRegister[Inbound]("Inbound", []FieldSpec{
 | `Since` / `Until` | 版本范围，首版留空 | — |
 | `Kind` | `FieldKindJSON`（默认）为 JSON 键；`FieldKindDispatch` 为协议分派槽位（非 JSON 键，不出处守护） | 设计约定 |
 | `Source` | 键名出处，如 `infra/conf/xray.go:454`，必须指向含 `json:"..."` tag 的行 | 规范整理时填写，由 `internal/domain/source_test.go` 守护 |
-| `ConstraintSource` | 约束出处，如 `infra/conf/vless.go:67-71；proxy/vless/account.pb.go:80`，可指向 `Build()` / 结构体定义；只校验文件存在且行号有效 | 规范整理时填写 |
+| `ConstraintSource` | 约束出处，如 `infra/conf/vless.go:66-70；proxy/vless/account.pb.go:80`，可指向 `Build()` / 结构体定义；只校验文件存在且行号有效 | 规范整理时填写 |
 | `Verified` | 是否已核实 | 规范整理时填写 |
 
 **约束只在 `Verified=true` 时参与校验。** 未核实的字段可以编辑、可以往返，但不产生「必填缺失」「取值非法」类的错误——避免把猜测当成规则。
@@ -161,7 +161,7 @@ func SettingsTypeFor(protocol string) (reflect.Type, bool)
 ```
 
 - 已知协议：`settings` 解码为对应结构体（入站与出站各一张注册表）。
-- 未支持但 26.11.9 存在的协议（`wireguard`、`hysteria`、`masque`、`tun` 等）：解码为 `PassthroughSettings`，不报错，TUI 标「未支持」。
+- 未支持但 26.12.22 存在的协议（`wireguard`、`hysteria`、`masque`、`tun` 等）：解码为 `PassthroughSettings`，不报错，TUI 标「未支持」。
 - 完全不存在的协议名：`structure.unknown_protocol`（error），`settings` 仍按透传保留。
 
 **切换协议时的规则**（表单行为）：若新协议有已知类型且旧值可无损转换则转换；否则旧值转为 `PassthroughSettings` 并提示「原 settings 已按原样保留，未做转换」。任何情况下都不丢数据。

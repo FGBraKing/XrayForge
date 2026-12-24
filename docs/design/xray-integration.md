@@ -34,7 +34,7 @@ const (
 | `NotFound` | 路径不存在：<路径> | 不可用 |
 | `NotExecutable` | 不可执行：<路径> | 不可用 |
 | `NotXray` | 不是有效的 Xray：<路径> | 不可用 |
-| `Ready` | 可用（26.11.9） | 可用 |
+| `Ready` | 可用（26.12.22） | 可用 |
 
 任何非 `Ready` 状态下调用原生校验，都返回 `xray.unavailable`，原因取自状态。
 
@@ -58,7 +58,7 @@ func Probe(ctx context.Context, path string) (BinaryState, Version, error)
 func ParseVersion(stdout string) (Version, bool)
 ```
 
-**[已核实]** `xray version` 输出**两行**，首行形如 `Xray 26.11.9 (Xray, Penetrates Everything.) Custom (go1.x darwin/arm64)`（`core/core.go:67` 的 `VersionStatement`）。
+**[已核实]** `xray version` 输出**两行**，首行形如 `Xray 26.12.22 (Xray, Penetrates Everything.) Custom (go1.x darwin/arm64)`（`core/core.go:67` 的 `VersionStatement`，版本值由 `common/version/version.go:6-8` 提供）。
 
 正则：`^Xray (\d+)\.(\d+)\.(\d+)`，取 stdout 首行。注意 `run -test` 的输出里**同样以版本行开头**（`main/run.go:82`），解析校验结果时必须跳过。
 

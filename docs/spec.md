@@ -3,7 +3,7 @@
 > 本文回答「做什么、做到什么程度、如何验收」。意图与边界见 [intent.md](./intent.md)。
 > 里程碑与顺序见 [roadmap.md](./roadmap.md)，本文不重复。
 > 标注约定：
-> - **[已核实]** 已在 `reference/Xray-core`（26.11.9）中确认；事实与出处统一登记在 [reference.md](./reference.md)。
+> - **[已核实]** 已在 `reference/Xray-core`（26.12.22）中确认；事实与出处统一登记在 [reference.md](./reference.md)。
 > - 未核实或待决策的事项不写「待定」，统一在 [oq.md](./oq.md) 登记，文档中只引用 `OQ-n`。
 >
 > 优先级：**P0** 首版必须；**P1** 首版应有，可顺延；**P2** 明确不在首版。
@@ -48,7 +48,7 @@ Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯�
 
 ### 2.3 入站与出站协议
 
-对需求的影响：首版表单覆盖需求列出的协议；26.11.9 存在但未列入的协议走透传（不报错，界面标「未支持」）；完全不存在的协议名必须报 error。协议清单与别名规则见 [design/config-spec.md](./design/config-spec.md) §2.1。
+对需求的影响：首版表单覆盖需求列出的协议；26.12.22 存在但未列入的协议走透传（不报错，界面标「未支持」）；完全不存在的协议名必须报 error。协议清单与别名规则见 [design/config-spec.md](./design/config-spec.md) §2.1。
 
 ### 2.5 入站 / 出站条目字段
 
@@ -147,7 +147,7 @@ Xray-core 的已核实事实**只登记在 [reference.md](./reference.md)（唯�
 | CB-22 | 旧出站形态一键迁移（`settings.vnext` / `settings.servers` → 扁平 `settings`） | P1 | VMess/VLESS/Shadowsocks/Trojan/Socks 单服务器出站；先给迁移后 JSON 预览，确认后应用；原条目可用 `u` 还原；冲突或多服务器安全中止，未知子键保留并告警；依据 [ADR-0008](./adr/0008-legacy-outbound-migration.md) |
 | CB-23 | 出站复制与删除引用提示 | P1 | 出站列表可复制完整条目并插入源条目之后，tag 冲突自动生成 `-copy` / `-copy-N`；删除入站/出站前列出相关 routing 规则，出站另列出 fallbackTag / 前缀 selector 命中的 balancer；提示不阻止删除 |
 | CB-24 | DNS server tag 与 routing 规则联动 | P1 | DNS server 列表显示 tag、domains 数量与关联规则数；可查看引用该 DNS tag 的 routing 规则，并可预填 `inboundTag` 新建规则；不根据 `domains` 臆造流量路由 |
-| CB-25 | 内置整份配置模板 | P1 | 配置库 `n` 可选择空白配置或内置模板；模板从官方示例精选且脱敏，经 26.11.9 原生校验无 error；产物与手工配置等价，可继续编辑、保存与导出；见 ADR-0011 |
+| CB-25 | 内置整份配置模板 | P1 | 配置库 `n` 可选择空白配置或内置模板；模板从官方示例精选且脱敏，经 26.12.22 原生校验无 error；产物与手工配置等价，可继续编辑、保存与导出；见 ADR-0011 |
 | CB-26 | 扩充条目级场景模板 | P1 | 入站/出站 `w` 向导在既有 8 个场景外新增 VMess / Trojan / Shadowsocks 场景；产物与手工编辑等价；向导失败回滚与取消语义不变 |
 | CB-27 | F1 可选协议清单与默认协议模板 | P1 | `F1` 可用方向键选择支持协议，`Enter` 选中、`Esc` 不丢草稿；仅空白新条目载入默认 settings，已有 `Raw` 原样保留；未支持协议不套模板；见 ADR-0012 |
 | CB-28 | 协议表单按协议显隐字段 | P1 | 主表单只显示当前协议适用字段；未展开 Raw 与未知字段通过 `F2` / `F4` 只读查看，不占表单步骤；完整 settings 仍可用 `F4` 编辑 |
