@@ -1,7 +1,7 @@
 #!/bin/sh
 # 仅供 cmd/xrayforge CLI 测试：根据环境变量模拟原生校验未完成分支。
 if [ "$1" = "version" ]; then
-  echo "Xray 26.11.9 (test fake)"
+  echo "Xray 26.12.22 (test fake)"
   exit 0
 fi
 case "$(basename "$0")" in
@@ -13,12 +13,12 @@ case "$(basename "$0")" in
     exit 42
     ;;
   *rejected)
-    echo "Xray 26.11.9"
+    echo "Xray 26.12.22"
     echo "Failed to start: synthetic rejection"
     exit 23
     ;;
   *)
-    echo "Xray 26.11.9"
+    echo "Xray 26.12.22"
     echo "Configuration OK."
     exit 0
     ;;

@@ -86,7 +86,7 @@ func (f *fakeSettingsView) SuggestBinary() string           { return "/opt/homeb
 func (f *fakeSettingsView) PrepareSession(*app.Session)     {}
 func (f *fakeSettingsView) SaveView(v SettingsView) (XrayProbeView, error) {
 	f.saved = v
-	return XrayProbeView{Ready: true, Version: "26.11.9"}, nil
+	return XrayProbeView{Ready: true, Version: "26.12.22"}, nil
 }
 func (f *fakeSettingsView) Generate(kind app.GenerateKind) (string, error) {
 	switch kind {

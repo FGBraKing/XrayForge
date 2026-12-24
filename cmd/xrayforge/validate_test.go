@@ -258,7 +258,7 @@ func TestValidateLocalUsesDetectedVersionWithoutNativeCheck(t *testing.T) {
 	report := decodeValidateReport(t, stdout)
 	for _, issue := range report.Issues {
 		if issue.Code == "version.unsupported_field" {
-			t.Fatalf("假版本为 26.11.9，不应触发 since warning: %#v", issue)
+			t.Fatalf("假版本为 26.12.22，不应触发 since warning: %#v", issue)
 		}
 	}
 
