@@ -147,8 +147,9 @@ func checkConstraintSource(src string, read sourceReader) error {
 	return nil
 }
 
-// referenceSnapshotRoot 从 reference/ 子目录的 core/core.go 读取 Version_x/y/z，
-// 按版本而非目录名定位源码快照；同版本多个快照按目录序取第一个并记录日志。
+// referenceSnapshotRoot 从 reference/ 子目录读取版本常量，按版本而非目录名定位源码快照；
+// 26.12.22 起版本常量在 common/version/version.go（Major/Minor/Patch），旧快照在
+// core/core.go（Version_x/y/z）。同版本多个快照按目录序取第一个并记录日志。
 func referenceSnapshotRoot(t *testing.T, want string) string {
 	t.Helper()
 	base := filepath.Join("..", "..", "reference")
@@ -156,30 +157,40 @@ func referenceSnapshotRoot(t *testing.T, want string) string {
 	if err != nil {
 		t.Skipf("reference 目录不存在: %v", err)
 	}
+	sources := []struct {
+		path  string
+		names [3]string
+	}{
+		{filepath.Join("common", "version", "version.go"), [3]string{"Major", "Minor", "Patch"}},
+		{filepath.Join("core", "core.go"), [3]string{"Version_x", "Version_y", "Version_z"}},
+	}
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
 		}
 		root := filepath.Join(base, entry.Name())
-		data, err := os.ReadFile(filepath.Join(root, "core", "core.go"))
-		if err != nil {
-			continue
-		}
-		var parts [3]string
-		for i, name := range []string{"Version_x", "Version_y", "Version_z"} {
-			re := regexp.MustCompile(`(?m)^\s*` + name + `\s+byte\s*=\s*(\d+)\s*$`)
-			match := re.FindSubmatch(data)
-			if len(match) < 2 {
-				break
+		for _, src := range sources {
+			data, err := os.ReadFile(filepath.Join(root, src.path))
+			if err != nil {
+				continue
 			}
-			parts[i] = string(match[1])
-		}
-		if parts[0] == "" || parts[1] == "" || parts[2] == "" {
-			continue
-		}
-		if strings.Join(parts[:], ".") == want {
-			t.Logf("版本 %s 使用源码快照 %s", want, root)
-			return root
+			var parts [3]string
+			for i, name := range src.names {
+				re := regexp.MustCompile(`(?m)^\s*` + name + `\s+byte\s*=\s*(\d+)\s*$`)
+				match := re.FindSubmatch(data)
+				if len(match) < 2 {
+					break
+				}
+				parts[i] = string(match[1])
+			}
+			if parts[0] == "" || parts[1] == "" || parts[2] == "" {
+				continue
+			}
+			if strings.Join(parts[:], ".") == want {
+				t.Logf("版本 %s 使用源码快照 %s", want, root)
+				return root
+			}
+			break
 		}
 	}
 	t.Skipf("reference/ 下未找到版本 %s 的源码快照", want)
@@ -187,8 +198,8 @@ func referenceSnapshotRoot(t *testing.T, want string) string {
 }
 
 func TestSourceProvenance(t *testing.T) {
-	// 声明表 Source 以 26.11.9（对齐版本）的源码为准。
-	root := referenceSnapshotRoot(t, "26.11.9")
+	// 声明表 Source 以 26.12.22（对齐版本）的源码为准。
+	root := referenceSnapshotRoot(t, "26.12.22")
 	read := referenceSourceReader(root)
 
 	specs := make([]*TypeSpec, 0, len(registry.m))

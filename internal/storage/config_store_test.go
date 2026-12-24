@@ -104,8 +104,8 @@ func TestMoveToTrashMovesBothAndPurgeGroups(t *testing.T) {
 	if _, err := store.PurgeTrash(50, 90*24*time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	// 修改 trash 文件时间为 100 天前，验证过期清理按份删除两个文件。
-	old := time.Now().Add(-100 * 24 * time.Hour)
+	// 修改 trash 文件时间为 100 天前（相对固定时钟），验证过期清理按份删除两个文件。
+	old := fixedClock().Add(-100 * 24 * time.Hour)
 	for _, entry := range entries {
 		_ = os.Chtimes(filepath.Join(layout.TrashDir(), entry.Name()), old, old)
 	}
