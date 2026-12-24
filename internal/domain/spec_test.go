@@ -63,7 +63,7 @@ func TestAllJSONFieldsVerified(t *testing.T) {
 func TestVLESSOutboundAndFreedomSubstructureFacts(t *testing.T) {
 	cases := map[string]map[string]string{
 		"VLESSOutboundSettings": {
-			"multiplex": "concurrency",
+			"multiplex": "maxInnerConns",
 			"reverse":   "tag",
 			"testseed":  "uint32",
 		},

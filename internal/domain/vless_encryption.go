@@ -8,7 +8,7 @@ import (
 )
 
 // ValidateVLESSDecryption 校验 VLESS 入站 decryption 取值。
-// 事实出处：infra/conf/vless.go:307-386（26.11.9）parseVLESSEncryption。
+// 事实出处：infra/conf/vless.go:312-385（26.12.22）parseVLESSEncryption。
 // 合法形态为 "none"，或 "mlkem768x25519plus.<mode>.<seconds>.<key>"：
 // mode ∈ {native, xorpub, random}；seconds 形如 "600s" 或 "600-900s"；
 // key 段为 32 字节（X25519）或 1184 字节（ML-KEM-768）的 base64。
@@ -17,14 +17,14 @@ func ValidateVLESSDecryption(text string) error {
 }
 
 // ValidateVLESSEncryption 校验 VLESS 出站 users[].encryption 取值。
-// 事实出处：infra/conf/vless.go:282-295、307-386（26.11.9）。
+// 事实出处：infra/conf/vless.go:287-295、312-385（26.12.22）。
 // 与入站的差别：秒数段只接受 "1rtt" / "0rtt"，且密钥段为 1184 字节。
 func ValidateVLESSEncryption(text string) error {
 	return validateVLESSEncryptionValue("encryption", text, true)
 }
 
 // validateVLESSEncryptionValue 是 decryption / encryption 的共同校验实现。
-// 逐段规则与 infra/conf/vless.go:307-386（26.11.9）parseVLESSEncryption 对齐：
+// 逐段规则与 infra/conf/vless.go:312-385（26.12.22）parseVLESSEncryption 对齐：
 // 短于 20 字符的段是 padding，全部段都短于 20 时视为缺少密钥段并报错。
 func validateVLESSEncryptionValue(field, raw string, isOutbound bool) error {
 	if raw == "" {
