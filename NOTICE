@@ -1,0 +1,45 @@
+XrayForge
+Copyright 2026 Francis (FGBraKing)
+
+本产品中的程序代码、测试代码与文档（除下文列明的第三方素材外）依据
+Apache License, Version 2.0 授权，详见仓库根目录的 LICENSE 文件。
+
+--------------------------------------------------------------------------------
+第三方素材署名与许可
+--------------------------------------------------------------------------------
+
+1. XTLS/Xray-examples 配置示例（CC BY-SA 4.0）
+
+   来源：https://github.com/XTLS/Xray-examples
+   许可：Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+         https://creativecommons.org/licenses/by-sa/4.0/
+
+   以下目录/文件包含来自该仓库的示例配置或其改编版本，均单独适用 CC BY-SA 4.0，
+   不适用本项目的 Apache-2.0 许可：
+
+   - internal/serialization/testdata/configs/*.jsonc（99 份）
+     原始示例的逐字副本；仅将原相对路径中的目录分隔符替换为 "__"，
+     并将全角 "／" 替换为 "_" 以满足 go:embed 文件名限制，文件内容未改。
+   - internal/serialization/testdata/protocols.jsonc
+     从上述示例中按 kind / protocol / source 抽取的入站与出站 JSON 值及注释，
+     仅复制值与注释，未改写字段。
+   - internal/app/templates/*.jsonc（28 份内置配置模板）
+     基于上述示例改编：将 UUID 替换为全零占位、密码/私钥/公钥替换为 "CHANGE_ME" 或
+     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" 占位、地址与邮箱替换为
+     example.com / 127.0.0.1，并将部分旧版 servers / vnext 形态转换为当前扁平字段。
+     每份模板对应的上游出处见 internal/app/templates.go 的 templateDeclarations。
+
+   上述示例中的 UUID、密码、邮箱与 IP 均为上游公开示例值，仅用于无损往返与
+   模板测试，不得用于生产环境。对改编版本（含内置模板）的再分发须遵守
+   CC BY-SA 4.0 的署名与相同方式共享要求。
+
+2. Xray-core 事实出处（MPL-2.0，未复制代码）
+
+   字段规则与行为事实参考 https://github.com/XTLS/Xray-core（Mozilla Public
+   License 2.0，https://www.mozilla.org/MPL/2.0/），出处登记见 docs/reference.md。
+   仓库不包含 Xray-core 源码副本；reference/ 目录被 .gitignore 忽略、不入库。
+
+3. Go 模块依赖
+
+   运行与构建依赖见 go.mod / go.sum，由 Go 工具链按各自许可证获取，
+   未将第三方源码 vendored 进本仓库。

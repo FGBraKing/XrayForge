@@ -34,7 +34,7 @@
                 "security": "reality",
                 "realitySettings": {
                     "serverName": "example.com",
-                    "publicKey": "ymYxf2LVcuSHD82Tsb51UDfTLmzzUgiSYiDKklOEnnc",
+                    "publicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
                     "shortId": "",
                     "spiderX": "/somepath",
                     "fingerprint": "chrome"
