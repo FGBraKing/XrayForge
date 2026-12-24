@@ -30,7 +30,7 @@ func TestParseVersion(t *testing.T) {
 		want string
 		ok   bool
 	}{
-		{"Xray 26.11.9 (Xray, Penetrates Everything.) Custom (go1.27.3 darwin/arm64)\nA unified platform", "26.11.9", true},
+		{"Xray 26.12.22 (Xray, Penetrates Everything.) Custom (go1.27.5 darwin/arm64)\nA unified platform", "26.12.22", true},
 		{"Xray 1.2.3-dirty (x)", "1.2.3", true},
 		{"not xray", "", false},
 	}
@@ -59,14 +59,14 @@ func TestProbeStates(t *testing.T) {
 	}
 	withMode(t, "version")
 	got := Probe(context.Background(), fakeBinary(t))
-	if got.State != StateReady || got.Version.String() != "26.11.9" {
+	if got.State != StateReady || got.Version.String() != "26.12.22" {
 		t.Errorf("fake xray 探测 = %#v", got)
 	}
 }
 
-// OQ-22 事实基线（2026-12-08 实测）：本机 26.11.9 二进制仍兼容数字端口的旧形态，
-// 但 reference/Xray-core 源码快照的出站结构已没有 vnext/servers JSON 键；
-// 官方样本被拒的原因是字符串端口。迁移的价值是对齐源码，不能宣称旧形态必然报错。
+// OQ-22 事实基线（2026-12-24 以 26.12.22 实测）：26.11.9 二进制曾兼容数字端口的旧形态，
+// 26.12.22 起已按迁移提示彻底拒绝 vnext / servers；源码出站结构也早已没有这两个 JSON 键。
+// 因此旧形态必须经 Ctrl+K 迁移为扁平 settings 才能通过原生校验（见下一个测试）。
 func TestLegacyOutboundFormsNativeStatus(t *testing.T) {
 	bin := os.Getenv("XRAYFORGE_TEST_XRAY")
 	if bin == "" {
@@ -83,19 +83,19 @@ func TestLegacyOutboundFormsNativeStatus(t *testing.T) {
 			config: `{"outbounds":[{"protocol":"vmess","settings":{"vnext":[` +
 				`{"address":"example.com","port":443,"users":[` +
 				`{"id":"b831381d-6324-4d53-ad4f-8cda48b30811","security":"auto"}]}]}}]}`,
-			wantOK: true,
+			wantMsg: `The feature VMess outbound "settings.vnext" has been removed`,
 		},
 		{
 			name: "servers 数字端口",
 			config: `{"outbounds":[{"protocol":"shadowsocks","settings":{"servers":[` +
 				`{"address":"example.com","port":8388,"method":"aes-256-gcm","password":"pw"}]}}]}`,
-			wantOK: true,
+			wantMsg: `The feature Shadowsocks outbound "settings.servers" has been removed`,
 		},
 		{
 			name: "servers 字符串端口（官方样本形态）",
 			config: `{"outbounds":[{"protocol":"shadowsocks","settings":{"servers":[` +
 				`{"address":"example.com","port":"8388","method":"aes-256-gcm","password":"pw"}]}}]}`,
-			wantMsg: "cannot unmarshal string into",
+			wantMsg: `The feature Shadowsocks outbound "settings.servers" has been removed`,
 		},
 	}
 	for _, tc := range cases {

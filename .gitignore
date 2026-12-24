@@ -16,6 +16,7 @@ secrets/
 
 # ── Go ───────────────────────────────────────────────────────
 /xrayforge
+/xrayforge-*
 /bin/
 *.test
 *.out
@@ -63,6 +64,7 @@ htmlcov/
 # ── OS ──────────────────────────────────────────────────────
 .DS_Store
 ._*
+.screenshots/
 .Spotlight-V100
 .Trashes
 Thumbs.db

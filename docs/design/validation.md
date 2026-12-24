@@ -73,7 +73,7 @@ type NativeResult struct {
 | structural | `structure.syntax` | JSON / JSONC 语法错误；CLI 结果的 path 带行列（TUI 导入仍直接显示 `jsonx.SyntaxError`） | error |
 | structural | `structure.type_mismatch` | 字段类型不符（如 `inbounds` 不是数组） | error |
 | structural | `structure.not_object` | 期望对象，实际是标量或数组 | error |
-| structural | `structure.unknown_protocol` | `protocol` 不在 26.11.9 的 loader 清单中 | error |
+| structural | `structure.unknown_protocol` | `protocol` 不在 26.12.22 的 loader 清单中 | error |
 | structural | `structure.removed_section` | 顶层 `transport` 或 `reverse` 存在（触发条件见 §4.1） | error |
 | structural | `structure.duplicate_key` | 同一对象内出现重复键 | warning |
 | structural | `structure.duplicate_key_ci` | 同一对象内出现仅大小写不同的键 | warning |
@@ -94,7 +94,7 @@ type NativeResult struct {
 | reference | `reference.unknown_balancer_tag` | `balancerTag` 引用不存在的负载均衡器 | error |
 | reference | `reference.empty_selector` | 负载均衡器 `selector` 为空，或没有任何前缀能匹配出站标签 | error |
 | reference | `reference.dangling_dns_tag` | DNS 客户端标签无 `routing[].inboundTag` 引用；查询照常发出并走默认出站，仅提示不影响解析结果 | info |
-| version | `version.binary_mismatch` | 二进制版本与 26.11.9 不一致 | info |
+| version | `version.binary_mismatch` | 二进制版本与 26.12.22 不一致 | info |
 | structural | `structure.inbound_port_required` | 入站监听 IP/AnyIP 但缺少 `port`（Unix socket 与 TUN 除外） | error（`infra/conf/xray.go:131-159`） |
 | version | `version.unsupported_field` | 显式写出的字段超出其 `since` / `until` 版本边界（仅在检测到可解析版本时） | warning |
 | xray | `xray.config_rejected` | `run -test` 判定配置无效 | error |
@@ -119,8 +119,8 @@ type NativeResult struct {
 
 - 期望对象、实际不是对象 → `structure.not_object`，该子树不再深入。解码期把期望/实际形状记入 `RawField.WantShape` / `GotShape`，校验层据此分流。
 - 其余形状不符（如期望数组、实际是对象）→ `structure.type_mismatch`，该子树不再深入。
-- 入站/出站的 `protocol` 不在 26.11.9 清单中 → `structure.unknown_protocol`，建议「改为受支持的协议名，或删除该条目」。
-  - **区分**：协议名存在于 26.11.9 但首版不支持（如 `wireguard`）→ 不报错，走透传结构，TUI 标「未支持」；协议名根本不存在 → error。
+- 入站/出站的 `protocol` 不在 26.12.22 清单中 → `structure.unknown_protocol`，建议「改为受支持的协议名，或删除该条目」。
+  - **区分**：协议名存在于 26.12.22 但首版不支持（如 `wireguard`）→ 不报错，走透传结构，TUI 标「未支持」；协议名根本不存在 → error。
 - 已移除段 **[已核实]**：
   - `transport`：值是**非空对象**时报错（空对象 `{}` 与 `null` 不报）。
   - `reverse`：值**不是 `null`** 即报错（`{}` 会报）。
@@ -157,7 +157,7 @@ type NativeResult struct {
 
 「优先级覆盖」不是互斥，不得登记为互斥：`target` 覆盖 `dest`、`password` 覆盖 `publicKey`（`transport_security.go:59-60,191-193`），两者同时填写是合法的，只是前者生效。
 
-26.11.9 实测/源码确认的例外：
+26.12.22 实测/源码确认的例外：
 
 - `inbound.settings` 可省略、为 `null` 或 `{}`，Xray 以空对象载入，**不是必填**。
 - `PortList` 的 JSON 数字形态直接进入 `uint32`，不检查上界；字符串形态经 `PortFromString` 要求 0..65535。区间不要求 `From<=To`。本工具按这一实际行为校验，不把数字 `70000` 误报为 `field.pattern`（其是否可监听由 Xray/系统决定）。
@@ -165,7 +165,7 @@ type NativeResult struct {
 - `routing.rules[].outboundTag` 是字符串而不是数组；引用扫描同时接受字符串与数组以兼容旧样本。空 `outboundTag` 表示默认出站，不报错。
 - `routing.balancers[].selector` 按 `strings.HasPrefix(出站 tag, selector)` 匹配（`app/proxyman/outbound/outbound.go:164-188`），不是精确匹配。
 - `api.tag`、`dns.tag`、`dns.servers[].tag` 可作为路由标签；其中 DNS server tag 是 DNS 客户端查询时的 inbound 标签。本 Xray 快照没有内置 `api` handler，也未实现 legacy `reverse.bridges/portals`；`domain.TagIndex` 只登记实际声明的 `api.tag`，不再隐式放行 `"api"`，也不解析 reverse 标签。事实与边界见 reference.md §3.6 与 OQ-29。
-- 未展开的 `servers`/`vnext` 等旧形态在用户显式迁移（CB-22）前仍按 Raw 原样保留；顶层单服务器必填规则只对相应强类型结构生效，避免对旧形态误报。二进制仍兼容数字端口旧形态、源码出站结构无这些键的差异事实见 ADR-0008 与 reference.md §2；原生校验按真实结果呈现。
+- 未展开的 `servers`/`vnext` 等旧形态在用户显式迁移（CB-22）前仍按 Raw 原样保留；顶层单服务器必填规则只对相应强类型结构生效，避免对旧形态误报。26.11.9 二进制曾兼容数字端口旧形态，26.12.22 已按迁移提示彻底拒绝；源码出站结构始终无这些键，差异事实见 ADR-0008 与 reference.md §2；原生校验按真实结果呈现。
 
 ### 4.3 语义校验
 
@@ -196,10 +196,10 @@ type NativeResult struct {
 
 ### 4.5 版本校验与降级规则
 
-比较 `Options.DetectedVersion` 与常量 `AlignedVersion = "26.11.9"`：
+比较 `Options.DetectedVersion` 与常量 `AlignedVersion = "26.12.22"`：
 
 - 相等：不产生 Issue。
-- 不等：产生 `version.binary_mismatch`（info），说明「本工具的字段规则按 26.11.9 整理，当前二进制为 x.y.z」。
+- 不等：产生 `version.binary_mismatch`（info），说明「本工具的字段规则按 26.12.22 整理，当前二进制为 x.y.z」。
 - 未能探测：不产生 Issue（可用性问题已由 `xray.unavailable` 报告）。
 
 **字段级边界**：`unsupportedFieldRules` 遍历已核实字段，按 `[Since, Until)` 判断显式写出的字段是否被当前二进制支持；命中时给 `version.unsupported_field`（warning），路径精确到字段。字段缺失、值为 `null`、版本未知或版本串非法都不触发。`ValidateLocal` 不执行此规则。该 warning 与降级无关，也不阻止导出；边界数据与不标边界的取舍见 [version-compatibility.md](../version-compatibility.md) §4。
@@ -207,7 +207,7 @@ type NativeResult struct {
 **降级规则**（避免误报阻止导出）：版本不一致时，把 `field.*` 与 `semantic.*` 的 error 降级为 warning，并置 `Downgraded=true`。
 `structure.*`、`reference.*`、`xray.*` 不降级——它们描述的是键是否存在、引用是否对得上、以及 Xray 自己的判定，不依赖本工具的字段规则版本。
 
-> 修订说明：原方案在版本不一致时只给 info 提示，但字段规则仍会按 26.11.9 报 error，而导出又默认被 error 阻止，用户会陷入「工具说错、但导不出去」。降级规则是这条链路的必要补环。
+> 修订说明：原方案在版本不一致时只给 info 提示，但字段规则仍会按 26.12.22 报 error，而导出又默认被 error 阻止，用户会陷入「工具说错、但导不出去」。降级规则是这条链路的必要补环。
 
 ## 5. 原生校验
 

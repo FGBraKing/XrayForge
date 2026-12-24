@@ -108,7 +108,7 @@ func TestSettingsServiceAppliesPathsAndDetectsVersion(t *testing.T) {
 	binary := runner.Binary
 	asset := "/assets"
 	probe, err := svc.Save(storage.Settings{XrayBinary: &binary, XrayAssetDir: &asset})
-	if err != nil || DetectedVersion(probe) != "26.11.9" {
+	if err != nil || DetectedVersion(probe) != "26.12.22" {
 		t.Fatalf("probe=%#v err=%v", probe, err)
 	}
 	if svc.Runner().AssetDir != asset {
@@ -124,7 +124,7 @@ func fakeXrayBinary(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "xray")
-	script := "#!/bin/sh\nif [ \"$1\" = version ]; then\n  echo 'Xray 26.11.9 (fake)'\n  exit 0\nfi\necho 'Configuration OK.'\nexit 0\n"
+	script := "#!/bin/sh\nif [ \"$1\" = version ]; then\n  echo 'Xray 26.12.22 (fake)'\n  exit 0\nfi\necho 'Configuration OK.'\nexit 0\n"
 	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}

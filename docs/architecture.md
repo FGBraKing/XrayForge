@@ -3,7 +3,7 @@
 > 需求依据：[intent.md](./intent.md)、[spec.md](./spec.md)。
 > 详细设计见 [design/](./design/)，重要决策的取舍见 [adr/](./adr/)，事实出处见 [reference.md](./reference.md)。
 > 标注约定：**[已核实]** 的事实统一登记在 [reference.md](./reference.md)；未核实或待决策的事项统一登记在 [oq.md](./oq.md)，本文只引用 `OQ-n`。
-> 本文对应已确认的决策：技术栈 Go + Bubble Tea（[ADR-0001](./adr/0001-go-bubbletea-stack.md)）；首版只对齐 Xray-core 26.11.9（[ADR-0003](./adr/0003-single-version-alignment.md)）；未列出的顶层段与协议首版只保留不做表单；脚本字段只提供文本编辑；受管配置放应用数据目录。
+> 本文对应已确认的决策：技术栈 Go + Bubble Tea（[ADR-0001](./adr/0001-go-bubbletea-stack.md)）；首版只对齐 Xray-core 26.12.22（[ADR-0003](./adr/0003-single-version-alignment.md)）；未列出的顶层段与协议首版只保留不做表单；脚本字段只提供文本编辑；受管配置放应用数据目录。
 
 ## 1. 技术选型
 
@@ -221,7 +221,7 @@ Go 惯用法：可能失败的操作返回 `(T, error)`，不引入 `Result` 包
 
 ### 7.2 配置版本
 
-领域模型只对齐 26.11.9。版本探测、不一致时的降级规则、升级流程统一见 [version-compatibility.md](./version-compatibility.md)。
+领域模型只对齐 26.12.22。版本探测、不一致时的降级规则、升级流程统一见 [version-compatibility.md](./version-compatibility.md)。
 
 ### 7.3 应用设置
 

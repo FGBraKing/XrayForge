@@ -66,5 +66,5 @@ type Options struct {
 	SkipNative bool
 }
 
-// AlignedVersion 是首版字段规则对应的 Xray-core 版本。
-const AlignedVersion = "26.11.9"
+// AlignedVersion 是当前字段规则对齐的 Xray-core 版本。
+const AlignedVersion = "26.12.22"

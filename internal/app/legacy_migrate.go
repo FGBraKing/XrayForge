@@ -18,13 +18,13 @@ type MigrationPreview struct {
 	Unmapped  []string
 }
 
-// legacyFields 按 Xray-core 26.11.9 的出站扁平结构登记可迁移键。
+// legacyFields 按 Xray-core 26.12.22 的出站扁平结构登记可迁移键。
 // 出处见 reference.md 与 ADR-0008；未列入的键不猜测语义。
 func legacyFields(protocol string) (legacyKey string, fields map[string]bool, ok bool) {
 	switch strings.ToLower(protocol) {
 	case "vmess": // infra/conf/vmess.go:105-114
 		return "vnext", fieldSet("address", "port", "level", "email", "id", "security", "experiments", "multiplex"), true
-	case "vless": // infra/conf/vless.go:259-272
+	case "vless": // infra/conf/vless.go:223-238（LegacyVnext 已移除，见 :242-244）
 		return "vnext", fieldSet("address", "port", "level", "email", "id", "flow", "seed", "encryption", "reverse", "testpre", "testseed", "multiplex"), true
 	case "shadowsocks": // infra/conf/shadowsocks.go:180-187
 		return "servers", fieldSet("address", "port", "level", "email", "method", "password"), true
@@ -37,7 +37,7 @@ func legacyFields(protocol string) (legacyKey string, fields map[string]bool, ok
 }
 
 // nestedUserKey 返回旧形态中认证用户容器的键名与是否必需。
-// vmess/vless 的 vnext[0].users 为必需（infra/conf/vmess.go:105-114、vless.go:259-272）；
+// vmess/vless 的 vnext[0].users 为必需（infra/conf/vmess.go:105-114、vless.go:223-238）；
 // socks 的 servers[0].users 见官方样本 Socks5-TLS/config_client.jsonc:37-47，
 // 缺失时保留 servers[0] 顶层 user/pass 的兼容输入。
 func nestedUserKey(protocol string) (key string, required bool) {
@@ -162,7 +162,7 @@ func migrateLegacySettings(protocol string, raw jsonx.Value) (*MigrationPreview,
 		}
 	}
 
-	// VLESS 26.11.9 要求每个用户显式设置 encryption；源码提示填 "none"（vless.go:358-362）。
+	// VLESS 26.12.22 要求每个用户显式设置 encryption；源码提示填 "none"（vless.go:317-320）。
 	if strings.EqualFold(protocol, "vless") {
 		_, legacyHas := candidates["encryption"]
 		_, topHas := keyCI(obj, "encryption")

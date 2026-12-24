@@ -199,7 +199,7 @@ func appendIPIssue(issues []Issue, v jsonx.Value, path string) []Issue {
 }
 
 // nestedIdentityRules 检查已展开的 users/clients 中已核实的身份字段。
-// clients 非 nil 时覆盖 users（vless.go:47-49、vmess.go:73-75）。
+// clients 非 nil 时覆盖 users（vless.go:46-48、vmess.go:73-75）。
 func nestedIdentityRules(cfg *domain.Config) []Issue {
 	var issues []Issue
 	root := &domain.Cursor{}

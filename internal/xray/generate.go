@@ -30,7 +30,7 @@ var (
 	publicLine      = regexp.MustCompile(`(?m)^Password \(PublicKey\):\s*(\S+)\s*$`)
 	x25519Pattern   = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 	// decryptionLine 与 encryptionLine 匹配 xray vlessenc 的成对输出。
-	// 事实出处：main/commands/all/vlessenc.go:28-36（26.11.9）。
+	// 事实出处：main/commands/all/vlessenc.go:23-38（26.12.22）。
 	decryptionLine = regexp.MustCompile(`"decryption":\s*"([^"]+)"`)
 	encryptionLine = regexp.MustCompile(`"encryption":\s*"([^"]+)"`)
 )

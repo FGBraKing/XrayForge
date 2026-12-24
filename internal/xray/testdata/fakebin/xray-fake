@@ -2,17 +2,17 @@
 # 测试用假 Xray：由 FAKE_MODE 控制行为，不访问网络、不监听端口。
 case "$FAKE_MODE" in
   version)
-    echo "Xray 26.11.9 (Xray, Penetrates Everything.) Custom (go1.27.4 darwin/arm64)"
+    echo "Xray 26.12.22 (Xray, Penetrates Everything.) Custom (go1.27.4 darwin/arm64)"
     echo "A unified platform for anti-censorship."
     exit 0
     ;;
   ok)
-    echo "Xray 26.11.9 (fake)"
+    echo "Xray 26.12.22 (fake)"
     echo "Configuration OK."
     exit 0
     ;;
   rejected)
-    echo "Xray 26.11.9 (fake)"
+    echo "Xray 26.12.22 (fake)"
     echo "Failed to start: fake rejected this configuration"
     exit 23
     ;;
@@ -26,13 +26,13 @@ case "$FAKE_MODE" in
     wait
     ;;
   env)
-    echo "Xray 26.11.9 (fake)"
+    echo "Xray 26.12.22 (fake)"
     env | sort
     echo "Configuration OK."
     exit 0
     ;;
   unknown_exit)
-    echo "Xray 26.11.9 (fake)"
+    echo "Xray 26.12.22 (fake)"
     echo "unexpected failure"
     exit 9
     ;;

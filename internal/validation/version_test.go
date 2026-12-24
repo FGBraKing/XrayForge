@@ -115,7 +115,7 @@ func TestVersionUnsupportedFieldHasBothExamples(t *testing.T) {
 			t.Errorf("path[%d] = %s, want %s", i, paths[i], want)
 		}
 	}
-	for _, version := range []string{AlignedVersion, "26.11.10", "not-a-version", ""} {
+	for _, version := range []string{AlignedVersion, "26.11.9", "not-a-version", ""} {
 		var issues []Issue
 		if version == "" {
 			issues = NewEngine().ValidateLocal(cfg)

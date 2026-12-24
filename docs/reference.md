@@ -8,27 +8,29 @@
 
 | 目录 | 来源 | 版本 | 用途 | 是否入库 |
 |---|---|---|---|---|
-| `reference/Xray-core-latest` | `https://github.com/XTLS/Xray-core.git` | 26.11.9 | 键名、类型、必填性、默认值的唯一事实来源；声明表 `Source` 的解析基线 | 否（`.gitignore`） |
+| `reference/Xray-core-261222` | `https://github.com/XTLS/Xray-core.git`（tag `v26.12.22`，commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`） | 26.12.22 | 键名、类型、必填性、默认值的唯一事实来源；声明表 `Source` 的解析基线 | 否（`.gitignore`） |
+| `reference/Xray-core-latest` | `https://github.com/XTLS/Xray-core.git` | 26.11.9 | 字段级版本边界的对照快照，只用于确认字段新增/移除/改名 | 否（`.gitignore`） |
 | `reference/Xray-core-261031` | `https://github.com/XTLS/Xray-core.git` | 26.10.31 | 字段级版本边界的对照快照，只用于确认字段新增/移除 | 否（`.gitignore`） |
 | `reference/Xray-examples` | `github.com/XTLS/Xray-examples` | 未记录 | 往返测试样本 | 否 |
 
 ### 1.1 版本与获取日期
 
-- 对齐版本 **26.11.9**、对照版本 **26.10.31**，均取自各快照 `core/core.go` 的 `Version_x` / `Version_y` / `Version_z`。**目录名不作为契约**：出处守护按版本发现快照，不依赖固定目录名（见 `internal/domain/source_test.go`）。
+- 对齐版本 **26.12.22**（2026-12-24 获取，取自 `v26.12.22` tag，commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`），版本常量定义在 `common/version/version.go` 的 `Major/Minor/Patch`。
+- 对照版本 **26.11.9**、**26.10.31**（本机副本获取日期 **2026-12-07**），取自各快照 `core/core.go` 的 `Version_x` / `Version_y` / `Version_z`。**目录名不作为契约**：出处守护按版本发现快照，不依赖固定目录名（见 `internal/domain/source_test.go`）。
 - 上游 tag 形如 `vX.Y.Z`（`.github/workflows/docker.yml` 的 tag 校验正则为 `^v[0-9]+\.[0-9]`）。
-- 本机副本获取日期：**2026-12-07**。业主确认 2026-12-08：副本取自 `https://github.com/XTLS/Xray-core.git`，仅删除 `.git` 历史，内容不是手工拼凑；按 OQ-6 不核实提交号。
-- 因此规范复核的基线是「**版本号 + 获取日期**」，不是提交号。若将来需要严格复现某次核实结果，应改为从指定 tag 克隆并记录提交号。
-- **源码快照 ≠ 本机发行二进制**：同为 26.11.9，源码出站结构已无 `vnext` / `servers` JSON 键，但 Homebrew 二进制仍兼容数字端口旧形态。差异事实与测试见 [ADR-0008](./adr/0008-legacy-outbound-migration.md)；不能用「版本一致」推断行为一致。
+- **源码快照 ≠ 本机发行二进制**：26.11.9 时期源码出站结构已无 `vnext` / `servers` JSON 键，但当时的 Homebrew 二进制仍兼容数字端口旧形态；26.12.22 二进制已按迁移提示彻底拒绝旧形态。差异事实见 [ADR-0008](./adr/0008-legacy-outbound-migration.md)；不能用「版本一致」推断行为一致。
+- 26.11.9 → 26.12.22 的 `infra/conf` 关键差异：VLESS `settings.multiplex` 的 `concurrency`/`xudpConcurrency` 改名为 `maxInnerConns`/`xudpMaxInnerConns`，新增 `maxReuseTimes`/`xudpMaxReuseTimes`（归一化逻辑从 `proxy/vless/multiplex/client.go` 移至 `proxy/vless/account.go` 的 `NormalizeConfig`）；内部传输协议名 `tcp`→`raw`、`splithttp`→`xhttp`。JSON 键名（如 `network: "tcp"`）未因此改变。
 
 ### 1.2 获取方式（可选）
 
 ```bash
+git clone --depth 1 --branch v26.12.22 https://github.com/XTLS/Xray-core.git reference/Xray-core-261222
 git clone --depth 1 --branch v26.11.9 https://github.com/XTLS/Xray-core.git reference/Xray-core-latest
 git clone --depth 1 --branch v26.10.31 https://github.com/XTLS/Xray-core.git reference/Xray-core-261031
 git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-examples
 ```
 
-克隆后用 `core/core.go` 的版本号二次确认；tag 命名以实际存在为准。
+克隆后用 `common/version/version.go`（26.12.22）或 `core/core.go`（旧版）的版本常量二次确认；tag 命名以实际存在为准。
 
 ## 2. 样本现状（直接决定 M2 的退出条件）
 
@@ -52,13 +54,13 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 
 ## 3. 已核实事实索引
 
-以下均为 **[已核实]**，出处相对对应版本的源码快照；对齐版本 26.11.9 的快照是声明表 `Source` 的解析基线，目录名不作为契约。
+以下均为 **[已核实]**，出处相对对应版本的源码快照；对齐版本 26.12.22 的快照是声明表 `Source` 的解析基线，目录名不作为契约。未标版本的行号均指对齐版本 26.12.22。
 
 ### 3.1 命令行与退出码
 
 | 事实 | 出处 |
 |---|---|
-| 版本 26.11.9；`xray version` 输出两行，首行形如 `Xray 26.11.9 (…) …` | `core/core.go:21`、`:67` |
+| 版本 26.12.22；`xray version` 输出两行，首行形如 `Xray 26.12.22 (…) …` | `common/version/version.go:6-8`、`core/core.go:21`、`:67` |
 | `-test` 成功打印 `Configuration OK.` 并退出 0 | `main/run.go:91` |
 | 配置被拒打印 `Failed to start: …` 并退出 23 | `main/run.go:85`、`:87` |
 | `startXray()` 在 `-test` 判断**之前**执行，因此 `-test` 会完整 Build 配置 | `main/run.go:83`、`:217` |
@@ -82,8 +84,8 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 
 | 事实 | 出处 |
 |---|---|
-| `transport` 已移除：`len(map) > 0` 才报错（空对象与 `null` 不报） | `infra/conf/xray.go:451`、`:716` |
-| `reverse` 已移除：指针非 `nil` 即报错（`null` 不报，`{}` 会报） | `infra/conf/xray.go:463`、`:663` |
+| `transport` 已移除：`len(map) > 0` 才报错（空对象与 `null` 不报） | `infra/conf/xray.go:451`、`:716-717` |
+| `reverse` 已移除：指针非 `nil` 即报错（`null` 不报，`{}` 会报） | `infra/conf/xray.go:463`、`:663-664` |
 
 > 两者触发条件不对称，实现与测试用例必须分别覆盖。
 
@@ -106,7 +108,7 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 
 | 事实 | 出处 |
 |---|---|
-| `api` 只是顶层 JSON 键；默认 App 列表不含 commander，只有 `api` 段存在时才构建它 | `infra/conf/xray.go:460`、`:600-605`、`:607-613` |
+| `api` 只是顶层 JSON 键；默认 App 列表不含 commander，只有 `api` 段存在时才构建它 | `infra/conf/xray.go:460`、`:601-605`、`:607-613` |
 | `api.tag` 为空时 `Build()` 直接报错，没有默认值；也没有固定名 `"api"` 的内置 handler | `infra/conf/api.go:22-25` |
 | `api.tag` 原样注册为 **outbound handler** 的 tag（不是 inbound handler） | `infra/conf/api.go:45-49`；`app/commander/config.proto:11-14`；`app/commander/commander.go:108-115` |
 | 官方样本存在引用 `"api"` 却未声明 `api` 段的写法；本快照无源码依据支持「内置名」。2026-12-09 起严格对齐源码，不再放行（OQ-29 已关闭），该样本按未知引用报错 | `reference/Xray-examples/VLESS-gRPC-REALITY/config_client.jsonc:105-107` |
@@ -120,4 +122,4 @@ git clone --depth 1 https://github.com/XTLS/Xray-examples reference/Xray-example
 
 ## 4. 引用写法
 
-文档与声明表统一写相对对应版本源码快照的路径加行号，例如对齐版本 26.11.9 的 `infra/conf/xray.go:463`；目录名不作为契约，版本以各快照 `core/core.go` 为准。
+文档与声明表统一写相对对应版本源码快照的路径加行号，例如对齐版本 26.12.22 的 `infra/conf/xray.go:463`；目录名不作为契约，版本以各快照 `common/version/version.go`（26.12.22）或 `core/core.go`（旧版）为准。

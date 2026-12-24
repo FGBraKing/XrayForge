@@ -20,11 +20,11 @@ func fakeGenerateBinary(t *testing.T, script string) string {
 func TestGenerateFromFakeBinary(t *testing.T) {
 	runner := NewRunner(fakeGenerateBinary(t, `#!/bin/sh
 if [ "$1" = "uuid" ]; then
-  echo "Xray 26.11.9"
+  echo "Xray 26.12.22"
   echo "11112222-3333-4444-5555-666677778888"
   exit 0
 fi
-echo "Xray 26.11.9"
+echo "Xray 26.12.22"
 echo "PrivateKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 echo "Password (PublicKey): BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
 echo "Hash32: CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"

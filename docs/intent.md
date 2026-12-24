@@ -2,7 +2,7 @@
 
 > 本文回答「为什么做、为谁做、做到什么程度、不做什么」。
 > 具体的功能需求与验收标准见 [spec.md](./spec.md)。
-> 依据：[原始需求](./legacy/projectoverview.md) 与 `reference/Xray-core` 源码（版本 26.11.9，不入库；版本、提交号与已核实事实索引见 [reference.md](./reference.md)）。
+> 依据：[原始需求](./legacy/projectoverview.md) 与 `reference/Xray-core` 源码（版本 26.12.22，不入库；版本、提交号与已核实事实索引见 [reference.md](./reference.md)）。
 
 ## 1. 一句话定位
 
@@ -84,7 +84,7 @@ XrayForge 是一个运行在终端里的 **Xray-core 配置构建器与管理器
 
 ## 9. 与原始需求的偏差说明
 
-对照 `reference/Xray-core` 26.11.9 源码，原始需求有多处需要修正。**修正表见 [spec.md](./spec.md) §3（唯一出处）**，本节不重复。
+对照 `reference/Xray-core` 26.12.22 源码，原始需求有多处需要修正。**修正表见 [spec.md](./spec.md) §3（唯一出处）**，本节不重复。
 
 其中对产品定位影响最大的三点：
 
@@ -99,7 +99,7 @@ XrayForge 是一个运行在终端里的 **Xray-core 配置构建器与管理器
 | 编号 | 问题 | 结论 | 落地位置 |
 |---|---|---|---|
 | Q1 | 实现语言与 TUI 框架 | Go + Bubble Tea v2 / huh v2（原定 Python + Textual，同日废弃） | [ADR-0001](./adr/0001-go-bubbletea-stack.md) |
-| Q2 | 首版支持的 Xray-core 版本范围 | 只对齐 `reference/Xray-core` 的 26.11.9 | [ADR-0003](./adr/0003-single-version-alignment.md) |
+| Q2 | 首版支持的 Xray-core 版本范围 | 只对齐 `reference/Xray-core` 的 26.12.22 | [ADR-0003](./adr/0003-single-version-alignment.md) |
 | Q3 | `env`、`metrics`、`fakeDns`、`observatory` 等顶层段首版是否提供结构化编辑 | 不提供，只保证原样保留 | [design/config-spec.md](./design/config-spec.md) |
 | Q4 | `routing.script`、`dns.script` 等脚本字段如何编辑 | 只提供多行文本编辑，不做语法检查 | [design/tui.md](./design/tui.md) §4.5 |
 | Q5 | 受管配置的存放位置 | 应用数据目录，导入时复制，原文件不动 | [design/storage.md](./design/storage.md) |

@@ -114,7 +114,7 @@ xray version
 
 ### 4.2 版本对齐
 
-字段规则按 Xray-core **26.11.9** 整理。二进制版本不一致时：
+字段规则按 Xray-core **26.12.22** 整理。二进制版本不一致时：
 
 - 显示 `version.binary_mismatch` 提示；
 - 字段与语义类 error 降级为 warning，不阻止导出；
